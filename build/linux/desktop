@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=S3 Explorer
+Comment=S3 and S3-compatible storage explorer
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/s3-explorer %u
+Terminal=false
+Type=Application
+Icon=s3-explorer
+Categories=Utility;
+StartupWMClass=s3-explorer
+
+ 

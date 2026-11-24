@@ -1,0 +1,249 @@
+# S3 Explorer 개발 계획
+
+> 작성일: 2026-11-24 · 수정: 2026-11-24 (대상 OS를 Windows + Rocky 10 이상으로 확정, Wails v3 채택) · 상태: 검토 대기
+
+## 1. 목표와 요구 사항
+
+- AWS S3와 S3 호환 스토리지를 GUI로 탐색·관리하는 데스크톱 앱
+- 대상 OS: **Windows 10/11 (1차), Rocky Linux 10 이상 (2차)**. Rocky 8/9와 macOS는 지원하지 않음
+- S3 호환 스토리지 지원: **사용자 지정 endpoint, path-style, HTTP/HTTPS**
+- 배포: **사내 배포** (공개 스토어·공개 코드 서명 불필요)
+- 대용량 파일과 객체 수가 많은 버킷에서도 쾌적하게 동작하는 것이 핵심 품질 기준
+
+## 2. 기술 스택
+
+| 영역 | 선택 | 비고 |
+|---|---|---|
+| 언어 | Go **1.26.10 이상** | Wails v3 요구 사항(1.26+), `crypto/x509` 보안 수정 포함 버전 권장. 현재 PC는 1.25.2 → 업그레이드 필요 |
+| 데스크톱 프레임워크 | **Wails v3** (v3.1.x 고정) | 2026-10-26 v3.0.0 정식 출시 |
+| S3 SDK | `aws-sdk-go-v2` (`service/s3`, `config`, `credentials`) | |
+| 전송 | `aws-sdk-go-v2/feature/s3/manager` (v1, GA) | `feature/s3/transfermanager`는 아직 v0.x 베타라 보류 |
+| 프론트엔드 | React **19.2 이상** + TypeScript + Vite | Wails 템플릿은 React 18이라 생성 후 19로 올림 |
+| UI 라이브러리 | **Mantine 9** (`@mantine/core`, `hooks`, `notifications`, `modals`, `form`, `dropzone`) | 6장 참고 |
+| 우클릭 메뉴 | `mantine-contextmenu` | |
+| 아이콘 | `@tabler/icons-react` | Mantine 공식 예제와 같은 아이콘 세트 |
+| 목록 가상 스크롤 | TanStack Virtual | 10만 행 이상 |
+| 상태 관리 | Zustand | |
+| 자격 증명 저장 | `zalando/go-keyring` | Windows 자격 증명 관리자 / Linux Secret Service |
+| 테스트용 S3 | SeaweedFS (Docker) | 통합 테스트·로컬 개발. MinIO는 공식 Docker 이미지 배포가 중단됨 |
+
+### Wails v3에서 활용할 기능
+
+- Windows NSIS 설치 파일, Linux RPM 패키징 내장
+- 앱 내 업데이터 (사내 서버를 업데이트 소스로 연결)
+- Go↔JS 스트림: 목록 페이지 스트리밍, 진행률 전송
+- 정적 분석 기반 바인딩: Go 구조체가 TypeScript 타입으로 생성됨
+
+### Rocky Linux 10 지원 조건 (중요)
+
+| 구성 요소 | 필요 패키지 | Rocky 10 제공 위치 |
+|---|---|---|
+| GTK4 | `gtk4` (4.16) | AppStream (기본 저장소) |
+| WebKitGTK 6.0 | `webkitgtk6.0` (2.54) | **EPEL 10** (기본 저장소에 없음) |
+
+- RHEL/Rocky 10은 기본 저장소에서 WebKitGTK를 뺐다. **사용자 PC에 EPEL 저장소가 활성화되어 있어야** 앱이 실행된다.
+- 설치 절차: `dnf install epel-release` → `dnf install s3-explorer-*.rpm` (RPM의 `Requires`로 `webkitgtk6.0` 자동 설치)
+- EPEL은 커뮤니티 저장소라 Red Hat 공식 지원 대상이 아니다. 사내 보안 정책상 EPEL 사용이 가능한지 확인이 필요하다.
+- Wails v3 기본(GTK4 + WebKitGTK 6.0) 경로를 사용한다. 레거시 GTK3 경로(`-tags gtk3`)는 제거 예정이라 쓰지 않는다.
+
+### 버전 고정 정책
+
+- Wails는 v3.1.x로 고정하고, 업그레이드는 릴리스 노트를 확인한 뒤 의도적으로만 진행한다.
+- v3는 출시 직후라 버그 가능성이 있으므로, 문제 발생 시 우회 방법과 이슈 링크를 `docs/`에 기록한다.
+
+## 3. 아키텍처
+
+```
+┌──────────────────────── S3 Explorer ────────────────────────┐
+│ Frontend (React/TS)                                          │
+│  ProfileDialog · BucketTree · Breadcrumb · ObjectTable       │
+│  TransferPanel · PropertiesDrawer                            │
+│        ↕ 생성된 바인딩(Promise) / 이벤트 / 스트림            │
+│ Go Services (Wails 서비스로 등록)                            │
+│  ProfileService · BrowserService · TransferService           │
+│  ObjectService · SettingsService                             │
+│        ↓                                                     │
+│ internal/s3client  ─→  aws-sdk-go-v2  ─→  S3 / S3 호환 서버  │
+│ internal/transfer  (작업 큐, 워커 풀, 취소, 재시도)          │
+│ internal/profile   (설정 파일 + OS 키체인)                   │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### 디렉터리 구조 (예정)
+
+```
+s3-explorer/
+  main.go                  // 앱 생성, 서비스 등록, 창 생성
+  internal/
+    services/              // 프론트에 노출되는 얇은 API 계층 (Wails 의존은 여기까지만)
+    s3client/              // 클라이언트 팩토리 (endpoint, path-style, TLS, checksum)
+    transfer/              // 업로드/다운로드 큐, 워커 풀, 진행률 throttle
+    profile/               // 연결 프로필 저장, ~/.aws 프로필 가져오기, 키체인
+    settings/              // 앱 설정 (병렬 수, 파트 크기, 테마 등)
+  frontend/
+    src/components/ ...
+    src/stores/ ...
+    bindings/              // wails3 generate bindings 결과 (자동 생성)
+  build/                   // Taskfile, 아이콘, 패키징 설정
+  docs/
+```
+
+`internal/services`만 Wails에 의존하고, 나머지 `internal/` 패키지는 Wails 없이 단위 테스트할 수 있게 만든다.
+
+### 연결 프로필 항목
+
+| 항목 | 설명 |
+|---|---|
+| 이름 | 표시용 |
+| 유형 | AWS S3 / S3 호환 |
+| Endpoint URL | `http://` 또는 `https://` 포함. AWS는 비워 두면 기본값 |
+| Region | 호환 스토리지는 보통 `us-east-1` 등 임의 값 |
+| Path-style | 켜면 `http://host/bucket/key` 형식으로 요청 |
+| Access Key / Secret Key | Secret은 OS 키체인에 저장 |
+| 또는 AWS 프로필 | `~/.aws/credentials`의 프로필 이름 참조 |
+| TLS 검증 건너뛰기 | 자체 서명 인증서용 |
+| 사용자 CA 인증서 | 사내 CA 파일 경로 지정 |
+| 체크섬 모드 | 기본 `WhenRequired`. 필요할 때만 `WhenSupported`로 변경 |
+| 프록시 | 시스템 프록시 사용 / 직접 지정 / 사용 안 함 |
+
+### 설계 원칙
+
+1. **파일 데이터는 JS↔Go 사이로 보내지 않는다.** 프론트는 로컬 경로·S3 키만 넘기고, 파일 I/O와 전송은 전부 Go에서 처리한다.
+2. **목록은 페이지 단위로 스트리밍한다.** `ListObjectsV2` 1,000개 단위로 보내고, 프론트는 가상 스크롤로 렌더링한다.
+3. **진행률 이벤트는 throttle한다.** 작업당 200ms(초당 5회) 이하로 보낸다.
+4. **모든 장시간 작업은 취소 가능해야 한다.** `context.Context`를 끝까지 전달한다.
+5. **S3 호환 서버를 1급으로 지원한다.**
+   - 체크섬은 기본 `WhenRequired`로 둔다. 2025년 이후 SDK 기본값(`WhenSupported`)은 일부 호환 서버에서 업로드가 실패한다.
+   - HTTP endpoint에서는 SDK가 페이로드 SHA-256 서명을 계산하므로, 업로드 시 CPU 사용량을 측정해 둔다.
+   - `ListObjectsV2` 미지원 서버를 위해 v1 폴백을 둔다.
+6. **비밀 키는 설정 파일에 저장하지 않는다.** OS 키체인에 저장한다. 키체인(Secret Service)이 없는 Linux 환경에서는 세션 동안 메모리에만 보관한다.
+
+## 4. 빌드와 배포 구성
+
+| 산출물 | 빌드 환경 | 비고 |
+|---|---|---|
+| Windows `.exe` + NSIS 설치 파일 | Windows (CGO 불필요) | 1차 목표 |
+| Rocky 10 RPM | Docker `rockylinux:10` 컨테이너 + EPEL | `gtk4-devel`, `webkitgtk6.0-devel`, `gcc` 필요. 2차 목표 |
+
+- 이 Windows PC에서도 Docker로 Linux 빌드가 가능하다. 실제 화면 확인은 Rocky 10 데스크톱 VM에서 한다.
+- 사내 배포라 공개 코드 서명은 생략한다. Windows SmartScreen 경고가 문제가 되면 사내 인증서 서명을 검토한다.
+- 업데이트: Wails v3 내장 업데이터에 사내 파일 서버를 업데이트 소스로 연결한다.
+
+## 5. 단계별 계획
+
+### M0. 환경 준비 및 뼈대 (Windows)
+
+- [x] Go 1.26.10 이상 설치 (1.27.4)
+- [x] `wails3` CLI v3.1.0 설치, `wails3 doctor` 통과
+- [x] `wails3 init`으로 React(TS) 템플릿 생성, 모바일(Android/iOS) 빌드 파일 제거
+- [x] React 19.2 이상으로 업그레이드, Mantine 9 설치·테마(라이트/다크) 설정
+- [x] git 저장소 초기화, `.gitignore`, `.gitattributes`(LF 고정)
+- [x] 로컬 테스트용 S3 서버 `docker compose` (MinIO 공식 이미지 배포 중단으로 SeaweedFS 사용)
+
+완료 기준: Windows에서 빈 창이 뜨고, Go 서비스 메서드 하나를 프론트에서 호출할 수 있다. → **완료 (2026-11-24)**
+
+남은 정리 항목: `build/config.yml`의 회사명·제품 식별자(TODO 표시), 앱 아이콘(현재 Wails 기본 아이콘)
+
+### M1. 연결 및 탐색 (MVP)
+
+- [ ] 연결 프로필 CRUD (3장 항목 전체), 연결 테스트
+- [ ] `~/.aws/credentials`, `~/.aws/config` 프로필 가져오기
+- [ ] 버킷 목록
+- [ ] 폴더식 탐색: `delimiter="/"`, 브레드크럼, 뒤로/앞으로, 새로고침
+- [ ] 객체 테이블: 이름, 크기, 수정일, 스토리지 클래스, 정렬, 현재 폴더 내 필터
+- [ ] 대량 목록: 페이지 스트리밍과 가상 스크롤
+- [ ] 객체 속성 보기 (`HeadObject`: 메타데이터, ETag, Content-Type)
+
+완료 기준: AWS S3, SeaweedFS(HTTP, path-style), 사내 S3 호환 스토리지(HTTPS)에서 10만 개 객체가 있는 prefix를 끊김 없이 탐색할 수 있다.
+
+### M2. 전송
+
+- [ ] 업로드: 파일·폴더, 파일 대화상자와 드래그 앤 드롭
+- [ ] 다운로드: 파일·폴더(prefix 재귀), 저장 위치 선택
+- [ ] 멀티파트 처리: `feature/s3/manager`, 파트 크기·병렬 수 설정
+- [ ] 전송 큐 패널: 진행률, 속도, 남은 시간, 취소, 실패 재시도
+- [ ] 충돌 처리: 덮어쓰기 / 건너뛰기 / 이름 바꾸기
+- [ ] 미완료 멀티파트 업로드 조회와 정리(abort)
+
+완료 기준: 10GB 단일 파일과 파일 1만 개 폴더의 업로드/다운로드가 성공하고, 중간에 취소해도 앱이 안정적이다.
+
+### M3. 객체·버킷 관리
+
+- [ ] 폴더 생성 (`prefix/` 0바이트 객체)
+- [ ] 삭제: 다중 선택 `DeleteObjects`, prefix 재귀 삭제(확인 대화상자 포함)
+- [ ] 이름 변경/이동/복사: `CopyObject`. 5GB 초과는 `UploadPartCopy` 사용
+- [ ] 버킷 간 복사
+- [ ] 메타데이터·Content-Type·태그 편집
+- [ ] Presigned URL 생성 (만료 시간 지정, 클립보드 복사)
+- [ ] 버킷 생성/삭제
+
+### M4. Windows 배포
+
+- [ ] NSIS 설치 파일
+- [ ] 사내 업데이트 서버 연결 (내장 업데이터)
+- [ ] CI 빌드 파이프라인 (Windows)
+
+### M5. Rocky Linux 10 지원
+
+- [ ] `rockylinux:10` + EPEL 빌드 컨테이너
+- [ ] Rocky 10 VM에서 기능 확인 (GNOME, Wayland/X11, NVIDIA 환경 포함)
+- [ ] RPM 패키징과 설치 안내 문서 (EPEL 활성화 절차 포함)
+- [ ] CI에 Linux 빌드 추가
+
+### M6. 고급 기능 (우선순위는 추후 결정)
+
+- [ ] 버전 관리: 버전 목록, 이전 버전 복원·다운로드, delete marker 처리
+- [ ] 버킷 설정 보기/편집: 정책, CORS, 라이프사이클, 버전 관리 (JSON 편집기)
+- [ ] ACL 보기, 스토리지 클래스 변경
+- [ ] 멀티 윈도우 또는 탭 기반 다중 위치 탐색
+- [ ] 로그 뷰어 (요청/응답 디버깅용)
+
+## 6. UI 라이브러리
+
+**결정: Mantine 9** (2026-11-24)
+
+화면 부품별 사용 계획:
+
+| 화면 | 사용할 부품 |
+|---|---|
+| 버킷/폴더 트리 | `Tree` |
+| 객체 목록 | `Table` + TanStack Virtual (가상 스크롤) |
+| 우클릭 메뉴 | `mantine-contextmenu` |
+| 연결 프로필 편집 | `Modal` + `@mantine/form` |
+| 업로드 드래그 앤 드롭 영역 | `@mantine/dropzone` (실제 파일 경로는 Wails 파일 드롭 이벤트로 받음) |
+| 전송 진행률 | `Progress`, `Drawer` |
+| 알림·확인 대화상자 | `@mantine/notifications`, `@mantine/modals` |
+
+검토했던 후보:
+
+UI 라이브러리는 버튼, 대화상자, 메뉴, 트리, 테이블 같은 화면 부품을 제공한다. S3 브라우저에 필요한 부품은 트리(버킷/폴더), 테이블(객체 목록), 우클릭 메뉴, 대화상자, 알림, 진행률 바, 폼이다.
+
+| 후보 | 특징 | 장점 | 단점 |
+|---|---|---|---|
+| **Mantine** (추천) | 올인원 React 컴포넌트 라이브러리 | 필요한 부품(트리, 메뉴, 모달, 알림, 진행률, 폼)이 거의 다 있음. 설정이 단순하고 문서가 좋음 | 기본 디자인이 무난한 편 |
+| Ant Design | 기업용 관리 화면에 특화 | 테이블·트리·업로드·폼이 가장 풍부함. 관리 도구 느낌을 빠르게 냄 | 번들이 크고 디자인을 바꾸기 어려움 |
+| Tailwind + shadcn/ui | 스타일 도구(Tailwind)와 복사해서 쓰는 컴포넌트(shadcn) 조합 | 디자인 자유도가 가장 높음 | 트리 등 일부 부품은 직접 만들어야 해서 초기 작업이 많음 |
+
+## 7. 테스트 전략
+
+- **Go 단위 테스트**: 전송 큐, 경로/키 변환, 프로필 저장 (Wails 없이 실행)
+- **Go 통합 테스트**: SeaweedFS 컨테이너(testcontainers-go)를 대상으로 목록·업로드·다운로드·삭제. HTTP와 path-style 조합 포함
+- **호환성 테스트**: AWS S3 실계정, 사내 S3 호환 스토리지(HTTP/HTTPS)
+- **프론트 테스트**: Vitest (스토어, 유틸)
+- **수동 확인 매트릭스**: Windows 10, Windows 11, Rocky 10
+
+## 8. 리스크와 대응
+
+| 리스크 | 대응 |
+|---|---|
+| Wails v3가 출시 직후라 버그 가능성 있음 | v3.1.x 고정, 업그레이드 시 릴리스 노트 확인 |
+| Rocky 10에서 WebKitGTK가 EPEL에만 있음 | 사내 EPEL 사용 가능 여부를 먼저 확인. 불가하면 사내 미러에 해당 패키지만 반입하는 방안 검토 |
+| Linux NVIDIA 독점 드라이버에서 빈 창 문제 (WebKitGTK DMA-BUF 버그) | 실행 스크립트나 데스크톱 엔트리에 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 적용 |
+| S3 호환 서버별 동작 차이 (체크섬, ListObjectsV2 미지원 등) | 프로필별 호환 옵션 제공, ListObjects v1 폴백 |
+| 사내 CA 인증서 | 프로필에 CA 파일 지정 옵션, 최후 수단으로 TLS 검증 건너뛰기 |
+| Linux에 키체인(Secret Service)이 없는 환경 | 키 저장을 생략하고 세션 동안만 메모리에 보관 |
+
+## 9. 남은 확인 사항
+
+1. **사내 EPEL 사용 가능 여부**: Rocky 10 지원의 전제 조건 (M5 전까지)
+2. **CI 환경**: 사내 Jenkins인지 GitHub Actions인지 (M4 전까지)

@@ -1,0 +1,25 @@
+# Wails / Task
+.task
+.wails
+bin
+
+# Frontend
+frontend/dist
+frontend/node_modules
+*.tsbuildinfo
+
+# Go
+*.test
+*.out
+coverage.*
+
+# 에디터 / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.swp
+.DS_Store
+Thumbs.db
+
+# Claude Code 로컬 설정
+.claude/settings.local.json
