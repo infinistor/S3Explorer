@@ -1,0 +1,220 @@
+import { useEffect, useState } from 'react';
+import { Alert, Button, Group, JsonInput, Loader, Modal, Stack, Text } from '@mantine/core';
+import { modals } from '@mantine/modals';
+import { notifications } from '@mantine/notifications';
+
+import { ConfigKind, ObjectService } from '../../api';
+import { errorMessage, isCancelError } from '../../lib/errors';
+
+export interface BucketConfigTarget {
+  profileId: string;
+  bucket: string;
+  kind: ConfigKind;
+}
+
+const TITLES: Record<string, string> = {
+  [ConfigKind.ConfigPolicy]: '버킷 정책',
+  [ConfigKind.ConfigCORS]: 'CORS 규칙',
+  [ConfigKind.ConfigLifecycle]: '수명 주기 규칙',
+};
+
+const HELP: Record<string, string> = {
+  [ConfigKind.ConfigPolicy]: 'IAM 정책 JSON입니다. "Statement"가 있어야 합니다.',
+  [ConfigKind.ConfigCORS]:
+    'AWS CLI(get-bucket-cors)와 같은 형식입니다. 규칙마다 AllowedOrigins·AllowedMethods(GET, PUT, POST, DELETE, HEAD)가 필요합니다.',
+  [ConfigKind.ConfigLifecycle]:
+    'AWS CLI(get-bucket-lifecycle-configuration)와 같은 형식입니다. Filter를 비우면 버킷 전체에 적용됩니다.',
+};
+
+function example(kind: ConfigKind, bucket: string): string {
+  switch (kind) {
+    case ConfigKind.ConfigPolicy:
+      return JSON.stringify(
+        {
+          Version: '2012-10-17',
+          Statement: [
+            {
+              Sid: 'PublicRead',
+              Effect: 'Allow',
+              Principal: '*',
+              Action: ['s3:GetObject'],
+              Resource: [`arn:aws:s3:::${bucket}/*`],
+            },
+          ],
+        },
+        null,
+        2,
+      );
+    case ConfigKind.ConfigCORS:
+      return JSON.stringify(
+        {
+          CORSRules: [
+            {
+              AllowedOrigins: ['https://example.com'],
+              AllowedMethods: ['GET', 'PUT'],
+              AllowedHeaders: ['*'],
+              ExposeHeaders: ['ETag'],
+              MaxAgeSeconds: 3000,
+            },
+          ],
+        },
+        null,
+        2,
+      );
+    default:
+      return JSON.stringify(
+        {
+          Rules: [
+            { ID: 'expire-logs', Status: 'Enabled', Filter: { Prefix: 'logs/' }, Expiration: { Days: 30 } },
+            {
+              ID: 'abort-incomplete-uploads',
+              Status: 'Enabled',
+              Filter: { Prefix: '' },
+              AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 },
+            },
+          ],
+        },
+        null,
+        2,
+      );
+  }
+}
+
+interface Props {
+  target: BucketConfigTarget | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/** 버킷 정책·CORS·수명 주기를 JSON으로 편집한다 */
+export function BucketConfigModal({ target, onClose, onSaved }: Props) {
+  const [original, setOriginal] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!target) return;
+    setOriginal(null);
+    setText('');
+    setLoadError(null);
+    setSaveError(null);
+    const call = ObjectService.GetBucketConfig(target.profileId, target.bucket, target.kind);
+    call
+      .then((t) => {
+        setOriginal(t);
+        setText(t);
+      })
+      .catch((err) => {
+        if (!isCancelError(err)) setLoadError(errorMessage(err));
+      });
+    return () => {
+      void call.cancel();
+    };
+  }, [target]);
+
+  if (!target) return null;
+  const title = TITLES[target.kind] ?? target.kind;
+  const loading = original === null && !loadError;
+  const changed = original !== null && text.trim() !== original.trim();
+
+  const save = async (value: string) => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await ObjectService.PutBucketConfig(target.profileId, target.bucket, target.kind, value);
+      notifications.show({
+        color: 'green',
+        message: value.trim() ? `${title}을(를) 저장했습니다` : `${title}을(를) 삭제했습니다`,
+      });
+      onSaved();
+      onClose();
+    } catch (err) {
+      setSaveError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = () =>
+    modals.openConfirmModal({
+      title: `${title} 삭제`,
+      children: (
+        <Text size="sm">
+          버킷 "{target.bucket}"의 {title}을(를) 모두 삭제합니다.
+        </Text>
+      ),
+      labels: { confirm: '삭제', cancel: '취소' },
+      confirmProps: { color: 'red' },
+      onConfirm: () => void save(''),
+    });
+
+  const format = () => {
+    try {
+      setText(JSON.stringify(JSON.parse(text), null, 2));
+      setSaveError(null);
+    } catch (err) {
+      setSaveError(`JSON 형식 오류: ${errorMessage(err)}`);
+    }
+  };
+
+  return (
+    <Modal opened onClose={onClose} size="xl" title={<Text fw={600}>{`${title} 편집 · ${target.bucket}`}</Text>}>
+      <Stack gap="sm">
+        <Text size="xs" c="dimmed">
+          {HELP[target.kind]} 내용을 모두 지우고 저장하면 설정이 삭제됩니다.
+        </Text>
+        {loadError && <Alert color="red">{loadError}</Alert>}
+        {loading ? (
+          <Group gap="xs">
+            <Loader size="sm" />
+            <Text size="sm" c="dimmed">
+              현재 설정을 불러오는 중…
+            </Text>
+          </Group>
+        ) : (
+          <JsonInput
+            value={text}
+            onChange={setText}
+            autosize
+            minRows={12}
+            maxRows={24}
+            placeholder={original === '' ? '설정이 없습니다. [예시 넣기]로 시작할 수 있습니다.' : undefined}
+            styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', fontSize: 13 } }}
+            spellCheck={false}
+            data-autofocus
+          />
+        )}
+        {saveError && (
+          <Alert color="red" title="저장하지 못했습니다" style={{ whiteSpace: 'pre-wrap' }}>
+            {saveError}
+          </Alert>
+        )}
+        <Group justify="space-between">
+          <Group gap="xs">
+            <Button size="xs" variant="default" disabled={loading} onClick={() => setText(example(target.kind, target.bucket))}>
+              예시 넣기
+            </Button>
+            <Button size="xs" variant="default" disabled={loading || !text.trim()} onClick={format}>
+              정리
+            </Button>
+          </Group>
+          <Group gap="xs">
+            {original !== null && original !== '' && (
+              <Button variant="subtle" color="red" disabled={saving} onClick={remove}>
+                설정 삭제
+              </Button>
+            )}
+            <Button variant="subtle" onClick={onClose}>
+              취소
+            </Button>
+            <Button loading={saving} disabled={loading || !changed} onClick={() => void save(text)}>
+              저장
+            </Button>
+          </Group>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}

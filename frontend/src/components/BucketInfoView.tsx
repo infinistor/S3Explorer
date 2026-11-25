@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Badge, Button, Code, Group, Loader, Stack, Table, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
-import { ObjectService, type BucketInfo } from '../api';
+import { IconEdit } from '@tabler/icons-react';
+import { ConfigKind, ObjectService, type BucketInfo } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatDate } from '../lib/format';
+import { BucketConfigModal, type BucketConfigTarget } from './dialogs/BucketConfigModal';
 import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, StatusNote, type Row } from './InfoParts';
 
 export interface BucketRef {
@@ -50,6 +52,7 @@ export function BucketInfoView({ target, refreshKey }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [localRefresh, setLocalRefresh] = useState(0);
   const [changing, setChanging] = useState(false);
+  const [editing, setEditing] = useState<BucketConfigTarget | null>(null);
 
   useEffect(() => {
     setInfo(null);
@@ -91,6 +94,18 @@ export function BucketInfoView({ target, refreshKey }: Props) {
     });
 
   const sec = (name: string) => info?.sections?.[name] ?? null;
+  // 지원하지 않는 스토리지가 아니면 편집 버튼을 둔다 (설정이 없거나 조회에 실패해도 새로 저장할 수 있다)
+  const editButton = (section: string, kind: ConfigKind) =>
+    sec(section)?.state === 'unsupported' ? null : (
+      <Button
+        size="compact-xs"
+        variant="subtle"
+        leftSection={<IconEdit size={12} />}
+        onClick={() => setEditing({ profileId: target.profileId, bucket: target.bucket, kind })}
+      >
+        편집
+      </Button>
+    );
   const s3uri = `s3://${target.bucket}`;
   const loading = !info && !error;
 
@@ -196,7 +211,11 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             <PairTable rows={(info.tags ?? []).map((t) => [t.key, t.value])} />
           </Section>
 
-          <Section title={`수명 주기 규칙${info.lifecycle?.length ? ` (${info.lifecycle.length})` : ''}`} status={sec('lifecycle')}>
+          <Section
+            title={`수명 주기 규칙${info.lifecycle?.length ? ` (${info.lifecycle.length})` : ''}`}
+            status={sec('lifecycle')}
+            action={editButton('lifecycle', ConfigKind.ConfigLifecycle)}
+          >
             <Table withTableBorder verticalSpacing={4} layout="fixed">
               <Table.Thead>
                 <Table.Tr>
@@ -219,7 +238,11 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             </Table>
           </Section>
 
-          <Section title={`CORS 규칙${info.cors?.length ? ` (${info.cors.length})` : ''}`} status={sec('cors')}>
+          <Section
+            title={`CORS 규칙${info.cors?.length ? ` (${info.cors.length})` : ''}`}
+            status={sec('cors')}
+            action={editButton('cors', ConfigKind.ConfigCORS)}
+          >
             <Table withTableBorder verticalSpacing={4} layout="fixed">
               <Table.Thead>
                 <Table.Tr>
@@ -238,13 +261,14 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             </Table>
           </Section>
 
-          <Section title="버킷 정책" status={sec('policy')}>
+          <Section title="버킷 정책" status={sec('policy')} action={editButton('policy', ConfigKind.ConfigPolicy)}>
             <Code block style={{ maxHeight: 320, overflow: 'auto', whiteSpace: 'pre' }}>
               {info.policy}
             </Code>
           </Section>
         </InfoGrid>
       )}
+      <BucketConfigModal target={editing} onClose={() => setEditing(null)} onSaved={() => setLocalRefresh((v) => v + 1)} />
     </Stack>
   );
 }

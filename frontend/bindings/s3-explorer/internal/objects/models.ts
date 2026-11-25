@@ -62,6 +62,20 @@ export interface Checksum {
 }
 
 /**
+ * ConfigKind는 JSON으로 편집하는 버킷 설정의 종류다.
+ */
+export enum ConfigKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    ConfigPolicy = "policy",
+    ConfigCORS = "cors",
+    ConfigLifecycle = "lifecycle",
+};
+
+/**
  * DeletedList는 prefix 아래에서 삭제된 객체 목록이다.
  */
 export interface DeletedList {

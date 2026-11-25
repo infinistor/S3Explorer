@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -111,6 +113,27 @@ var notConfiguredCodes = map[string]bool{
 	"ServerSideEncryptionConfigurationNotFoundError": true,
 	"ObjectLockConfigurationNotFoundError":           true,
 	"NoSuchPublicAccessBlockConfiguration":           true,
+	// S3 호환 스토리지가 쓰는 코드
+	"NoSuchConfiguration":       true,
+	"NoSuchPolicyConfiguration": true,
+}
+
+// isNotConfigured는 "해당 설정이 없다"는 응답인지 판단한다.
+// 알려진 코드 외에도 스토리지마다 이름이 달라서, 버킷 자체가 없는 경우를 뺀 "NoSuch…" 코드와 404 응답은 설정 없음으로 본다.
+func isNotConfigured(err error) bool {
+	var apiErr smithy.APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	code := apiErr.ErrorCode()
+	if code == "NoSuchBucket" {
+		return false
+	}
+	if notConfiguredCodes[code] || strings.HasPrefix(code, "NoSuch") {
+		return true
+	}
+	var re interface{ HTTPStatusCode() int }
+	return errors.As(err, &re) && re.HTTPStatusCode() == http.StatusNotFound
 }
 
 // 스토리지가 기능을 지원하지 않을 때의 오류 코드
@@ -337,7 +360,7 @@ func classify(err error, describe func(error) error) SectionStatus {
 	var apiErr smithy.APIError
 	if errors.As(err, &apiErr) {
 		code := apiErr.ErrorCode()
-		if notConfiguredCodes[code] {
+		if isNotConfigured(err) {
 			return SectionStatus{State: SectionNone}
 		}
 		if unsupportedCodes[code] {

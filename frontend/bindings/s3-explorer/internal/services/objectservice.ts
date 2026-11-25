@@ -43,6 +43,13 @@ export function DeleteVersion(profileID: string, bucket: string, key: string, ve
 }
 
 /**
+ * GetBucketConfig는 버킷 정책·CORS·수명 주기 설정을 편집용 JSON으로 반환한다. 설정이 없으면 빈 문자열이다.
+ */
+export function GetBucketConfig(profileID: string, bucket: string, kind: objects$0.ConfigKind): $CancellablePromise<string> {
+    return $Call.ByID(3354140346, profileID, bucket, kind);
+}
+
+/**
  * GetBucketInfo는 버킷의 기본 설정 정보(리전, 버전 관리, 암호화, 태그, 정책 등)를 반환한다.
  * 항목별 조회 실패는 오류 대신 BucketInfo.Sections에 담긴다.
  */
@@ -91,6 +98,13 @@ export function ListVersions(profileID: string, bucket: string, key: string): $C
  */
 export function Presign(profileID: string, bucket: string, key: string, expiresSeconds: number, attachment: boolean): $CancellablePromise<string> {
     return $Call.ByID(3232653970, profileID, bucket, key, expiresSeconds, attachment);
+}
+
+/**
+ * PutBucketConfig는 JSON 설정을 검사해 저장한다. 빈 문자열이면 설정을 삭제한다.
+ */
+export function PutBucketConfig(profileID: string, bucket: string, kind: objects$0.ConfigKind, text: string): $CancellablePromise<void> {
+    return $Call.ByID(867804211, profileID, bucket, kind, text);
 }
 
 /**

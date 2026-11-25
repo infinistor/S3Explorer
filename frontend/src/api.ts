@@ -30,6 +30,7 @@ export {
   Kind as TransferKind,
   State as TransferState,
 } from '../bindings/s3-explorer/internal/transfer';
+export { ConfigKind } from '../bindings/s3-explorer/internal/objects';
 export type {
   BucketInfo,
   DeletedList,

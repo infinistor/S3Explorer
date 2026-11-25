@@ -422,3 +422,50 @@ func TestVersions(t *testing.T) {
 		t.Fatalf("일시 중지 후 상태 = %v, %v", v.Status, err)
 	}
 }
+
+func TestBucketConfig(t *testing.T) {
+	c, bucket, opt := setup(t)
+	ctx := context.Background()
+	results := map[ConfigKind]string{}
+	for kind, text := range map[ConfigKind]string{
+		ConfigCORS:      `{"CORSRules": [{"AllowedOrigins": ["https://example.com"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 600}]}`,
+		ConfigLifecycle: `{"Rules": [{"ID": "expire-logs", "Status": "Enabled", "Filter": {"Prefix": "logs/"}, "Expiration": {"Days": 30}}]}`,
+		ConfigPolicy: fmt.Sprintf(`{"Version": "2012-10-17", "Statement": [{"Sid": "PublicRead", "Effect": "Allow", "Principal": "*",
+			"Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::%s/*"]}]}`, bucket),
+	} {
+		before, err := GetBucketConfig(ctx, c, opt, bucket, kind)
+		if err != nil || before != "" {
+			t.Errorf("%s: 설정 전 조회 = %q, %v", kind, before, err)
+		}
+		if err := PutBucketConfig(ctx, c, opt, bucket, kind, text); err != nil {
+			results[kind] = "저장 실패: " + err.Error()
+			continue
+		}
+		got, err := GetBucketConfig(ctx, c, opt, bucket, kind)
+		if err != nil || got == "" {
+			results[kind] = fmt.Sprintf("저장 후 조회 실패: %q %v", got, err)
+			continue
+		}
+		if err := PutBucketConfig(ctx, c, opt, bucket, kind, ""); err != nil {
+			results[kind] = "삭제 실패: " + err.Error()
+			continue
+		}
+		after, err := GetBucketConfig(ctx, c, opt, bucket, kind)
+		if err != nil || after != "" {
+			results[kind] = fmt.Sprintf("삭제 후 조회 = %q, %v", after, err)
+			continue
+		}
+		results[kind] = "OK\n" + got
+	}
+	// 서버마다 지원 범위가 달라 결과를 기록한다. 저장·조회·삭제 중 실패는 지원하지 않는 기능일 수 있다.
+	for kind, r := range results {
+		t.Logf("%s: %s", kind, r)
+	}
+	// 잘못된 JSON은 서버에 보내기 전에 막아야 한다
+	if err := PutBucketConfig(ctx, c, opt, bucket, ConfigCORS, `{"CORSRules": [{"AllowedOrigins": ["*"], "AllowedMethods": ["PATCH"]}]}`); err == nil {
+		t.Error("PATCH 메서드가 허용됨")
+	}
+	if err := PutBucketConfig(ctx, c, opt, bucket, ConfigPolicy, `{"Version": "2012-10-17"}`); err == nil {
+		t.Error("Statement 없는 정책이 허용됨")
+	}
+}

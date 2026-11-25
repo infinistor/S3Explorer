@@ -1,6 +1,6 @@
 // 버킷 정보·객체 정보 뷰가 함께 쓰는 표시 요소
 import type { ReactNode } from 'react';
-import { ActionIcon, Badge, CopyButton, Paper, Table, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Badge, CopyButton, Group, Paper, Table, Text, Tooltip } from '@mantine/core';
 import { IconCheck, IconCopy } from '@tabler/icons-react';
 
 import type { SectionStatus } from '../api';
@@ -32,13 +32,27 @@ export function StatusNote({ status }: { status?: SectionStatus | null }) {
 }
 
 /** 제목과 내용. status가 ok가 아니면 내용 대신 상태를 보여 준다. status를 생략하면 항상 내용을 보여 준다. */
-export function Section({ title, status, children }: { title: string; status?: SectionStatus | null; children?: ReactNode }) {
+export function Section({
+  title,
+  status,
+  action,
+  children,
+}: {
+  title: string;
+  status?: SectionStatus | null;
+  /** 제목 오른쪽에 두는 버튼 등 (조회 상태와 관계없이 표시) */
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
   const ok = status === undefined || status?.state === 'ok';
   return (
     <Paper withBorder p="xs" radius="sm">
-      <Text size="sm" fw={600} mb={4}>
-        {title}
-      </Text>
+      <Group justify="space-between" gap="xs" mb={4} wrap="nowrap">
+        <Text size="sm" fw={600}>
+          {title}
+        </Text>
+        {action}
+      </Group>
       {ok ? children : <StatusNote status={status} />}
     </Paper>
   );
