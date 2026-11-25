@@ -57,6 +57,20 @@ export function Snapshot(): $CancellablePromise<transfer$0.Snapshot> {
 }
 
 /**
+ * StartCopy는 서버 측 복사·이동(이름 바꾸기 포함)을 시작하고 Batch ID를 반환한다.
+ */
+export function StartCopy(req: transfer$0.CopyRequest): $CancellablePromise<string> {
+    return $Call.ByID(2782111483, req);
+}
+
+/**
+ * StartDelete는 객체·폴더 삭제를 시작하고 Batch ID를 반환한다.
+ */
+export function StartDelete(req: transfer$0.DeleteRequest): $CancellablePromise<string> {
+    return $Call.ByID(472965121, req);
+}
+
+/**
  * StartDownload는 객체·폴더 다운로드를 시작하고 Batch ID를 반환한다. 저장 폴더는 다음 기본값으로 기억한다.
  */
 export function StartDownload(req: transfer$0.DownloadRequest): $CancellablePromise<string> {

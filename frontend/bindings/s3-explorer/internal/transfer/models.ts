@@ -12,7 +12,16 @@ export interface Batch {
     "id": string;
     "kind": Kind;
     "profileId": string;
+
+    /**
+     * 업로드·다운로드·삭제 대상 또는 복사·이동 원본 버킷
+     */
     "bucket": string;
+
+    /**
+     * 복사·이동 대상 버킷
+     */
+    "dstBucket": string;
 
     /**
      * 업로드 대상 prefix 또는 다운로드 기준 prefix
@@ -46,6 +55,37 @@ export interface Batch {
      */
     "error": string;
     "current": FileProgress[] | null;
+}
+
+/**
+ * CopyRequest는 같은 연결 안에서의 서버 측 복사·이동 요청이다.
+ * 대상 키 = DstPrefix + (원본 키에서 SrcBase를 뺀 나머지).
+ * 
+ *   - 폴더 "a/photos/"를 "backup/"으로 복사: Keys=["a/photos/"], SrcBase="a/", DstPrefix="backup/" → "backup/photos/..."
+ *   - 이름 바꾸기 "a/x.txt" → "a/y.txt": Keys=["a/x.txt"], SrcBase="a/x.txt", DstPrefix="a/y.txt"
+ */
+export interface CopyRequest {
+    "profileId": string;
+    "srcBucket": string;
+    "srcBase": string;
+
+    /**
+     * 객체 키 또는 "/"로 끝나는 폴더 prefix
+     */
+    "keys": string[] | null;
+    "dstBucket": string;
+    "dstPrefix": string;
+    "move": boolean;
+    "conflict": settings$0.Conflict;
+}
+
+/**
+ * DeleteRequest는 객체·폴더(prefix 재귀) 삭제 요청이다.
+ */
+export interface DeleteRequest {
+    "profileId": string;
+    "bucket": string;
+    "keys": string[] | null;
 }
 
 /**
@@ -97,6 +137,21 @@ export enum Kind {
 
     KindUpload = "upload",
     KindDownload = "download",
+
+    /**
+     * 서버 측 복사
+     */
+    KindCopy = "copy",
+
+    /**
+     * 복사 후 원본 삭제 (이름 바꾸기 포함)
+     */
+    KindMove = "move",
+
+    /**
+     * 객체·폴더 삭제
+     */
+    KindDelete = "delete",
 };
 
 /**

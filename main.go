@@ -54,6 +54,7 @@ func main() {
 			application.NewService(services.NewProfileService(backend)),
 			application.NewService(services.NewBrowserService(backend)),
 			application.NewService(services.NewTransferService(transfers, cfg)),
+			application.NewService(services.NewObjectService(backend, cfg)),
 			application.NewService(services.NewSettingsService(cfg)),
 		},
 		Assets: application.AssetOptions{

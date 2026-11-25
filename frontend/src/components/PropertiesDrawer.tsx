@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   Alert,
+  Button,
   Code,
   CopyButton,
   Drawer,
@@ -13,15 +14,18 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core';
-import { IconCheck, IconCopy } from '@tabler/icons-react';
+import { IconCheck, IconCopy, IconEdit, IconLink, IconTag } from '@tabler/icons-react';
 
 import { BrowserService, type ObjectDetail } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatBytes, formatDate } from '../lib/format';
 
+export type PropertyAction = 'meta' | 'tags' | 'presign';
+
 interface Props {
   target: { profileId: string; bucket: string; key: string } | null;
   onClose: () => void;
+  onAction?: (action: PropertyAction, key: string) => void;
 }
 
 function Copyable({ value }: { value: string }) {
@@ -38,7 +42,7 @@ function Copyable({ value }: { value: string }) {
   );
 }
 
-export function PropertiesDrawer({ target, onClose }: Props) {
+export function PropertiesDrawer({ target, onClose, onAction }: Props) {
   const [detail, setDetail] = useState<ObjectDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,6 +94,20 @@ export function PropertiesDrawer({ target, onClose }: Props) {
               <Copyable value={s3uri} />
             </Group>
           </div>
+
+          {onAction && (
+            <Group gap="xs">
+              <Button size="xs" variant="light" leftSection={<IconLink size={14} />} onClick={() => onAction('presign', target.key)}>
+                공유 URL
+              </Button>
+              <Button size="xs" variant="default" leftSection={<IconEdit size={14} />} onClick={() => onAction('meta', target.key)}>
+                메타데이터 편집
+              </Button>
+              <Button size="xs" variant="default" leftSection={<IconTag size={14} />} onClick={() => onAction('tags', target.key)}>
+                태그
+              </Button>
+            </Group>
+          )}
 
           {error && <Alert color="red">{error}</Alert>}
           {!detail && !error && <Loader size="sm" />}

@@ -21,7 +21,16 @@ import {
   IconArrowLeft,
   IconArrowRight,
   IconArrowUp,
+  IconBucket,
+  IconChevronDown,
+  IconCopy,
   IconDownload,
+  IconEdit,
+  IconFolderPlus,
+  IconLink,
+  IconTag,
+  IconTransfer,
+  IconTrash,
   IconFiles,
   IconFolderUp,
   IconPlayerPlay,
@@ -33,6 +42,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { Dialogs, Events } from '@wailsio/runtime';
+import { useContextMenu } from 'mantine-contextmenu';
 
 import { FilesDropped, type Entry } from '../api';
 import { useListing } from '../hooks/useListing';
@@ -43,10 +53,27 @@ import { MultipartModal } from './MultipartModal';
 import { ObjectTable, type Sort } from './ObjectTable';
 import { PropertiesDrawer } from './PropertiesDrawer';
 import { TransferStartModal, type PendingTransfer } from './TransferStartModal';
+import { useExplorerActions } from './useExplorerActions';
 import classes from './Explorer.module.css';
 
 export function Explorer() {
   const location = useAppStore((s) => s.location);
+  if (!location) {
+    return (
+      <Center h="100%">
+        <Stack align="center" gap={4}>
+          <Text fw={600}>연결을 선택하세요</Text>
+          <Text size="sm" c="dimmed">
+            왼쪽 목록에서 연결이나 버킷을 고르면 내용이 표시됩니다.
+          </Text>
+        </Stack>
+      </Center>
+    );
+  }
+  return <ExplorerView location={location} />;
+}
+
+function ExplorerView({ location }: { location: Location }) {
   const profiles = useAppStore((s) => s.profiles);
   const reloadKey = useAppStore((s) => s.reloadKey);
   const back = useAppStore((s) => s.back);
@@ -113,19 +140,6 @@ export function Explorer() {
     ['F5', reload],
   ]);
 
-  if (!location) {
-    return (
-      <Center h="100%">
-        <Stack align="center" gap={4}>
-          <Text fw={600}>연결을 선택하세요</Text>
-          <Text size="sm" c="dimmed">
-            왼쪽 목록에서 연결이나 버킷을 고르면 내용이 표시됩니다.
-          </Text>
-        </Stack>
-      </Center>
-    );
-  }
-
   const profile = profiles.find((p) => p.id === location.profileId);
   const isBucketList = !location.bucket;
 
@@ -155,14 +169,30 @@ export function Explorer() {
     }
   };
 
-  const startDownload = () => {
-    const keys = listing.entries.filter((e) => selected.has(e.key)).map((e) => e.key);
+  const startDownload = (keys: string[]) => {
     if (keys.length === 0) return;
     setPending({ kind: 'download', profileId: location.profileId, bucket: location.bucket, basePrefix: location.prefix, keys });
   };
 
   const selectedEntries = selected.size > 0 ? listing.entries.filter((e) => selected.has(e.key)) : [];
   const selectedBytes = selectedEntries.reduce((n, e) => n + (e.isFolder ? 0 : e.size), 0);
+  const singleSelected = selectedEntries.length === 1 ? selectedEntries[0] : null;
+
+  const actions = useExplorerActions({
+    location,
+    entries: listing.entries,
+    selected,
+    open,
+    showProperties: (e) => setPropsTarget({ profileId: location.profileId, bucket: location.bucket, key: e.key }),
+    startDownload,
+    pickUpload,
+  });
+  const { showContextMenu } = useContextMenu();
+
+  useHotkeys([
+    ['Delete', () => !isBucketList && actions.confirmDelete(selectedEntries)],
+    ['F2', () => !isBucketList && singleSelected && actions.rename(singleSelected)],
+  ]);
 
   // 경로 표시: 연결 > 버킷 > 폴더들
   const crumbs: { label: string; onClick: () => void }[] = [
@@ -279,13 +309,66 @@ export function Explorer() {
               variant="default"
               leftSection={<IconDownload size={14} />}
               disabled={selected.size === 0}
-              onClick={startDownload}
+              onClick={() => startDownload(selectedEntries.map((e) => e.key))}
             >
               다운로드{selected.size > 0 ? ` (${formatCount(selected.size)})` : ''}
             </Button>
-            <Text size="xs" c="dimmed">
-              파일을 이 창으로 끌어다 놓아도 업로드됩니다
-            </Text>
+            <Button size="xs" variant="default" leftSection={<IconFolderPlus size={14} />} onClick={actions.newFolder}>
+              새 폴더
+            </Button>
+            <Menu position="bottom-start">
+              <Menu.Target>
+                <Button size="xs" variant="default" rightSection={<IconChevronDown size={14} />} disabled={selected.size === 0}>
+                  작업
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={<IconEdit size={14} />}
+                  disabled={!singleSelected}
+                  onClick={() => singleSelected && actions.rename(singleSelected)}
+                >
+                  이름 바꾸기… (F2)
+                </Menu.Item>
+                <Menu.Item leftSection={<IconCopy size={14} />} onClick={() => actions.copyOrMove(false, selectedEntries)}>
+                  복사…
+                </Menu.Item>
+                <Menu.Item leftSection={<IconTransfer size={14} />} onClick={() => actions.copyOrMove(true, selectedEntries)}>
+                  이동…
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Item
+                  leftSection={<IconLink size={14} />}
+                  disabled={!singleSelected || singleSelected.isFolder}
+                  onClick={() => singleSelected && actions.openPresign(singleSelected)}
+                >
+                  공유 URL 만들기…
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconEdit size={14} />}
+                  disabled={!singleSelected || singleSelected.isFolder}
+                  onClick={() => singleSelected && actions.openMetadata(singleSelected)}
+                >
+                  메타데이터 편집…
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconTag size={14} />}
+                  disabled={!singleSelected || singleSelected.isFolder}
+                  onClick={() => singleSelected && actions.openTags(singleSelected)}
+                >
+                  태그 편집…
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<IconTrash size={14} />}
+              disabled={selected.size === 0}
+              onClick={() => actions.confirmDelete(selectedEntries)}
+            >
+              삭제
+            </Button>
           </Group>
           <Button
             size="xs"
@@ -296,6 +379,17 @@ export function Explorer() {
           >
             미완료 업로드
           </Button>
+        </Group>
+      )}
+
+      {isBucketList && (
+        <Group gap="xs">
+          <Button size="xs" leftSection={<IconBucket size={14} />} onClick={actions.createBucket}>
+            버킷 만들기
+          </Button>
+          <Text size="xs" c="dimmed">
+            버킷을 우클릭하면 삭제할 수 있습니다
+          </Text>
         </Group>
       )}
 
@@ -328,6 +422,7 @@ export function Explorer() {
           selected={selected}
           onSelectedChange={setSelected}
           onOpen={open}
+          onContextMenu={(e, ev) => showContextMenu(actions.menuFor(e))(ev)}
           isBucketList={isBucketList}
           emptyText={emptyText}
         />
@@ -369,7 +464,18 @@ export function Explorer() {
         </Group>
       </Group>
 
-      <PropertiesDrawer target={propsTarget} onClose={() => setPropsTarget(null)} />
+      <PropertiesDrawer
+        target={propsTarget}
+        onClose={() => setPropsTarget(null)}
+        onAction={(action, key) => {
+          const e = listing.entries.find((x) => x.key === key);
+          if (!e) return;
+          if (action === 'meta') actions.openMetadata(e);
+          else if (action === 'tags') actions.openTags(e);
+          else actions.openPresign(e);
+        }}
+      />
+      {actions.modals}
       <TransferStartModal pending={pending} onClose={() => setPending(null)} />
       {!isBucketList && (
         <MultipartModal

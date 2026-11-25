@@ -18,6 +18,9 @@ type Kind string
 const (
 	KindUpload   Kind = "upload"
 	KindDownload Kind = "download"
+	KindCopy     Kind = "copy"   // 서버 측 복사
+	KindMove     Kind = "move"   // 복사 후 원본 삭제 (이름 바꾸기 포함)
+	KindDelete   Kind = "delete" // 객체·폴더 삭제
 )
 
 // State는 Batch·item의 상태다.
@@ -52,6 +55,29 @@ type DownloadRequest struct {
 	Conflict   settings.Conflict `json:"conflict"`
 }
 
+// CopyRequest는 같은 연결 안에서의 서버 측 복사·이동 요청이다.
+// 대상 키 = DstPrefix + (원본 키에서 SrcBase를 뺀 나머지).
+//
+//   - 폴더 "a/photos/"를 "backup/"으로 복사: Keys=["a/photos/"], SrcBase="a/", DstPrefix="backup/" → "backup/photos/..."
+//   - 이름 바꾸기 "a/x.txt" → "a/y.txt": Keys=["a/x.txt"], SrcBase="a/x.txt", DstPrefix="a/y.txt"
+type CopyRequest struct {
+	ProfileID string            `json:"profileId"`
+	SrcBucket string            `json:"srcBucket"`
+	SrcBase   string            `json:"srcBase"`
+	Keys      []string          `json:"keys"` // 객체 키 또는 "/"로 끝나는 폴더 prefix
+	DstBucket string            `json:"dstBucket"`
+	DstPrefix string            `json:"dstPrefix"`
+	Move      bool              `json:"move"`
+	Conflict  settings.Conflict `json:"conflict"`
+}
+
+// DeleteRequest는 객체·폴더(prefix 재귀) 삭제 요청이다.
+type DeleteRequest struct {
+	ProfileID string   `json:"profileId"`
+	Bucket    string   `json:"bucket"`
+	Keys      []string `json:"keys"`
+}
+
 // FileProgress는 진행 중인 파일 하나의 상태다.
 type FileProgress struct {
 	Name string `json:"name"`
@@ -64,10 +90,11 @@ type Batch struct {
 	ID          string         `json:"id"`
 	Kind        Kind           `json:"kind"`
 	ProfileID   string         `json:"profileId"`
-	Bucket      string         `json:"bucket"`
-	Prefix      string         `json:"prefix"` // 업로드 대상 prefix 또는 다운로드 기준 prefix
-	Title       string         `json:"title"`  // 예: "photos 외 2개"
-	Target      string         `json:"target"` // 예: "dev-bucket/photos/" 또는 "C:\Downloads"
+	Bucket      string         `json:"bucket"`    // 업로드·다운로드·삭제 대상 또는 복사·이동 원본 버킷
+	DstBucket   string         `json:"dstBucket"` // 복사·이동 대상 버킷
+	Prefix      string         `json:"prefix"`    // 업로드 대상 prefix 또는 다운로드 기준 prefix
+	Title       string         `json:"title"`     // 예: "photos 외 2개"
+	Target      string         `json:"target"`    // 예: "dev-bucket/photos/" 또는 "C:\Downloads"
 	State       State          `json:"state"`
 	Total       int            `json:"total"`
 	Completed   int            `json:"completed"`

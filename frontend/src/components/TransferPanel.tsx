@@ -20,8 +20,10 @@ import {
   IconAlertCircle,
   IconChevronDown,
   IconChevronUp,
+  IconCopy,
   IconDownload,
   IconRotateClockwise,
+  IconTransfer,
   IconTrash,
   IconUpload,
   IconX,
@@ -32,10 +34,18 @@ import { errorMessage, isCancelError } from '../lib/errors';
 import { formatBytes, formatCount } from '../lib/format';
 import { isActiveState, useTransfers } from '../stores/transfers';
 
+const KIND: Record<string, { icon: typeof IconUpload; verb: string }> = {
+  [TransferKind.KindUpload]: { icon: IconUpload, verb: '업로드' },
+  [TransferKind.KindDownload]: { icon: IconDownload, verb: '다운로드' },
+  [TransferKind.KindCopy]: { icon: IconCopy, verb: '복사' },
+  [TransferKind.KindMove]: { icon: IconTransfer, verb: '이동' },
+  [TransferKind.KindDelete]: { icon: IconTrash, verb: '삭제' },
+};
+
 const STATE_LABEL: Record<string, { label: string; color: string }> = {
   [TransferState.StatePreparing]: { label: '준비 중', color: 'gray' },
   [TransferState.StateQueued]: { label: '대기', color: 'gray' },
-  [TransferState.StateRunning]: { label: '전송 중', color: 'blue' },
+  [TransferState.StateRunning]: { label: '진행 중', color: 'blue' },
   [TransferState.StateCompleted]: { label: '완료', color: 'green' },
   [TransferState.StateFailed]: { label: '실패 있음', color: 'red' },
   [TransferState.StateCanceled]: { label: '취소됨', color: 'orange' },
@@ -75,7 +85,8 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
   const pct = b.totalBytes > 0 ? (b.doneBytes / b.totalBytes) * 100 : b.total > 0 ? ((b.completed + b.skipped) / b.total) * 100 : 0;
   const st = STATE_LABEL[b.state] ?? { label: b.state, color: 'gray' };
   const eta = formatEta(estimateSeconds(b));
-  const Icon = b.kind === TransferKind.KindUpload ? IconUpload : IconDownload;
+  const { icon: Icon, verb } = KIND[b.kind] ?? KIND[TransferKind.KindUpload];
+  const isDelete = b.kind === TransferKind.KindDelete;
 
   return (
     <Paper withBorder p="xs" radius="sm">
@@ -86,7 +97,7 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
             {b.title}
           </Text>
           <Text size="xs" c="dimmed" truncate>
-            → {b.target}
+            {isDelete ? `${verb} · ${b.target}` : `${verb} → ${b.target}`}
           </Text>
         </Group>
         <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
@@ -129,7 +140,9 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
         <Text size="xs" c="dimmed">
           {b.state === TransferState.StatePreparing
             ? '파일 목록을 만드는 중…'
-            : `${formatCount(b.completed)} / ${formatCount(b.total)}개 · ${formatBytes(b.doneBytes)} / ${formatBytes(b.totalBytes)}`}
+            : isDelete || b.totalBytes === 0
+              ? `${formatCount(b.completed)} / ${formatCount(b.total)}개`
+              : `${formatCount(b.completed)} / ${formatCount(b.total)}개 · ${formatBytes(b.doneBytes)} / ${formatBytes(b.totalBytes)}`}
           {b.skipped > 0 && ` · 건너뜀 ${formatCount(b.skipped)}`}
           {b.canceled > 0 && ` · 취소 ${formatCount(b.canceled)}`}
         </Text>

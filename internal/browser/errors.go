@@ -23,6 +23,14 @@ var apiErrorMessages = map[string]string{
 	"RequestTimeTooSkewed":         "PC 시간과 서버 시간 차이가 너무 큽니다",
 	"PermanentRedirect":            "버킷이 다른 리전에 있습니다. Region 설정을 확인하세요",
 	"AuthorizationHeaderMalformed": "Region 설정이 버킷 리전과 맞지 않습니다",
+	"BucketNotEmpty":               "버킷이 비어 있지 않습니다. 먼저 안의 객체를 모두 삭제하세요",
+	"BucketAlreadyOwnedByYou":      "이미 가지고 있는 버킷입니다",
+	"BucketAlreadyExists":          "같은 이름의 버킷이 이미 있습니다 (버킷 이름은 전역에서 고유해야 합니다)",
+	"InvalidBucketName":            "버킷 이름 형식이 올바르지 않습니다",
+	"TooManyBuckets":               "만들 수 있는 버킷 수를 넘었습니다",
+	"InvalidTag":                   "태그 형식이 올바르지 않습니다",
+	"NotImplemented":               "이 스토리지가 지원하지 않는 기능입니다",
+	"EntityTooLarge":               "객체가 너무 큽니다",
 }
 
 // Describe는 S3/네트워크 오류를 사용자에게 보여 줄 한국어 메시지로 바꾼다.

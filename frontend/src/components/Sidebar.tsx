@@ -89,10 +89,11 @@ function ProfileNode({ profile, onEdit }: { profile: ProfileView; onEdit: () => 
     };
   }, [profile.id]);
 
-  // 펼칠 때 한 번 불러오고, 프로필 설정이 바뀌면 다시 불러온다.
+  // 펼칠 때 한 번 불러오고, 프로필 설정이 바뀌거나 버킷이 생기거나 지워지면 다시 불러온다.
+  const bucketsVersion = useAppStore((s) => s.bucketsVersion);
   useEffect(() => {
     setBuckets(null);
-  }, [profile]);
+  }, [profile, bucketsVersion]);
   useEffect(() => {
     if (opened && buckets === null) return loadBuckets();
   }, [opened, buckets, loadBuckets]);

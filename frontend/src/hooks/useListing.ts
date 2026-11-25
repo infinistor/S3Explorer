@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { BrowserService, type Bucket, type Entry } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
-import type { Location } from '../stores/app';
+import { sameLocation, type Location } from '../stores/app';
 
 export interface Listing {
   entries: Entry[];
@@ -33,6 +33,9 @@ export function useListing(location: Location | null, reloadKey: number): Listin
   const runRef = useRef(0); // 현재 실행 번호. 바뀌면 이전 루프는 결과를 버린다.
   const callRef = useRef<Cancellable | null>(null);
   const tokenRef = useRef('');
+  // 새로고침(같은 위치)일 때는 첫 페이지가 올 때까지 기존 목록을 보여 주고, 첫 페이지로 통째로 교체한다
+  const replaceNextRef = useRef(false);
+  const prevLocationRef = useRef<Location | null>(null);
 
   const loop = useCallback(async (loc: Location, run: number) => {
     setLoading(true);
@@ -43,6 +46,7 @@ export function useListing(location: Location | null, reloadKey: number): Listin
         callRef.current = call;
         const buckets: Bucket[] = (await call) ?? [];
         if (runRef.current !== run) return;
+        replaceNextRef.current = false;
         setEntries(
           buckets.map((b) => ({
             key: b.name,
@@ -64,7 +68,13 @@ export function useListing(location: Location | null, reloadKey: number): Listin
         callRef.current = call;
         const page = await call;
         if (runRef.current !== run) return;
-        setEntries((prev) => (prev.length ? prev.concat(page.entries ?? []) : page.entries ?? []));
+        const items = page.entries ?? [];
+        if (replaceNextRef.current) {
+          replaceNextRef.current = false;
+          setEntries(items);
+        } else {
+          setEntries((prev) => (prev.length ? prev.concat(items) : items));
+        }
         setPages((n) => n + 1);
         tokenRef.current = page.nextToken;
         if (!page.nextToken) {
@@ -86,7 +96,10 @@ export function useListing(location: Location | null, reloadKey: number): Listin
     const run = ++runRef.current;
     callRef.current?.cancel();
     tokenRef.current = '';
-    setEntries([]);
+    const same = sameLocation(prevLocationRef.current, location);
+    prevLocationRef.current = location;
+    replaceNextRef.current = same;
+    if (!same) setEntries([]);
     setPages(0);
     setComplete(false);
     setStopped(false);

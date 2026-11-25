@@ -47,6 +47,7 @@ interface Props {
   selected: Set<string>;
   onSelectedChange: (keys: Set<string>) => void;
   onOpen: (e: Entry) => void;
+  onContextMenu?: (e: Entry | null, ev: React.MouseEvent) => void; // null이면 빈 곳
   isBucketList: boolean;
   emptyText: string;
 }
@@ -58,6 +59,7 @@ export function ObjectTable({
   selected,
   onSelectedChange,
   onOpen,
+  onContextMenu,
   isBucketList,
   emptyText,
 }: Props) {
@@ -139,6 +141,12 @@ export function ObjectTable({
         onClick={(ev) => {
           if (ev.target === ev.currentTarget) onSelectedChange(new Set()); // 빈 곳 클릭 시 선택 해제
         }}
+        onContextMenu={(ev) => {
+          if (!onContextMenu) return;
+          ev.preventDefault();
+          onSelectedChange(new Set());
+          onContextMenu(null, ev);
+        }}
       >
         {rows.length === 0 ? (
           <Center h="100%">
@@ -158,6 +166,17 @@ export function ObjectTable({
                   data-selected={selected.has(e.key) || undefined}
                   style={{ transform: `translateY(${vi.start}px)`, height: ROW_HEIGHT }}
                   onClick={(ev) => clickRow(vi.index, ev)}
+                  onContextMenu={(ev) => {
+                    if (!onContextMenu) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    // 선택되지 않은 행을 우클릭하면 그 행만 선택한다
+                    if (!selected.has(e.key)) {
+                      onSelectedChange(new Set([e.key]));
+                      anchorRef.current = vi.index;
+                    }
+                    onContextMenu(e, ev);
+                  }}
                   onDoubleClick={() => onOpen(e)}
                   title={e.key}
                 >

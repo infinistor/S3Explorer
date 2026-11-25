@@ -26,7 +26,8 @@ const (
 // item은 파일 하나의 전송 작업이다.
 type item struct {
 	b     *batch
-	key   string // S3 키
+	key   string // S3 키 (복사·이동이면 대상 키)
+	src   string // 복사·이동의 원본 키
 	local string // 로컬 경로
 	size  int64
 	mtime time.Time // 다운로드 시 로컬 파일 수정 시각으로 설정 (0이면 생략)
@@ -38,8 +39,11 @@ type item struct {
 }
 
 func (it *item) name() string {
-	if it.b.kind == KindUpload {
+	switch it.b.kind {
+	case KindUpload:
 		return filepath.Base(it.local)
+	case KindCopy, KindMove:
+		return path.Base(strings.TrimSuffix(it.src, "/"))
 	}
 	return path.Base(strings.TrimSuffix(it.key, "/"))
 }
@@ -49,9 +53,12 @@ type batch struct {
 
 	kind     Kind
 	conflict settings.Conflict
-	ctx      context.Context
-	cancel   context.CancelFunc
-	items    []*item
+
+	dstBucket string   // 복사·이동 대상 버킷
+	folders   []string // 요청에 포함된 폴더 prefix (삭제·이동 후 빈 폴더 정리용)
+	ctx       context.Context
+	cancel    context.CancelFunc
+	items     []*item
 
 	running map[*item]struct{}
 
@@ -131,6 +138,7 @@ func (m *Manager) newBatch(kind Kind, profileID, bucket, prefix, title, target s
 }
 
 // enqueue는 펼치기가 끝난 Batch의 item을 큐에 넣는다.
+// 삭제 Batch는 워커 풀 대신 일괄 삭제 고루틴에서 처리한다.
 func (m *Manager) enqueue(b *batch, items []*item, prepErr error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -150,6 +158,11 @@ func (m *Manager) enqueue(b *batch, items []*item, prepErr error) {
 		}
 		b.Canceled = len(items)
 		m.finishLocked(b)
+	case b.kind == KindDelete:
+		// 항목이 0개여도 빈 폴더 정리를 위해 실행한다
+		b.State = StateRunning
+		b.lastTime = time.Now()
+		go m.runDelete(b, items)
 	case len(items) == 0:
 		m.finishLocked(b)
 	default:
@@ -205,10 +218,13 @@ func (m *Manager) run(it *item) {
 	cfg := m.settings()
 	var skipped bool
 	var err error
-	if b.kind == KindUpload {
+	switch b.kind {
+	case KindUpload:
 		skipped, err = m.upload(b.ctx, it, cfg)
-	} else {
+	case KindDownload:
 		skipped, err = m.download(b.ctx, it, cfg)
+	case KindCopy, KindMove:
+		skipped, err = m.copyItem(b.ctx, it, cfg)
 	}
 
 	m.mu.Lock()
@@ -230,10 +246,32 @@ func (m *Manager) run(it *item) {
 		it.err = describe(err)
 		b.Failed++
 	}
+	// 폴더 이동의 마지막 item이면, 끝났다고 알리기 전에 원본 위치의 빈 폴더를 정리한다
+	if b.kind == KindMove && len(b.folders) > 0 && b.Completed+b.Failed+b.Skipped+b.Canceled >= b.Total && b.Failed == 0 && b.ctx.Err() == nil {
+		keys := b.completedKeysLocked(true)
+		m.mu.Unlock()
+		m.cleanupFolders(b, keys)
+		m.mu.Lock()
+	}
 	m.maybeFinishLocked(b)
 	m.dirty = true
 	m.mu.Unlock()
 	m.signal()
+}
+
+// completedKeysLocked는 완료된 item의 키(src=true면 원본 키)를 반환한다.
+func (b *batch) completedKeysLocked(src bool) []string {
+	var out []string
+	for _, it := range b.items {
+		if it.state == StateCompleted {
+			if src {
+				out = append(out, it.src)
+			} else {
+				out = append(out, it.key)
+			}
+		}
+	}
+	return out
 }
 
 func (m *Manager) maybeFinishLocked(b *batch) {
@@ -304,7 +342,12 @@ func (m *Manager) RetryFailed(id string) error {
 	b.lastTime = time.Now()
 	b.lastBytes = m.doneBytesLocked(b)
 	b.lastFiles = b.Completed + b.Skipped
-	m.pending = append(m.pending, retry...)
+	if b.kind == KindDelete {
+		b.State = StateRunning
+		go m.runDelete(b, retry)
+	} else {
+		m.pending = append(m.pending, retry...)
+	}
 	m.dirty = true
 	m.signal()
 	return nil

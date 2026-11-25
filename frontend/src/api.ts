@@ -3,6 +3,7 @@ import '../bindings/events'; // 이벤트 데이터 타입 등록
 
 export {
   BrowserService,
+  ObjectService,
   ProfileService,
   SettingsService,
   SystemService,
@@ -29,8 +30,11 @@ export {
   Kind as TransferKind,
   State as TransferState,
 } from '../bindings/s3-explorer/internal/transfer';
+export type { Metadata, Tag } from '../bindings/s3-explorer/internal/objects';
 export type {
   Batch,
+  CopyRequest,
+  DeleteRequest,
   DownloadRequest,
   Failure,
   Snapshot,

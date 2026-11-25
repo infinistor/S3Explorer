@@ -8,6 +8,8 @@ export {
 
 export type {
     Batch,
+    CopyRequest,
+    DeleteRequest,
     DownloadRequest,
     Failure,
     FileProgress,
