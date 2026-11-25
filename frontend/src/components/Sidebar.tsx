@@ -135,6 +135,9 @@ function ProfileNode({ profile, onEdit }: { profile: ProfileView; onEdit: () => 
       onChange={setOpened}
       active={isCurrent && !location?.bucket}
       onClick={() => navigate({ profileId: profile.id, bucket: '', prefix: '' })}
+      onAuxClick={(e) => {
+        if (e.button === 1) useAppStore.getState().newTab({ profileId: profile.id, bucket: '', prefix: '' }); // 가운데 버튼: 새 탭
+      }}
       rightSection={
         <Menu position="bottom-end" withinPortal>
           <Menu.Target>
@@ -189,6 +192,9 @@ function ProfileNode({ profile, onEdit }: { profile: ProfileView; onEdit: () => 
           leftSection={<IconBucket size={16} />}
           active={isCurrent && location?.bucket === b.name}
           onClick={() => navigate({ profileId: profile.id, bucket: b.name, prefix: '' })}
+          onAuxClick={(e) => {
+            if (e.button === 1) useAppStore.getState().newTab({ profileId: profile.id, bucket: b.name, prefix: '' }); // 가운데 버튼: 새 탭
+          }}
         />
       ))}
     </NavLink>

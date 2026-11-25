@@ -1,0 +1,47 @@
+.bar {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: 200px;
+  min-width: 90px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-dimmed);
+  background: transparent;
+}
+
+.tab:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.tab[data-active] {
+  color: var(--mantine-color-text);
+  background: var(--mantine-color-default);
+  box-shadow: inset 0 -2px 0 var(--mantine-primary-color-filled);
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.close {
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.tab:hover .close,
+.tab[data-active] .close {
+  opacity: 1;
+}

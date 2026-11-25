@@ -14,6 +14,7 @@ import {
   IconHistory,
   IconInfoCircle,
   IconLink,
+  IconSquarePlus,
   IconRefresh,
   IconRestore,
   IconStack2,
@@ -63,6 +64,7 @@ export function useExplorerActions({
 }: Params) {
   const reload = useAppStore((s) => s.reload);
   const bumpBuckets = useAppStore((s) => s.bumpBuckets);
+  const newTab = useAppStore((s) => s.newTab);
   const setPanelOpen = useTransfers((s) => s.setPanelOpen);
 
   const [namePrompt, setNamePrompt] = useState<NamePrompt | null>(null);
@@ -242,6 +244,12 @@ export function useExplorerActions({
       if (!e) return [{ key: 'create', icon: <IconBucket size={ICON} />, title: '버킷 만들기…', onClick: createBucket }];
       return [
         { key: 'open', icon: <IconFolderOpen size={ICON} />, title: '열기', onClick: () => open(e) },
+        {
+          key: 'newtab',
+          icon: <IconSquarePlus size={ICON} />,
+          title: '새 탭에서 열기',
+          onClick: () => newTab({ profileId: location.profileId, bucket: e.name, prefix: '' }),
+        },
         { key: 'info', icon: <IconInfoCircle size={ICON} />, title: '버킷 정보', onClick: () => showBucketInfo(e.name) },
         { key: 'd1' },
         { key: 'delete', icon: <IconTrash size={ICON} />, title: '버킷 삭제…', color: 'red', onClick: () => deleteBucket(e.name) },
@@ -264,6 +272,13 @@ export function useExplorerActions({
     const single = targets.length === 1 ? targets[0] : null;
     const items: ContextMenuContent = [];
     if (single?.isFolder) items.push({ key: 'open', icon: <IconFolderOpen size={ICON} />, title: '열기', onClick: () => open(single) });
+    if (single?.isFolder)
+      items.push({
+        key: 'newtab',
+        icon: <IconSquarePlus size={ICON} />,
+        title: '새 탭에서 열기',
+        onClick: () => newTab({ profileId: location.profileId, bucket: location.bucket, prefix: single.key }),
+      });
     if (single?.isFolder) items.push({ key: 'deleted', icon: <IconRestore size={ICON} />, title: '삭제된 항목…', onClick: () => openDeleted(single.key) });
     items.push({
       key: 'download',

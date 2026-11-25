@@ -16,6 +16,7 @@ import { Explorer } from './components/Explorer';
 import { ProfileModal } from './components/ProfileModal';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { TabBar } from './components/TabBar';
 import { TransferPanel } from './components/TransferPanel';
 import { errorMessage } from './lib/errors';
 import { useAppStore } from './stores/app';
@@ -112,6 +113,7 @@ export default function App() {
       </AppShell.Navbar>
 
       <AppShell.Main h="100dvh" style={{ display: 'flex', flexDirection: 'column' }}>
+        <TabBar />
         <div style={{ flex: 1, minHeight: 0 }}>
           <Explorer />
         </div>
