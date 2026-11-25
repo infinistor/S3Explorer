@@ -10,6 +10,7 @@ import { BucketConfigModal, type BucketConfigTarget } from './dialogs/BucketConf
 import { LifecycleManager } from './lifecycle/LifecycleManager';
 import { ReplicationManager } from './replication/ReplicationManager';
 import { InventoryManager } from './inventory/InventoryManager';
+import { CorsManager } from './cors/CorsManager';
 import {
   BucketEncryptionModal,
   BucketLoggingModal,
@@ -65,7 +66,7 @@ export function BucketInfoView({ target, refreshKey }: Props) {
   const [editing, setEditing] = useState<BucketConfigTarget | null>(null);
   // 입력 창으로 편집하는 항목
   const [form, setForm] = useState<
-    'encryption' | 'objectLock' | 'publicAccess' | 'tags' | 'logging' | 'lifecycle' | 'replication' | 'inventory' | null
+    'encryption' | 'objectLock' | 'publicAccess' | 'tags' | 'logging' | 'lifecycle' | 'replication' | 'inventory' | 'cors' | null
   >(null);
 
   useEffect(() => {
@@ -337,7 +338,7 @@ export function BucketInfoView({ target, refreshKey }: Props) {
           <Section
             title={`CORS 규칙${info.cors?.length ? ` (${info.cors.length})` : ''}`}
             status={sec('cors')}
-            action={editButton('cors', ConfigKind.ConfigCORS)}
+            action={formButton('cors', 'cors')}
           >
             <Table withTableBorder verticalSpacing={4} layout="fixed">
               <Table.Thead>
@@ -397,6 +398,12 @@ export function BucketInfoView({ target, refreshKey }: Props) {
         onClose={() => setForm(null)}
         onChanged={refreshInfo}
         onEditJson={() => setEditing({ profileId: target.profileId, bucket: target.bucket, kind: ConfigKind.ConfigInventory })}
+      />
+      <CorsManager
+        target={form === 'cors' ? target : null}
+        onClose={() => setForm(null)}
+        onChanged={refreshInfo}
+        onEditJson={() => setEditing({ profileId: target.profileId, bucket: target.bucket, kind: ConfigKind.ConfigCORS })}
       />
       {info && form === 'logging' && (
         <BucketLoggingModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />
