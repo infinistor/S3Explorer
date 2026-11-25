@@ -9,6 +9,15 @@ vars:
   # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The
   # tasks below dispatch to the matching platform Taskfile via this variable.
   GOOS: '{{.GOOS | default OS}}'
+  # 앱 버전: v<기준 버전>-<커밋 수>-<커밋 해시 8자리> (예: v1.0.0-4-141b59c5)
+  # 기준 버전을 올릴 때는 VERSION_BASE와 build/config.yml의 info.version을 함께 바꾼다.
+  VERSION_BASE: "1.0.0"
+  GIT_COUNT:
+    sh: git rev-list --count HEAD
+  GIT_HASH:
+    sh: git rev-parse --short=8 HEAD
+  APP_VERSION: 'v{{.VERSION_BASE}}-{{.GIT_COUNT}}-{{.GIT_HASH}}'
+  VERSION_LDFLAGS: '-X s3-explorer/internal/buildinfo.Version={{.APP_VERSION}}'
 
 includes:
   common: ./build/Taskfile.yml

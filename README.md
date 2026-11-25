@@ -21,9 +21,23 @@ Go + [Wails v3](https://v3.wails.io/) + React + [Mantine](https://mantine.dev/)�
 
 ```sh
 wails3 dev        # 개발 모드 (프론트·Go 핫 리로드)
-wails3 build      # 프로덕션 빌드 → bin/s3-explorer.exe
+wails3 build      # 릴리스 빌드 → bin/s3-explorer.exe (버전은 git에서 자동 계산)
 wails3 generate bindings -clean=true -ts -i   # Go 서비스 변경 후 TS 바인딩만 다시 생성
 ```
+
+## 릴리스 빌드와 배포
+
+배포는 수동으로 합니다. 설치 파일 없이 exe 하나를 나눠 줍니다.
+
+1. 커밋되지 않은 변경이 없는지 확인합니다. 버전은 현재 커밋을 기준으로 계산되므로, 커밋하지 않은 변경은 버전에 드러나지 않습니다.
+2. `wails3 build`를 실행합니다. 결과물은 `bin/s3-explorer.exe`입니다.
+3. 받는 사람이 구분하기 쉽게 버전을 붙여 이름을 바꿉니다(예: `S3Explorer-v1.0.0-4-141b59c5.exe`). 그런 다음 사내 공유 폴더 등에 올립니다.
+
+- 버전 형식: `v<기준 버전>-<커밋 수>-<커밋 해시 8자리>`. 앱 상단에 표시됩니다.
+- 기준 버전을 올릴 때는 `Taskfile.yml`의 `VERSION_BASE`와 `build/config.yml`의 `info.version`을 함께 바꿉니다. `build/windows/info.json`에도 반영해야 exe 파일 속성에 나타납니다.
+- 사용자는 exe를 실행하기만 하면 됩니다. 업데이트할 때는 새 exe로 덮어씁니다. 설정과 연결 정보는 다른 폴더에 있어서 유지됩니다.
+- 실행하려면 WebView2 런타임이 있어야 합니다(Windows 11, 업데이트된 Windows 10에는 기본 포함).
+- 인터넷에서 받은 서명 없는 exe는 처음 실행할 때 SmartScreen 경고가 뜰 수 있습니다. [추가 정보] → [실행]을 누르면 됩니다.
 
 ## 로컬 테스트용 S3 서버
 
