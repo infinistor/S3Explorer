@@ -1,0 +1,218 @@
+// Package browser는 버킷·객체 목록 조회 등 탐색용 S3 호출을 담당한다. Wails에 의존하지 않는다.
+package browser
+
+import (
+	"context"
+	"errors"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/feature/s3/manager"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
+)
+
+// Delimiter는 폴더처럼 보이게 하는 구분자다.
+const Delimiter = "/"
+
+// DefaultPageSize는 목록 한 페이지의 최대 키 수다 (S3 최대값).
+const DefaultPageSize = 1000
+
+// Bucket은 버킷 목록의 한 항목이다.
+type Bucket struct {
+	Name         string `json:"name"`
+	CreationDate string `json:"creationDate"` // RFC3339, 없으면 빈 문자열
+}
+
+// Entry는 현재 prefix 아래의 폴더 또는 객체 하나다.
+type Entry struct {
+	Key          string `json:"key"`          // 전체 키 (폴더는 "/"로 끝남)
+	Name         string `json:"name"`         // 현재 prefix를 뺀 표시 이름 (폴더는 "/" 제외)
+	IsFolder     bool   `json:"isFolder"`     //
+	Size         int64  `json:"size"`         // 폴더는 0
+	LastModified string `json:"lastModified"` // RFC3339, 폴더는 빈 문자열
+	ETag         string `json:"etag"`         //
+	StorageClass string `json:"storageClass"` //
+}
+
+// Page는 목록 조회 한 번의 결과다.
+type Page struct {
+	Entries   []Entry `json:"entries"`
+	NextToken string  `json:"nextToken"` // 다음 페이지 토큰. 비어 있으면 마지막 페이지
+}
+
+// ObjectDetail은 HeadObject 결과다.
+type ObjectDetail struct {
+	Key                string            `json:"key"`
+	Size               int64             `json:"size"`
+	LastModified       string            `json:"lastModified"`
+	ETag               string            `json:"etag"`
+	ContentType        string            `json:"contentType"`
+	ContentEncoding    string            `json:"contentEncoding"`
+	ContentDisposition string            `json:"contentDisposition"`
+	CacheControl       string            `json:"cacheControl"`
+	StorageClass       string            `json:"storageClass"`
+	VersionID          string            `json:"versionId"`
+	Metadata           map[string]string `json:"metadata"`
+}
+
+// Browser는 하나의 S3 클라이언트에 대한 탐색 기능이다.
+type Browser struct {
+	client *s3.Client
+	// resolveRegion이 true면(AWS S3) 버킷별 리전을 조회해 요청에 적용한다.
+	resolveRegion bool
+
+	mu      sync.Mutex
+	regions map[string]string
+}
+
+// New는 Browser를 만든다. AWS S3에 연결할 때는 resolveRegion을 true로 준다.
+func New(client *s3.Client, resolveRegion bool) *Browser {
+	return &Browser{client: client, resolveRegion: resolveRegion, regions: map[string]string{}}
+}
+
+// Client는 이 Browser가 쓰는 S3 클라이언트다.
+func (b *Browser) Client() *s3.Client { return b.client }
+
+// ListBuckets는 버킷 목록을 이름순으로 반환한다.
+func (b *Browser) ListBuckets(ctx context.Context) ([]Bucket, error) {
+	var out []Bucket
+	p := s3.NewListBucketsPaginator(b.client, &s3.ListBucketsInput{})
+	for p.HasMorePages() {
+		res, err := p.NextPage(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, bk := range res.Buckets {
+			out = append(out, Bucket{Name: aws.ToString(bk.Name), CreationDate: formatTime(bk.CreationDate)})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	if out == nil {
+		out = []Bucket{}
+	}
+	return out, nil
+}
+
+// List는 prefix 바로 아래의 폴더와 객체를 한 페이지 조회한다.
+// prefix는 빈 문자열(버킷 루트)이거나 "/"로 끝나야 한다.
+func (b *Browser) List(ctx context.Context, bucket, prefix, token string, pageSize int32) (Page, error) {
+	if pageSize <= 0 || pageSize > DefaultPageSize {
+		pageSize = DefaultPageSize
+	}
+	in := &s3.ListObjectsV2Input{
+		Bucket:    aws.String(bucket),
+		Delimiter: aws.String(Delimiter),
+		MaxKeys:   aws.Int32(pageSize),
+	}
+	if prefix != "" {
+		in.Prefix = aws.String(prefix)
+	}
+	if token != "" {
+		in.ContinuationToken = aws.String(token)
+	}
+
+	opt, err := b.regionOption(ctx, bucket)
+	if err != nil {
+		return Page{}, err
+	}
+	res, err := b.client.ListObjectsV2(ctx, in, opt)
+	if err != nil {
+		return Page{}, err
+	}
+
+	entries := make([]Entry, 0, len(res.CommonPrefixes)+len(res.Contents))
+	for _, cp := range res.CommonPrefixes {
+		key := aws.ToString(cp.Prefix)
+		entries = append(entries, Entry{
+			Key:      key,
+			Name:     strings.TrimSuffix(strings.TrimPrefix(key, prefix), Delimiter),
+			IsFolder: true,
+		})
+	}
+	for _, obj := range res.Contents {
+		key := aws.ToString(obj.Key)
+		if key == prefix { // 폴더 표시용 0바이트 객체 ("a/b/")는 숨긴다
+			continue
+		}
+		entries = append(entries, Entry{
+			Key:          key,
+			Name:         strings.TrimPrefix(key, prefix),
+			Size:         aws.ToInt64(obj.Size),
+			LastModified: formatTime(obj.LastModified),
+			ETag:         strings.Trim(aws.ToString(obj.ETag), `"`),
+			StorageClass: string(obj.StorageClass),
+		})
+	}
+
+	page := Page{Entries: entries}
+	if aws.ToBool(res.IsTruncated) {
+		page.NextToken = aws.ToString(res.NextContinuationToken)
+	}
+	return page, nil
+}
+
+// Head는 객체 메타데이터를 조회한다.
+func (b *Browser) Head(ctx context.Context, bucket, key string) (ObjectDetail, error) {
+	opt, err := b.regionOption(ctx, bucket)
+	if err != nil {
+		return ObjectDetail{}, err
+	}
+	res, err := b.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)}, opt)
+	if err != nil {
+		return ObjectDetail{}, err
+	}
+	md := res.Metadata
+	if md == nil {
+		md = map[string]string{}
+	}
+	return ObjectDetail{
+		Key:                key,
+		Size:               aws.ToInt64(res.ContentLength),
+		LastModified:       formatTime(res.LastModified),
+		ETag:               strings.Trim(aws.ToString(res.ETag), `"`),
+		ContentType:        aws.ToString(res.ContentType),
+		ContentEncoding:    aws.ToString(res.ContentEncoding),
+		ContentDisposition: aws.ToString(res.ContentDisposition),
+		CacheControl:       aws.ToString(res.CacheControl),
+		StorageClass:       string(res.StorageClass),
+		VersionID:          aws.ToString(res.VersionId),
+		Metadata:           md,
+	}, nil
+}
+
+// regionOption은 AWS S3일 때 버킷 리전을 요청에 적용하는 옵션을 반환한다.
+func (b *Browser) regionOption(ctx context.Context, bucket string) (func(*s3.Options), error) {
+	noop := func(*s3.Options) {}
+	if !b.resolveRegion {
+		return noop, nil
+	}
+	b.mu.Lock()
+	region, ok := b.regions[bucket]
+	b.mu.Unlock()
+	if !ok {
+		r, err := manager.GetBucketRegion(ctx, b.client, bucket)
+		if err != nil {
+			var nf manager.BucketNotFound
+			if errors.As(err, &nf) {
+				return nil, &smithy.GenericAPIError{Code: "NoSuchBucket", Message: "버킷을 찾을 수 없습니다"}
+			}
+			return nil, err
+		}
+		region = r
+		b.mu.Lock()
+		b.regions[bucket] = region
+		b.mu.Unlock()
+	}
+	return func(o *s3.Options) { o.Region = region }, nil
+}
+
+func formatTime(t *time.Time) string {
+	if t == nil || t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}

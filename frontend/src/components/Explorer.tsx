@@ -1,0 +1,270 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  Anchor,
+  Box,
+  Breadcrumbs,
+  Button,
+  Center,
+  Group,
+  Loader,
+  Stack,
+  Text,
+  TextInput,
+  Tooltip,
+} from '@mantine/core';
+import { useDebouncedValue, useHotkeys } from '@mantine/hooks';
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconArrowUp,
+  IconPlayerPlay,
+  IconPlayerStop,
+  IconRefresh,
+  IconSearch,
+  IconX,
+} from '@tabler/icons-react';
+
+import type { Entry } from '../api';
+import { useListing } from '../hooks/useListing';
+import { formatBytes, formatCount } from '../lib/format';
+import { useAppStore } from '../stores/app';
+import { ObjectTable, type Sort } from './ObjectTable';
+import { PropertiesDrawer } from './PropertiesDrawer';
+
+export function Explorer() {
+  const location = useAppStore((s) => s.location);
+  const profiles = useAppStore((s) => s.profiles);
+  const reloadKey = useAppStore((s) => s.reloadKey);
+  const back = useAppStore((s) => s.back);
+  const forward = useAppStore((s) => s.forward);
+  const { navigate, goBack, goForward, goUp, reload } = useAppStore.getState();
+
+  const listing = useListing(location, reloadKey);
+
+  const [filter, setFilter] = useState('');
+  const [debouncedFilter] = useDebouncedValue(filter, 150);
+  const [sort, setSort] = useState<Sort>({ key: 'name', desc: false });
+  const [selected, setSelected] = useState<Entry | null>(null);
+  const [propsTarget, setPropsTarget] = useState<{ profileId: string; bucket: string; key: string } | null>(null);
+
+  // 위치가 바뀌면 필터와 선택을 초기화한다.
+  useEffect(() => {
+    setFilter('');
+    setSelected(null);
+  }, [location]);
+
+  const filtered = useMemo(() => {
+    const q = debouncedFilter.trim().toLowerCase();
+    return q ? listing.entries.filter((e) => e.name.toLowerCase().includes(q)) : listing.entries;
+  }, [listing.entries, debouncedFilter]);
+
+  const stats = useMemo(() => {
+    let folders = 0;
+    let objects = 0;
+    let bytes = 0;
+    for (const e of listing.entries) {
+      if (e.isFolder) folders++;
+      else {
+        objects++;
+        bytes += e.size;
+      }
+    }
+    return { folders, objects, bytes };
+  }, [listing.entries]);
+
+  useHotkeys([
+    ['alt+ArrowLeft', goBack],
+    ['alt+ArrowRight', goForward],
+    ['alt+ArrowUp', goUp],
+    ['F5', reload],
+  ]);
+
+  if (!location) {
+    return (
+      <Center h="100%">
+        <Stack align="center" gap={4}>
+          <Text fw={600}>연결을 선택하세요</Text>
+          <Text size="sm" c="dimmed">
+            왼쪽 목록에서 연결이나 버킷을 고르면 내용이 표시됩니다.
+          </Text>
+        </Stack>
+      </Center>
+    );
+  }
+
+  const profile = profiles.find((p) => p.id === location.profileId);
+  const isBucketList = !location.bucket;
+
+  const open = (e: Entry) => {
+    if (isBucketList) {
+      navigate({ ...location, bucket: e.name, prefix: '' });
+    } else if (e.isFolder) {
+      navigate({ ...location, prefix: e.key });
+    } else {
+      setPropsTarget({ profileId: location.profileId, bucket: location.bucket, key: e.key });
+    }
+  };
+
+  // 경로 표시: 연결 > 버킷 > 폴더들
+  const crumbs: { label: string; onClick: () => void }[] = [
+    { label: profile?.name ?? '연결', onClick: () => navigate({ ...location, bucket: '', prefix: '' }) },
+  ];
+  if (location.bucket) {
+    crumbs.push({ label: location.bucket, onClick: () => navigate({ ...location, prefix: '' }) });
+    const parts = location.prefix.split('/').filter(Boolean);
+    parts.forEach((part, i) => {
+      const prefix = parts.slice(0, i + 1).join('/') + '/';
+      crumbs.push({ label: part, onClick: () => navigate({ ...location, prefix }) });
+    });
+  }
+
+  const emptyText = listing.loading
+    ? '불러오는 중…'
+    : listing.error
+      ? '목록을 불러오지 못했습니다'
+      : debouncedFilter
+        ? '필터와 일치하는 항목이 없습니다'
+        : isBucketList
+          ? '버킷이 없습니다'
+          : '빈 폴더입니다';
+
+  return (
+    <Stack h="100%" gap="xs">
+      <Group gap="xs" wrap="nowrap">
+        <Tooltip label="뒤로 (Alt+←)">
+          <ActionIcon variant="default" size="lg" onClick={goBack} disabled={back.length === 0} aria-label="뒤로">
+            <IconArrowLeft size={18} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="앞으로 (Alt+→)">
+          <ActionIcon
+            variant="default"
+            size="lg"
+            onClick={goForward}
+            disabled={forward.length === 0}
+            aria-label="앞으로"
+          >
+            <IconArrowRight size={18} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="상위 폴더 (Alt+↑)">
+          <ActionIcon variant="default" size="lg" onClick={goUp} disabled={isBucketList} aria-label="상위 폴더">
+            <IconArrowUp size={18} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="새로고침 (F5)">
+          <ActionIcon variant="default" size="lg" onClick={reload} aria-label="새로고침">
+            <IconRefresh size={18} />
+          </ActionIcon>
+        </Tooltip>
+
+        <Box
+          style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}
+          px="sm"
+          py={6}
+          bd="1px solid var(--mantine-color-default-border)"
+          bdrs="sm"
+        >
+          <Breadcrumbs separatorMargin={6} style={{ flexWrap: 'nowrap', overflow: 'hidden' }}>
+            {crumbs.map((c, i) => (
+              <Anchor
+                key={i}
+                size="sm"
+                c={i === crumbs.length - 1 ? undefined : 'dimmed'}
+                fw={i === crumbs.length - 1 ? 600 : undefined}
+                onClick={c.onClick}
+                style={{ whiteSpace: 'nowrap' }}
+              >
+                {c.label}
+              </Anchor>
+            ))}
+          </Breadcrumbs>
+        </Box>
+
+        <TextInput
+          w={220}
+          placeholder="현재 폴더에서 이름 필터"
+          leftSection={<IconSearch size={16} />}
+          rightSection={
+            filter ? (
+              <ActionIcon variant="subtle" color="gray" size="sm" onClick={() => setFilter('')} aria-label="필터 지우기">
+                <IconX size={14} />
+              </ActionIcon>
+            ) : null
+          }
+          value={filter}
+          onChange={(e) => setFilter(e.currentTarget.value)}
+        />
+      </Group>
+
+      {listing.error && (
+        <Alert color="red" title="목록 조회 실패" withCloseButton={false}>
+          <Group justify="space-between" wrap="nowrap">
+            <Text size="sm">{listing.error}</Text>
+            {listing.entries.length > 0 ? (
+              <Button size="xs" variant="light" color="red" onClick={listing.resume}>
+                이어서 불러오기
+              </Button>
+            ) : (
+              <Button size="xs" variant="light" color="red" onClick={reload}>
+                다시 시도
+              </Button>
+            )}
+          </Group>
+        </Alert>
+      )}
+
+      <Box style={{ flex: 1, minHeight: 0 }}>
+        <ObjectTable
+          entries={filtered}
+          sort={sort}
+          onSortChange={setSort}
+          selectedKey={selected?.key ?? null}
+          onSelect={setSelected}
+          onOpen={open}
+          isBucketList={isBucketList}
+          emptyText={emptyText}
+        />
+      </Box>
+
+      <Group justify="space-between" gap="xs" h={24}>
+        <Text size="xs" c="dimmed">
+          {isBucketList
+            ? `버킷 ${formatCount(stats.folders)}개`
+            : `폴더 ${formatCount(stats.folders)}개 · 객체 ${formatCount(stats.objects)}개 · ${formatBytes(stats.bytes)}`}
+          {debouncedFilter && ` (필터 결과 ${formatCount(filtered.length)}개)`}
+          {selected && !selected.isFolder && ` · 선택: ${selected.name}`}
+        </Text>
+        <Group gap="xs">
+          {listing.loading && (
+            <>
+              <Loader size={12} />
+              <Text size="xs" c="dimmed">
+                불러오는 중… {formatCount(listing.entries.length)}개
+              </Text>
+              {listing.pages > 0 && (
+                <Button size="compact-xs" variant="subtle" leftSection={<IconPlayerStop size={12} />} onClick={listing.stop}>
+                  중지
+                </Button>
+              )}
+            </>
+          )}
+          {listing.stopped && !listing.complete && (
+            <>
+              <Text size="xs" c="orange">
+                일부만 불러옴
+              </Text>
+              <Button size="compact-xs" variant="subtle" leftSection={<IconPlayerPlay size={12} />} onClick={listing.resume}>
+                이어서 불러오기
+              </Button>
+            </>
+          )}
+        </Group>
+      </Group>
+
+      <PropertiesDrawer target={propsTarget} onClose={() => setPropsTarget(null)} />
+    </Stack>
+  );
+}

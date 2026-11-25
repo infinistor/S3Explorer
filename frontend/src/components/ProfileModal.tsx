@@ -1,0 +1,354 @@
+import { useEffect, useState } from 'react';
+import {
+  Accordion,
+  Alert,
+  Button,
+  Checkbox,
+  Group,
+  Modal,
+  PasswordInput,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+} from '@mantine/core';
+import { useForm } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { IconAlertTriangle, IconCircleCheck, IconFolderOpen, IconPlugConnected } from '@tabler/icons-react';
+import { Dialogs } from '@wailsio/runtime';
+
+import {
+  AuthMode,
+  ChecksumMode,
+  Kind,
+  ProfileService,
+  ProxyMode,
+  type ProfileInput,
+  type ProfileView,
+} from '../api';
+import { errorMessage, isCancelError } from '../lib/errors';
+
+interface FormValues {
+  name: string;
+  kind: Kind;
+  endpoint: string;
+  region: string;
+  pathStyle: boolean;
+  authMode: AuthMode;
+  accessKeyId: string;
+  secretKey: string;
+  awsProfile: string;
+  insecureSkipVerify: boolean;
+  caCertPath: string;
+  checksumMode: ChecksumMode;
+  proxyMode: ProxyMode;
+  proxyUrl: string;
+}
+
+const EMPTY: FormValues = {
+  name: '',
+  kind: Kind.KindCompatible,
+  endpoint: '',
+  region: '',
+  pathStyle: true,
+  authMode: AuthMode.AuthKeys,
+  accessKeyId: '',
+  secretKey: '',
+  awsProfile: '',
+  insecureSkipVerify: false,
+  caCertPath: '',
+  checksumMode: ChecksumMode.ChecksumWhenRequired,
+  proxyMode: ProxyMode.ProxySystem,
+  proxyUrl: '',
+};
+
+function fromProfile(p: ProfileView): FormValues {
+  return {
+    name: p.name,
+    kind: p.kind,
+    endpoint: p.endpoint,
+    region: p.region,
+    pathStyle: p.pathStyle,
+    authMode: p.authMode,
+    accessKeyId: p.accessKeyId,
+    secretKey: '',
+    awsProfile: p.awsProfile,
+    insecureSkipVerify: p.insecureSkipVerify,
+    caCertPath: p.caCertPath,
+    checksumMode: p.checksumMode,
+    proxyMode: p.proxyMode,
+    proxyUrl: p.proxyUrl,
+  };
+}
+
+function toInput(v: FormValues, editing: ProfileView | null): ProfileInput {
+  const { secretKey, ...rest } = v;
+  return {
+    ...rest,
+    id: editing?.id ?? '',
+    // 편집 중 비워 두면 기존 Secret Key 유지
+    secretKey: editing && secretKey === '' ? null : secretKey,
+  };
+}
+
+interface Props {
+  opened: boolean;
+  editing: ProfileView | null; // null이면 새 프로필
+  onClose: () => void;
+  onSaved: (p: ProfileView) => void;
+}
+
+export function ProfileModal({ opened, editing, onClose, onSaved }: Props) {
+  const [awsProfiles, setAwsProfiles] = useState<string[]>([]);
+  const [testing, setTesting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const form = useForm<FormValues>({
+    mode: 'controlled',
+    initialValues: EMPTY,
+    validate: {
+      name: (v) => (v.trim() ? null : '이름을 입력하세요'),
+      endpoint: (v, all) => {
+        if (!v.trim()) return all.kind === Kind.KindCompatible ? 'Endpoint URL을 입력하세요' : null;
+        return /^https?:\/\/[^/\s]+/i.test(v.trim()) ? null : 'http:// 또는 https:// 로 시작해야 합니다';
+      },
+      accessKeyId: (v, all) =>
+        all.authMode === AuthMode.AuthKeys && !v.trim() ? 'Access Key를 입력하세요' : null,
+      secretKey: (v, all) =>
+        all.authMode === AuthMode.AuthKeys && !editing?.hasSecret && !v ? 'Secret Key를 입력하세요' : null,
+      awsProfile: (v, all) =>
+        all.authMode === AuthMode.AuthAWSProfile && !v ? 'AWS 프로필을 선택하세요' : null,
+      proxyUrl: (v, all) =>
+        all.proxyMode === ProxyMode.ProxyCustom && !/^[a-z]+:\/\/\S+/i.test(v.trim())
+          ? '예: http://proxy.example.com:3128'
+          : null,
+    },
+  });
+
+  useEffect(() => {
+    if (!opened) return;
+    form.setValues(editing ? fromProfile(editing) : EMPTY);
+    form.resetDirty();
+    form.clearErrors();
+    setTestResult(null);
+    ProfileService.AWSProfiles()
+      .then((names) => setAwsProfiles(names ?? []))
+      .catch(() => setAwsProfiles([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, editing]);
+
+  const v = form.getValues();
+  const isAWS = v.kind === Kind.KindAWS;
+
+  const runTest = async () => {
+    if (form.validate().hasErrors) return;
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const r = await ProfileService.Test(toInput(form.getValues(), editing));
+      setTestResult({ ok: true, text: `연결 성공: 버킷 ${r.bucketCount}개 (${r.elapsedMs}ms)` });
+    } catch (err) {
+      if (!isCancelError(err)) setTestResult({ ok: false, text: errorMessage(err) });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const save = async (values: FormValues) => {
+    setSaving(true);
+    try {
+      const saved = await ProfileService.Save(toInput(values, editing));
+      notifications.show({ color: 'green', message: `"${saved.name}" 연결을 저장했습니다` });
+      onSaved(saved);
+    } catch (err) {
+      notifications.show({ color: 'red', title: '저장 실패', message: errorMessage(err) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const browseCA = async () => {
+    try {
+      const path = await Dialogs.OpenFile({
+        Title: 'CA 인증서 선택',
+        CanChooseFiles: true,
+        Filters: [
+          { DisplayName: '인증서 (*.pem, *.crt, *.cer)', Pattern: '*.pem;*.crt;*.cer' },
+          { DisplayName: '모든 파일', Pattern: '*.*' },
+        ],
+      });
+      if (path) form.setFieldValue('caCertPath', path);
+    } catch (err) {
+      notifications.show({ color: 'red', message: errorMessage(err) });
+    }
+  };
+
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={<Text fw={600}>{editing ? '연결 편집' : '새 연결'}</Text>}
+      size="lg"
+      closeOnClickOutside={false}
+    >
+      <form onSubmit={form.onSubmit(save)}>
+        <Stack gap="sm">
+          <Group grow align="flex-end">
+            <TextInput label="이름" placeholder="예: 운영 스토리지" withAsterisk {...form.getInputProps('name')} />
+            <SegmentedControl
+              data={[
+                { value: Kind.KindCompatible, label: 'S3 호환 스토리지' },
+                { value: Kind.KindAWS, label: 'AWS S3' },
+              ]}
+              {...form.getInputProps('kind')}
+            />
+          </Group>
+
+          <TextInput
+            label="Endpoint URL"
+            placeholder={isAWS ? '비워 두면 AWS 기본 endpoint 사용' : 'http://storage.example.com:8080 (https:// 가능)'}
+            withAsterisk={!isAWS}
+            {...form.getInputProps('endpoint')}
+          />
+
+          <Group grow align="center">
+            <TextInput
+              label="Region"
+              placeholder={isAWS ? 'us-east-1 (버킷별 리전은 자동 조회)' : 'us-east-1'}
+              {...form.getInputProps('region')}
+            />
+            <Switch
+              mt={24}
+              label="Path-style 주소 사용 (host/버킷/키)"
+              {...form.getInputProps('pathStyle', { type: 'checkbox' })}
+            />
+          </Group>
+
+          <Group gap="sm" wrap="nowrap">
+            <Text size="sm" fw={500} style={{ flexShrink: 0 }}>
+              인증
+            </Text>
+            <SegmentedControl
+              fullWidth
+              style={{ flex: 1 }}
+              data={[
+                { value: AuthMode.AuthKeys, label: 'Access Key 입력' },
+                { value: AuthMode.AuthAWSProfile, label: 'AWS 프로필 (~/.aws)' },
+              ]}
+              {...form.getInputProps('authMode')}
+            />
+          </Group>
+
+          {v.authMode === AuthMode.AuthKeys ? (
+            <Group grow align="flex-start">
+              <TextInput label="Access Key" withAsterisk {...form.getInputProps('accessKeyId')} />
+              <PasswordInput
+                label="Secret Key"
+                withAsterisk={!editing?.hasSecret}
+                placeholder={editing?.hasSecret ? '변경하지 않으려면 비워 두세요' : ''}
+                {...form.getInputProps('secretKey')}
+              />
+            </Group>
+          ) : (
+            <Select
+              label="AWS 프로필"
+              placeholder={awsProfiles.length ? '프로필 선택' : '~/.aws 에 프로필이 없습니다'}
+              data={awsProfiles}
+              searchable
+              withAsterisk
+              {...form.getInputProps('awsProfile')}
+            />
+          )}
+
+          <Accordion variant="contained" chevronPosition="left">
+            <Accordion.Item value="advanced">
+              <Accordion.Control>
+                <Text size="sm">고급 설정 (TLS, 프록시, 체크섬)</Text>
+              </Accordion.Control>
+              <Accordion.Panel>
+                <Stack gap="sm">
+                  <Group align="flex-end" gap="xs">
+                    <TextInput
+                      style={{ flex: 1 }}
+                      label="사용자 CA 인증서"
+                      description="사내 CA로 서명된 HTTPS endpoint에 사용합니다 (PEM)"
+                      placeholder="C:\certs\company-ca.pem"
+                      {...form.getInputProps('caCertPath')}
+                    />
+                    <Button variant="default" leftSection={<IconFolderOpen size={16} />} onClick={browseCA}>
+                      찾기
+                    </Button>
+                  </Group>
+                  <Checkbox
+                    label="TLS 인증서 검증 건너뛰기 (자체 서명 인증서용, 보안상 권장하지 않음)"
+                    color="orange"
+                    {...form.getInputProps('insecureSkipVerify', { type: 'checkbox' })}
+                  />
+                  <Group grow align="flex-start">
+                    <Select
+                      label="프록시"
+                      allowDeselect={false}
+                      data={[
+                        { value: ProxyMode.ProxySystem, label: '환경 변수 (HTTPS_PROXY 등)' },
+                        { value: ProxyMode.ProxyNone, label: '사용 안 함' },
+                        { value: ProxyMode.ProxyCustom, label: '직접 지정' },
+                      ]}
+                      {...form.getInputProps('proxyMode')}
+                    />
+                    <TextInput
+                      label="프록시 URL"
+                      placeholder="http://proxy:3128"
+                      disabled={v.proxyMode !== ProxyMode.ProxyCustom}
+                      {...form.getInputProps('proxyUrl')}
+                    />
+                  </Group>
+                  <Select
+                    label="요청 체크섬"
+                    allowDeselect={false}
+                    description="업로드가 실패하는 호환 스토리지는 '필요할 때만'을 사용하세요"
+                    data={[
+                      { value: ChecksumMode.ChecksumWhenRequired, label: '필요할 때만 (호환성 우선, 기본값)' },
+                      { value: ChecksumMode.ChecksumWhenSupported, label: '지원되는 모든 요청 (AWS SDK 기본값)' },
+                    ]}
+                    {...form.getInputProps('checksumMode')}
+                  />
+                </Stack>
+              </Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
+
+          {testResult && (
+            <Alert
+              color={testResult.ok ? 'green' : 'red'}
+              icon={testResult.ok ? <IconCircleCheck size={18} /> : <IconAlertTriangle size={18} />}
+            >
+              {testResult.text}
+            </Alert>
+          )}
+
+          <Group justify="space-between" mt="xs">
+            <Button
+              variant="default"
+              leftSection={<IconPlugConnected size={16} />}
+              loading={testing}
+              onClick={runTest}
+            >
+              연결 테스트
+            </Button>
+            <Group gap="xs">
+              <Button variant="subtle" onClick={onClose}>
+                취소
+              </Button>
+              <Button type="submit" loading={saving}>
+                저장
+              </Button>
+            </Group>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  );
+}

@@ -146,15 +146,27 @@ s3-explorer/
 
 ### M1. 연결 및 탐색 (MVP)
 
-- [ ] 연결 프로필 CRUD (3장 항목 전체), 연결 테스트
-- [ ] `~/.aws/credentials`, `~/.aws/config` 프로필 가져오기
-- [ ] 버킷 목록
-- [ ] 폴더식 탐색: `delimiter="/"`, 브레드크럼, 뒤로/앞으로, 새로고침
-- [ ] 객체 테이블: 이름, 크기, 수정일, 스토리지 클래스, 정렬, 현재 폴더 내 필터
-- [ ] 대량 목록: 페이지 스트리밍과 가상 스크롤
-- [ ] 객체 속성 보기 (`HeadObject`: 메타데이터, ETag, Content-Type)
+- [x] 연결 프로필 CRUD (3장 항목 전체), 연결 테스트
+- [x] `~/.aws/credentials`, `~/.aws/config` 프로필 참조 (인증 방식 "AWS 프로필")
+- [x] 버킷 목록 (사이드바 트리 + 본문)
+- [x] 폴더식 탐색: `delimiter="/"`, 브레드크럼, 뒤로/앞으로/상위(Alt+←/→/↑), 새로고침(F5)
+- [x] 객체 테이블: 이름, 크기, 수정일, 스토리지 클래스, 정렬, 현재 폴더 내 필터
+- [x] 대량 목록: 1,000개 단위 페이지 연속 로딩(중지/이어서) + 가상 스크롤
+- [x] 객체 속성 보기 (`HeadObject`: 메타데이터, ETag, Content-Type)
+- [ ] `ListObjectsV2` 미지원 서버용 v1 폴백 (필요한 서버가 확인되면 추가)
 
 완료 기준: AWS S3, SeaweedFS(HTTP, path-style), 사내 S3 호환 스토리지(HTTPS)에서 10만 개 객체가 있는 prefix를 끊김 없이 탐색할 수 있다.
+
+확인 결과 (2026-11-24):
+
+- SeaweedFS(HTTP, path-style): 10만 개 prefix 로드 3.6초, 정렬 반영 약 50ms, DOM 렌더링 행 44개(가상 스크롤), 맨 아래까지 스크롤 정상
+- 연결 테스트: 잘못된 Secret Key → `SignatureDoesNotMatch` 한국어 안내, 올바른 키 → 성공
+- **미확인**: AWS S3 실계정, 사내 S3 호환 스토리지(HTTPS·사용자 CA). 접속 정보가 준비되면 확인 필요
+
+테스트 도구:
+
+- `go run ./dev/seed`: 로컬 S3에 테스트 데이터(10만 개 포함) 생성
+- `S3EXPLORER_WEBVIEW_DEBUG_PORT=9229`: 이 환경 변수를 주고 실행하면 WebView2 원격 디버깅 포트가 열려 화면 자동 테스트(CDP)가 가능
 
 ### M2. 전송
 
