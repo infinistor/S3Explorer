@@ -114,7 +114,10 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
 
   if (!open) return null;
   const editing = !!open.rule;
-  const set = (patch: Partial<LcRule>) => setR((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<LcRule>) => {
+    setR((prev) => ({ ...prev, ...patch }));
+    setErrors([]); // 입력을 바꾸면 이전 검사 결과를 지운다
+  };
 
   const submit = async () => {
     const errs = validateRule(r, otherIds);

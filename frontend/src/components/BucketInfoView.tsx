@@ -8,6 +8,7 @@ import { errorMessage, isCancelError } from '../lib/errors';
 import { formatDate } from '../lib/format';
 import { BucketConfigModal, type BucketConfigTarget } from './dialogs/BucketConfigModal';
 import { LifecycleManager } from './lifecycle/LifecycleManager';
+import { ReplicationManager } from './replication/ReplicationManager';
 import {
   BucketEncryptionModal,
   BucketLoggingModal,
@@ -62,7 +63,9 @@ export function BucketInfoView({ target, refreshKey }: Props) {
   const [changing, setChanging] = useState(false);
   const [editing, setEditing] = useState<BucketConfigTarget | null>(null);
   // 입력 창으로 편집하는 항목
-  const [form, setForm] = useState<'encryption' | 'objectLock' | 'publicAccess' | 'tags' | 'logging' | 'lifecycle' | null>(null);
+  const [form, setForm] = useState<
+    'encryption' | 'objectLock' | 'publicAccess' | 'tags' | 'logging' | 'lifecycle' | 'replication' | null
+  >(null);
 
   useEffect(() => {
     setInfo(null);
@@ -271,7 +274,7 @@ export function BucketInfoView({ target, refreshKey }: Props) {
           <Section
             title={`복제 규칙${info.replication?.length ? ` (${info.replication.length})` : ''}`}
             status={sec('replication')}
-            action={editButton('replication', ConfigKind.ConfigReplication)}
+            action={formButton('replication', 'replication')}
           >
             <Stack gap={4}>
               {info.replicationRole && <KV rows={[['역할', info.replicationRole]]} />}
@@ -381,6 +384,12 @@ export function BucketInfoView({ target, refreshKey }: Props) {
         onClose={() => setForm(null)}
         onChanged={refreshInfo}
         onEditJson={() => setEditing({ profileId: target.profileId, bucket: target.bucket, kind: ConfigKind.ConfigLifecycle })}
+      />
+      <ReplicationManager
+        target={form === 'replication' && info ? { ...target, versioning: info.versioning } : null}
+        onClose={() => setForm(null)}
+        onChanged={refreshInfo}
+        onEditJson={() => setEditing({ profileId: target.profileId, bucket: target.bucket, kind: ConfigKind.ConfigReplication })}
       />
       {info && form === 'logging' && (
         <BucketLoggingModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />
