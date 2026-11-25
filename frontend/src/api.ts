@@ -30,7 +30,7 @@ export {
   Kind as TransferKind,
   State as TransferState,
 } from '../bindings/s3-explorer/internal/transfer';
-export type { Metadata, Tag } from '../bindings/s3-explorer/internal/objects';
+export type { BucketInfo, Metadata, SectionStatus, Tag } from '../bindings/s3-explorer/internal/objects';
 export type {
   Batch,
   CopyRequest,

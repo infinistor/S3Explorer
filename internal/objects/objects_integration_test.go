@@ -15,6 +15,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"s3-explorer/internal/profile"
 	"s3-explorer/internal/s3client"
@@ -219,5 +220,32 @@ func TestFolderAndBucket(t *testing.T) {
 		if ValidateBucketName(bad) == nil {
 			t.Errorf("버킷 이름 %q 는 거부해야 함", bad)
 		}
+	}
+}
+
+func TestGetBucketInfo(t *testing.T) {
+	c, bucket, opt := setup(t)
+	ctx := context.Background()
+	if _, err := c.PutBucketTagging(ctx, &s3.PutBucketTaggingInput{
+		Bucket:  aws.String(bucket),
+		Tagging: &types.Tagging{TagSet: []types.Tag{{Key: aws.String("env"), Value: aws.String("dev")}}},
+	}, opt); err != nil {
+		t.Logf("버킷 태그 설정 실패(무시): %v", err)
+	}
+	info := GetBucketInfo(ctx, c, opt, bucket, func(err error) error { return err })
+	t.Logf("info: %+v", info)
+	if info.Name != bucket {
+		t.Fatalf("name = %q", info.Name)
+	}
+	for _, sec := range []string{SecGeneral, SecRegion, SecOwner, SecVersioning, SecEncryption, SecObjectLock, SecPublicAccess, SecTags, SecPolicy, SecCORS, SecLifecycle} {
+		st, ok := info.Sections[sec]
+		if !ok {
+			t.Errorf("section %s 없음", sec)
+			continue
+		}
+		t.Logf("%-13s %-11s %s", sec, st.State, st.Message)
+	}
+	if info.Sections[SecGeneral].State != SectionOK || info.CreationDate == "" {
+		t.Errorf("생성일 조회 실패: %+v %q", info.Sections[SecGeneral], info.CreationDate)
 	}
 }

@@ -11,6 +11,7 @@ import {
   IconFileInfo,
   IconFolderOpen,
   IconFolderPlus,
+  IconInfoCircle,
   IconLink,
   IconRefresh,
   IconTag,
@@ -25,6 +26,7 @@ import { errorMessage } from '../lib/errors';
 import { formatCount } from '../lib/format';
 import { useAppStore, type Location } from '../stores/app';
 import { useTransfers } from '../stores/transfers';
+import { BucketInfoDrawer, type BucketRef } from './BucketInfoDrawer';
 import { CopyMoveModal, type CopyMoveTarget } from './dialogs/CopyMoveModal';
 import { NameModal, validateBucketName, validateObjectName, type NamePrompt } from './dialogs/NameModal';
 import { MetadataModal, PresignModal, TagsModal, type ObjectRef } from './dialogs/ObjectDialogs';
@@ -53,6 +55,8 @@ export function useExplorerActions({ location, entries, selected, open, showProp
   const [metaTarget, setMetaTarget] = useState<ObjectRef | null>(null);
   const [tagsTarget, setTagsTarget] = useState<ObjectRef | null>(null);
   const [presignTarget, setPresignTarget] = useState<ObjectRef | null>(null);
+  const [bucketInfo, setBucketInfo] = useState<BucketRef | null>(null);
+  const openBucketInfo = (bucket: string) => setBucketInfo({ profileId: location.profileId, bucket });
 
   const isBucketList = !location.bucket;
   const selectedEntries = entries.filter((e) => selected.has(e.key));
@@ -198,6 +202,7 @@ export function useExplorerActions({ location, entries, selected, open, showProp
       if (!e) return [{ key: 'create', icon: <IconBucket size={ICON} />, title: '버킷 만들기…', onClick: createBucket }];
       return [
         { key: 'open', icon: <IconFolderOpen size={ICON} />, title: '열기', onClick: () => open(e) },
+        { key: 'info', icon: <IconInfoCircle size={ICON} />, title: '버킷 정보', onClick: () => openBucketInfo(e.name) },
         { key: 'd1' },
         { key: 'delete', icon: <IconTrash size={ICON} />, title: '버킷 삭제…', color: 'red', onClick: () => deleteBucket(e.name) },
       ];
@@ -209,6 +214,8 @@ export function useExplorerActions({ location, entries, selected, open, showProp
         { key: 'upd', icon: <IconUpload size={ICON} />, title: '폴더 업로드…', onClick: () => pickUpload(true) },
         { key: 'd1' },
         { key: 'refresh', icon: <IconRefresh size={ICON} />, title: '새로고침', onClick: reload },
+        { key: 'd2' },
+        { key: 'info', icon: <IconInfoCircle size={ICON} />, title: '버킷 정보', onClick: () => openBucketInfo(location.bucket) },
       ];
     }
     // 우클릭 시 선택에 포함되도록 ObjectTable이 처리하므로, 대상은 현재 선택 전체
@@ -246,6 +253,7 @@ export function useExplorerActions({ location, entries, selected, open, showProp
       <MetadataModal target={metaTarget} onClose={() => setMetaTarget(null)} />
       <TagsModal target={tagsTarget} onClose={() => setTagsTarget(null)} />
       <PresignModal target={presignTarget} onClose={() => setPresignTarget(null)} />
+      <BucketInfoDrawer target={bucketInfo} onClose={() => setBucketInfo(null)} />
     </>
   );
 
@@ -253,6 +261,7 @@ export function useExplorerActions({ location, entries, selected, open, showProp
     menuFor,
     modals: modalsJsx,
     createBucket,
+    openBucketInfo,
     newFolder,
     rename,
     confirmDelete,

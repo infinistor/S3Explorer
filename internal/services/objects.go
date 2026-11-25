@@ -115,6 +115,16 @@ func (s *ObjectService) CreateBucket(ctx context.Context, profileID, name, regio
 	return browser.Describe(objects.CreateBucket(ctx, br.Client(), name, region))
 }
 
+// GetBucketInfo는 버킷의 기본 설정 정보(리전, 버전 관리, 암호화, 태그, 정책 등)를 반환한다.
+// 항목별 조회 실패는 오류 대신 BucketInfo.Sections에 담긴다.
+func (s *ObjectService) GetBucketInfo(ctx context.Context, profileID, bucket string) (objects.BucketInfo, error) {
+	br, opt, err := s.clientFor(ctx, profileID, bucket)
+	if err != nil {
+		return objects.BucketInfo{}, err
+	}
+	return objects.GetBucketInfo(ctx, br.Client(), opt, bucket, browser.Describe), nil
+}
+
 // DeleteBucket은 빈 버킷을 삭제한다.
 func (s *ObjectService) DeleteBucket(ctx context.Context, profileID, name string) error {
 	br, opt, err := s.clientFor(ctx, profileID, name)

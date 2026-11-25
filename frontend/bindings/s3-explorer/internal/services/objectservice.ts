@@ -36,6 +36,14 @@ export function DeleteBucket(profileID: string, name: string): $CancellablePromi
 }
 
 /**
+ * GetBucketInfo는 버킷의 기본 설정 정보(리전, 버전 관리, 암호화, 태그, 정책 등)를 반환한다.
+ * 항목별 조회 실패는 오류 대신 BucketInfo.Sections에 담긴다.
+ */
+export function GetBucketInfo(profileID: string, bucket: string): $CancellablePromise<objects$0.BucketInfo> {
+    return $Call.ByID(3923568272, profileID, bucket);
+}
+
+/**
  * GetMetadata는 객체의 편집 가능한 속성을 반환한다.
  */
 export function GetMetadata(profileID: string, bucket: string, key: string): $CancellablePromise<objects$0.Metadata> {

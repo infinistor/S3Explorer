@@ -33,6 +33,7 @@ import {
   IconTrash,
   IconFiles,
   IconFolderUp,
+  IconInfoCircle,
   IconPlayerPlay,
   IconPlayerStop,
   IconPuzzle,
@@ -370,15 +371,26 @@ function ExplorerView({ location }: { location: Location }) {
               삭제
             </Button>
           </Group>
-          <Button
-            size="xs"
-            variant="subtle"
-            color="gray"
-            leftSection={<IconPuzzle size={14} />}
-            onClick={() => setMultipartOpen(true)}
-          >
-            미완료 업로드
-          </Button>
+          <Group gap="xs">
+            <Button
+              size="xs"
+              variant="subtle"
+              color="gray"
+              leftSection={<IconInfoCircle size={14} />}
+              onClick={() => actions.openBucketInfo(location.bucket)}
+            >
+              버킷 정보
+            </Button>
+            <Button
+              size="xs"
+              variant="subtle"
+              color="gray"
+              leftSection={<IconPuzzle size={14} />}
+              onClick={() => setMultipartOpen(true)}
+            >
+              미완료 업로드
+            </Button>
+          </Group>
         </Group>
       )}
 
@@ -387,8 +399,17 @@ function ExplorerView({ location }: { location: Location }) {
           <Button size="xs" leftSection={<IconBucket size={14} />} onClick={actions.createBucket}>
             버킷 만들기
           </Button>
+          <Button
+            size="xs"
+            variant="default"
+            leftSection={<IconInfoCircle size={14} />}
+            disabled={!singleSelected}
+            onClick={() => singleSelected && actions.openBucketInfo(singleSelected.name)}
+          >
+            버킷 정보
+          </Button>
           <Text size="xs" c="dimmed">
-            버킷을 우클릭하면 삭제할 수 있습니다
+            버킷을 우클릭하면 정보를 보거나 삭제할 수 있습니다
           </Text>
         </Group>
       )}
