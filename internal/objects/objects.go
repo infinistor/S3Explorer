@@ -145,8 +145,24 @@ func GetTags(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, k
 
 // PutTags는 객체 태그를 통째로 바꾼다. 빈 목록이면 태그를 모두 지운다.
 func PutTags(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, key string, tags []Tag) error {
-	if len(tags) > 10 {
-		return errors.New("태그는 객체당 최대 10개까지 붙일 수 있습니다")
+	set, err := toTagSet(tags, 10, "객체당")
+	if err != nil {
+		return err
+	}
+	if len(set) == 0 {
+		_, err := c.DeleteObjectTagging(ctx, &s3.DeleteObjectTaggingInput{Bucket: aws.String(bucket), Key: aws.String(key)}, opt)
+		return err
+	}
+	_, err = c.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{
+		Bucket: aws.String(bucket), Key: aws.String(key), Tagging: &types.Tagging{TagSet: set},
+	}, opt)
+	return err
+}
+
+// toTagSet은 태그를 검사해 SDK 형식으로 바꾼다 (키 1~128자, 값 256자 이하, 키 중복 금지, 최대 max개).
+func toTagSet(tags []Tag, max int, scope string) ([]types.Tag, error) {
+	if len(tags) > max {
+		return nil, fmt.Errorf("태그는 %s 최대 %d개까지 붙일 수 있습니다", scope, max)
 	}
 	seen := map[string]bool{}
 	set := make([]types.Tag, 0, len(tags))
@@ -154,25 +170,18 @@ func PutTags(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, k
 		k := strings.TrimSpace(t.Key)
 		switch {
 		case k == "":
-			return errors.New("태그 키가 비어 있습니다")
+			return nil, errors.New("태그 키가 비어 있습니다")
 		case len([]rune(k)) > 128:
-			return fmt.Errorf("태그 키는 128자 이하여야 합니다: %s", k)
+			return nil, fmt.Errorf("태그 키는 128자 이하여야 합니다: %s", k)
 		case len([]rune(t.Value)) > 256:
-			return fmt.Errorf("태그 값은 256자 이하여야 합니다: %s", k)
+			return nil, fmt.Errorf("태그 값은 256자 이하여야 합니다: %s", k)
 		case seen[k]:
-			return fmt.Errorf("태그 키가 중복됩니다: %s", k)
+			return nil, fmt.Errorf("태그 키가 중복됩니다: %s", k)
 		}
 		seen[k] = true
 		set = append(set, types.Tag{Key: aws.String(k), Value: aws.String(t.Value)})
 	}
-	if len(set) == 0 {
-		_, err := c.DeleteObjectTagging(ctx, &s3.DeleteObjectTaggingInput{Bucket: aws.String(bucket), Key: aws.String(key)}, opt)
-		return err
-	}
-	_, err := c.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{
-		Bucket: aws.String(bucket), Key: aws.String(key), Tagging: &types.Tagging{TagSet: set},
-	}, opt)
-	return err
+	return set, nil
 }
 
 // MaxPresignExpiry는 SigV4 Presigned URL의 최대 유효 기간(7일)이다.

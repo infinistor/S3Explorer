@@ -556,6 +556,7 @@ function ExplorerView({ location }: { location: Location }) {
               const e = listing.entries.find((x) => x.key === key);
               if (!e) return;
               if (action === 'versions') actions.openVersions(key);
+              else if (action === 'class') actions.changeStorageClass([e]);
               else if (action === 'meta') actions.openMetadata(e);
               else if (action === 'tags') actions.openTags(e);
               else actions.openPresign(e);

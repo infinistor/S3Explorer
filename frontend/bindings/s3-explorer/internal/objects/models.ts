@@ -207,6 +207,39 @@ export interface ObjectInfo {
 }
 
 /**
+ * ObjectLockSetting은 객체 잠금 기본 보존 설정이다. Mode가 비어 있으면 기본 보존 없음.
+ */
+export interface ObjectLockSetting {
+    /**
+     * GOVERNANCE / COMPLIANCE / ""
+     */
+    "mode": string;
+    "days": number;
+    "years": number;
+}
+
+/**
+ * ObjectLockState는 객체 하나의 잠금 설정이다.
+ */
+export interface ObjectLockState {
+    /**
+     * Mode가 비어 있으면 보존 기간 없음. GOVERNANCE / COMPLIANCE
+     */
+    "mode": string;
+
+    /**
+     * RetainUntil은 보존 기한(RFC3339). Mode가 있을 때만 쓴다.
+     */
+    "retainUntil": string;
+    "legalHold": boolean;
+
+    /**
+     * BypassGovernance는 GOVERNANCE 보존을 줄이거나 지울 때 필요하다 (s3:BypassGovernanceRetention 권한).
+     */
+    "bypassGovernance": boolean;
+}
+
+/**
  * ObjectVersion은 객체의 버전 하나 또는 삭제 표시(delete marker) 하나다.
  */
 export interface ObjectVersion {

@@ -7,6 +7,7 @@ import { ConfigKind, ObjectService, type BucketInfo } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatDate } from '../lib/format';
 import { BucketConfigModal, type BucketConfigTarget } from './dialogs/BucketConfigModal';
+import { BucketEncryptionModal, BucketObjectLockModal, BucketTagsModal, PublicAccessModal } from './dialogs/SettingsDialogs';
 import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, StatusNote, type Row } from './InfoParts';
 
 export interface BucketRef {
@@ -53,6 +54,8 @@ export function BucketInfoView({ target, refreshKey }: Props) {
   const [localRefresh, setLocalRefresh] = useState(0);
   const [changing, setChanging] = useState(false);
   const [editing, setEditing] = useState<BucketConfigTarget | null>(null);
+  // 입력 창으로 편집하는 항목
+  const [form, setForm] = useState<'encryption' | 'objectLock' | 'publicAccess' | 'tags' | null>(null);
 
   useEffect(() => {
     setInfo(null);
@@ -94,7 +97,14 @@ export function BucketInfoView({ target, refreshKey }: Props) {
     });
 
   const sec = (name: string) => info?.sections?.[name] ?? null;
+  const refreshInfo = () => setLocalRefresh((v) => v + 1);
   // 지원하지 않는 스토리지가 아니면 편집 버튼을 둔다 (설정이 없거나 조회에 실패해도 새로 저장할 수 있다)
+  const formButton = (section: string, f: NonNullable<typeof form>) =>
+    sec(section)?.state === 'unsupported' ? null : (
+      <Button size="compact-xs" variant="subtle" leftSection={<IconEdit size={12} />} onClick={() => setForm(f)}>
+        편집
+      </Button>
+    );
   const editButton = (section: string, kind: ConfigKind) =>
     sec(section)?.state === 'unsupported' ? null : (
       <Button
@@ -172,7 +182,7 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             )}
           </Section>
 
-          <Section title="기본 암호화" status={sec('encryption')}>
+          <Section title="기본 암호화" status={sec('encryption')} action={formButton('encryption', 'encryption')}>
             <Stack gap={4}>
               {(info.encryption ?? []).map((r, i) => (
                 <KV
@@ -187,7 +197,7 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             </Stack>
           </Section>
 
-          <Section title="객체 잠금" status={sec('objectLock')}>
+          <Section title="객체 잠금" status={sec('objectLock')} action={formButton('objectLock', 'objectLock')}>
             <KV
               rows={[
                 ['상태', <OnOff key="ol" on={info.objectLock === 'Enabled'} />],
@@ -196,7 +206,7 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             />
           </Section>
 
-          <Section title="퍼블릭 액세스 차단" status={sec('publicAccess')}>
+          <Section title="퍼블릭 액세스 차단" status={sec('publicAccess')} action={formButton('publicAccess', 'publicAccess')}>
             <KV
               rows={[
                 ['BlockPublicAcls', <OnOff key="1" on={info.publicAccess.blockPublicAcls} />],
@@ -207,7 +217,11 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             />
           </Section>
 
-          <Section title={`태그${info.tags?.length ? ` (${info.tags.length})` : ''}`} status={sec('tags')}>
+          <Section
+            title={`태그${info.tags?.length ? ` (${info.tags.length})` : ''}`}
+            status={sec('tags')}
+            action={formButton('tags', 'tags')}
+          >
             <PairTable rows={(info.tags ?? []).map((t) => [t.key, t.value])} />
           </Section>
 
@@ -269,6 +283,24 @@ export function BucketInfoView({ target, refreshKey }: Props) {
         </InfoGrid>
       )}
       <BucketConfigModal target={editing} onClose={() => setEditing(null)} onSaved={() => setLocalRefresh((v) => v + 1)} />
+      {info && form === 'tags' && (
+        <BucketTagsModal target={target} initial={info.tags ?? []} onClose={() => setForm(null)} onSaved={refreshInfo} />
+      )}
+      {info && form === 'publicAccess' && (
+        <PublicAccessModal
+          target={target}
+          info={info}
+          configured={sec('publicAccess')?.state === 'ok'}
+          onClose={() => setForm(null)}
+          onSaved={refreshInfo}
+        />
+      )}
+      {info && form === 'encryption' && (
+        <BucketEncryptionModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />
+      )}
+      {info && form === 'objectLock' && (
+        <BucketObjectLockModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />
+      )}
     </Stack>
   );
 }

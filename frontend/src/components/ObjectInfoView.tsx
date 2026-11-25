@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Badge, Button, Code, Group, Loader, Stack, Table, Text } from '@mantine/core';
 import { IconEdit, IconHistory, IconLink, IconTag } from '@tabler/icons-react';
 import { ObjectService, type ObjectInfo } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatBytes, formatDate } from '../lib/format';
+import { useAppStore } from '../stores/app';
+import { ObjectAclModal, ObjectEncryptionModal, ObjectLockModal } from './dialogs/SettingsDialogs';
 import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, type Row } from './InfoParts';
 
-export type PropertyAction = 'meta' | 'tags' | 'presign' | 'versions';
+export type PropertyAction = 'meta' | 'tags' | 'presign' | 'versions' | 'class';
 
 export interface ObjectTarget {
   profileId: string;
@@ -41,6 +43,8 @@ function encryptionLabel(info: ObjectInfo): string {
 export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
   const [info, setInfo] = useState<ObjectInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [localRefresh, setLocalRefresh] = useState(0);
+  const [form, setForm] = useState<'encryption' | 'lock' | 'acl' | null>(null);
 
   useEffect(() => {
     setInfo(null);
@@ -52,7 +56,18 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
     return () => {
       void call.cancel();
     };
-  }, [target.profileId, target.bucket, target.key, refreshKey]);
+  }, [target.profileId, target.bucket, target.key, refreshKey, localRefresh]);
+
+  // 객체를 다시 쓰는 변경(암호화)은 목록의 수정 시각도 바뀌므로 목록도 새로 고친다
+  const saved = (reloadList: boolean) => {
+    setLocalRefresh((v) => v + 1);
+    if (reloadList) useAppStore.getState().reload();
+  };
+  const edit = (onClick: () => void, label = '편집'): ReactNode => (
+    <Button size="compact-xs" variant="subtle" leftSection={<IconEdit size={12} />} onClick={onClick}>
+      {label}
+    </Button>
+  );
 
   const s3uri = `s3://${target.bucket}/${target.key}`;
   const loading = !info && !error;
@@ -101,7 +116,7 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
 
       {info && (
         <InfoGrid>
-          <Section title="일반">
+          <Section title="일반" action={onAction && edit(() => onAction('class', target.key), '클래스 변경')}>
             <KV
               rows={[
                 ['크기', `${formatBytes(info.size)} (${info.size.toLocaleString('ko-KR')} bytes)`],
@@ -117,7 +132,7 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
             />
           </Section>
 
-          <Section title="콘텐츠 헤더">
+          <Section title="콘텐츠 헤더" action={onAction && edit(() => onAction('meta', target.key))}>
             <KV
               rows={[
                 ['Content-Type', info.contentType],
@@ -131,7 +146,7 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
             />
           </Section>
 
-          <Section title="암호화">
+          <Section title="암호화" action={edit(() => setForm('encryption'))}>
             {encryption ? (
               <KV
                 rows={[
@@ -149,7 +164,7 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
             )}
           </Section>
 
-          <Section title="객체 잠금">
+          <Section title="객체 잠금" action={edit(() => setForm('lock'))}>
             {hasLock ? (
               <KV
                 rows={[
@@ -180,7 +195,10 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
             )}
           </Section>
 
-          <Section title={`사용자 메타데이터${metadata.length ? ` (${metadata.length})` : ''}`}>
+          <Section
+            title={`사용자 메타데이터${metadata.length ? ` (${metadata.length})` : ''}`}
+            action={onAction && edit(() => onAction('meta', target.key))}
+          >
             {metadata.length === 0 ? (
               <Text size="sm" c="dimmed">
                 없음
@@ -190,11 +208,19 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
             )}
           </Section>
 
-          <Section title={`태그${info.tags?.length ? ` (${info.tags.length})` : ''}`} status={info.sections?.tags}>
+          <Section
+            title={`태그${info.tags?.length ? ` (${info.tags.length})` : ''}`}
+            status={info.sections?.tags}
+            action={onAction && edit(() => onAction('tags', target.key))}
+          >
             <PairTable rows={(info.tags ?? []).map((t) => [t.key, t.value])} />
           </Section>
 
-          <Section title="소유자·권한 (ACL)" status={info.sections?.acl}>
+          <Section
+            title="소유자·권한 (ACL)"
+            status={info.sections?.acl}
+            action={info.sections?.acl?.state === 'unsupported' ? null : edit(() => setForm('acl'))}
+          >
             <Stack gap={4}>
               <KV rows={[['소유자', info.owner || '-']]} />
               {(info.grants ?? []).length > 0 && (
@@ -223,6 +249,11 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
           </Section>
         </InfoGrid>
       )}
+      {info && form === 'encryption' && (
+        <ObjectEncryptionModal target={target} info={info} onClose={() => setForm(null)} onSaved={() => saved(true)} />
+      )}
+      {info && form === 'lock' && <ObjectLockModal target={target} info={info} onClose={() => setForm(null)} onSaved={() => saved(false)} />}
+      {form === 'acl' && <ObjectAclModal target={target} onClose={() => setForm(null)} onSaved={() => saved(false)} />}
     </Stack>
   );
 }

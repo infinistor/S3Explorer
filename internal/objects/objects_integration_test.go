@@ -494,3 +494,172 @@ func TestCopyStorageClassMultipart(t *testing.T) {
 		t.Error("내용이 바뀜")
 	}
 }
+
+// 입력 창으로 편집하는 버킷 설정. 서버마다 지원 범위가 달라 결과를 기록하고, 저장에 성공하면 조회 결과가 맞는지 본다.
+func TestBucketSettings(t *testing.T) {
+	c, bucket, opt := setup(t)
+	ctx := context.Background()
+	info := func() BucketInfo { return GetBucketInfo(ctx, c, opt, bucket, func(err error) error { return err }) }
+
+	// 태그
+	if err := PutBucketTags(ctx, c, opt, bucket, []Tag{{Key: "team", Value: "storage"}, {Key: "env", Value: "dev"}}); err != nil {
+		t.Logf("태그 저장 실패: %v", err)
+	} else if got := info(); len(got.Tags) != 2 {
+		t.Errorf("태그 조회: %+v %+v", got.Tags, got.Sections[SecTags])
+	} else if err := PutBucketTags(ctx, c, opt, bucket, nil); err != nil || len(info().Tags) != 0 {
+		t.Errorf("태그 삭제: %v", err)
+	} else {
+		t.Log("태그: OK")
+	}
+	if err := PutBucketTags(ctx, c, opt, bucket, []Tag{{Key: "a"}, {Key: "a"}}); err == nil {
+		t.Error("중복 키가 허용됨")
+	}
+
+	// 퍼블릭 액세스 차단
+	pab := PublicAccessBlock{BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: false, RestrictPublicBuckets: true}
+	if err := PutPublicAccessBlock(ctx, c, opt, bucket, pab, false); err != nil {
+		t.Logf("퍼블릭 액세스 차단 저장 실패: %v", err)
+	} else if got := info(); got.PublicAccess != pab {
+		t.Errorf("퍼블릭 액세스 차단 조회: %+v", got.PublicAccess)
+	} else if err := PutPublicAccessBlock(ctx, c, opt, bucket, PublicAccessBlock{}, true); err != nil {
+		t.Errorf("퍼블릭 액세스 차단 삭제: %v", err)
+	} else {
+		t.Log("퍼블릭 액세스 차단: OK")
+	}
+
+	// 기본 암호화
+	if err := PutBucketEncryption(ctx, c, opt, bucket, EncryptionRule{Algorithm: "AES256"}); err != nil {
+		t.Logf("기본 암호화 저장 실패: %v", err)
+	} else if got := info(); len(got.Encryption) != 1 || got.Encryption[0].Algorithm != "AES256" {
+		t.Errorf("기본 암호화 조회: %+v %+v", got.Encryption, got.Sections[SecEncryption])
+	} else if err := PutBucketEncryption(ctx, c, opt, bucket, EncryptionRule{}); err != nil || len(info().Encryption) != 0 {
+		t.Errorf("기본 암호화 삭제: %v", err)
+	} else {
+		t.Log("기본 암호화: OK")
+	}
+	if err := PutBucketEncryption(ctx, c, opt, bucket, EncryptionRule{Algorithm: "AES256", KMSKeyID: "k"}); err == nil {
+		t.Error("AES256에 KMS 키가 허용됨")
+	}
+
+	// 객체 잠금 (버전 관리 필요)
+	if err := PutObjectLock(ctx, c, opt, bucket, ObjectLockSetting{Mode: "GOVERNANCE", Days: 1, Years: 1}); err == nil {
+		t.Error("일·년 동시 지정이 허용됨")
+	}
+	if err := SetVersioning(ctx, c, opt, bucket, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := PutObjectLock(ctx, c, opt, bucket, ObjectLockSetting{Mode: "GOVERNANCE", Days: 1}); err != nil {
+		t.Logf("객체 잠금 저장 실패: %v", err)
+	} else if got := info(); got.ObjectLock != "Enabled" || got.ObjectLockMode != "GOVERNANCE" || got.ObjectLockDays != 1 {
+		t.Errorf("객체 잠금 조회: %s %s %d %+v", got.ObjectLock, got.ObjectLockMode, got.ObjectLockDays, got.Sections[SecObjectLock])
+	} else if err := PutObjectLock(ctx, c, opt, bucket, ObjectLockSetting{}); err != nil || info().ObjectLockMode != "" {
+		t.Errorf("기본 보존 지우기: %v", err)
+	} else {
+		t.Log("객체 잠금: OK")
+		objectLockOnLockedBucket(t, c, bucket, opt)
+	}
+	// 버전 관리를 켰으므로 정리 때 버킷을 지울 수 있게 일시 중지는 하지 않는다 (객체가 없어 삭제 가능)
+}
+
+// 객체 정보 화면에서 편집하는 객체 설정. 서버마다 지원 범위가 달라 결과를 기록한다.
+func TestObjectSettings(t *testing.T) {
+	c, bucket, opt := setup(t)
+	ctx := context.Background()
+	put(t, c, bucket, "o.txt", []byte("hello"))
+	info := func() ObjectInfo {
+		i, err := GetObjectInfo(ctx, c, opt, bucket, "o.txt", func(err error) error { return err })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return i
+	}
+
+	// 암호화 방식 지정 없이(버킷 기본값) 다시 쓰기: 같은 키 복사 자체가 되는지 확인
+	if err := SetObjectEncryption(ctx, c, opt, bucket, "o.txt", EncryptionRule{}, 2); err != nil {
+		t.Fatalf("암호화 기본값으로 다시 쓰기 실패: %v", err)
+	}
+	if string(get(t, c, bucket, "o.txt")) != "hello" || info().Metadata["owner"] != "it" || info().ContentType != "text/plain" {
+		t.Errorf("다시 쓴 뒤 내용·메타데이터가 바뀜")
+	}
+	// 암호화: 내용·메타데이터 유지
+	if err := SetObjectEncryption(ctx, c, opt, bucket, "o.txt", EncryptionRule{Algorithm: "AES256"}, 2); err != nil {
+		t.Logf("암호화 변경 실패: %v", err)
+	} else {
+		i := info()
+		t.Logf("암호화 변경 후: %q", i.ServerSideEncryption)
+		if string(get(t, c, bucket, "o.txt")) != "hello" || i.Metadata["owner"] != "it" {
+			t.Errorf("암호화 변경 후 내용·메타데이터가 바뀜: %v", i.Metadata)
+		}
+	}
+	if err := SetObjectEncryption(ctx, c, opt, bucket, "o.txt", EncryptionRule{Algorithm: "AES256", KMSKeyID: "k"}, 2); err == nil {
+		t.Error("AES256에 KMS 키가 허용됨")
+	}
+
+	// ACL
+	if err := SetObjectACL(ctx, c, opt, bucket, "o.txt", "public-read"); err != nil {
+		t.Logf("ACL 변경 실패: %v", err)
+	} else {
+		t.Logf("ACL 변경 후 권한: %+v", info().Grants)
+		_ = SetObjectACL(ctx, c, opt, bucket, "o.txt", "private")
+	}
+	if err := SetObjectACL(ctx, c, opt, bucket, "o.txt", "everyone"); err == nil {
+		t.Error("알 수 없는 ACL이 허용됨")
+	}
+
+	// 보존·법적 보존 (객체 잠금이 켜진 버킷이 아니면 서버가 거부하는 것이 정상)
+	err := SetObjectRetention(ctx, c, opt, bucket, "o.txt", ObjectLockState{Mode: "GOVERNANCE", RetainUntil: time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
+	t.Logf("잠금 안 된 버킷에 보존 설정: %v", err)
+	if err := SetObjectRetention(ctx, c, opt, bucket, "o.txt", ObjectLockState{Mode: "GOVERNANCE", RetainUntil: "2000-01-01T00:00:00Z"}); err == nil {
+		t.Error("지난 날짜 보존 기한이 허용됨")
+	}
+}
+
+// 객체 잠금이 켜진 버킷에서 객체 보존 기간·법적 보존을 바꾸고, 우회 권한으로 풀어 정리한다.
+func objectLockOnLockedBucket(t *testing.T, c *s3.Client, bucket string, opt func(*s3.Options)) {
+	ctx := context.Background()
+	put(t, c, bucket, "locked.txt", []byte("x"))
+	objInfo := func() ObjectInfo {
+		i, err := GetObjectInfo(ctx, c, opt, bucket, "locked.txt", func(err error) error { return err })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return i
+	}
+	defer func() { // 버전을 모두 지워 버킷을 지울 수 있게 한다 (GOVERNANCE는 우회 권한으로 삭제)
+		_ = SetObjectLegalHold(ctx, c, opt, bucket, "locked.txt", false)
+		out, _ := c.ListObjectVersions(ctx, &s3.ListObjectVersionsInput{Bucket: aws.String(bucket)})
+		if out == nil {
+			return
+		}
+		for _, v := range out.Versions {
+			c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: v.Key, VersionId: v.VersionId, BypassGovernanceRetention: aws.Bool(true)})
+		}
+		for _, d := range out.DeleteMarkers {
+			c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: d.Key, VersionId: d.VersionId})
+		}
+	}()
+
+	until := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	if err := SetObjectRetention(ctx, c, opt, bucket, "locked.txt", ObjectLockState{Mode: "GOVERNANCE", RetainUntil: until.Format(time.RFC3339)}); err != nil {
+		t.Errorf("보존 기간 설정: %v", err)
+		return
+	}
+	if i := objInfo(); i.ObjectLockMode != "GOVERNANCE" || i.ObjectLockRetainUntil == "" {
+		t.Errorf("보존 기간 조회: %q %q", i.ObjectLockMode, i.ObjectLockRetainUntil)
+	}
+	if err := SetObjectLegalHold(ctx, c, opt, bucket, "locked.txt", true); err != nil {
+		t.Errorf("법적 보존 켜기: %v", err)
+	} else if i := objInfo(); i.ObjectLockLegalHold != "ON" {
+		t.Errorf("법적 보존 조회: %q", i.ObjectLockLegalHold)
+	}
+	// 우회 없이 보존 해제는 거부되어야 하고, 우회하면 풀린다
+	err := SetObjectRetention(ctx, c, opt, bucket, "locked.txt", ObjectLockState{})
+	t.Logf("우회 없이 GOVERNANCE 해제: %v", err)
+	// AWS 문서의 해제 방법(빈 Retention + 우회 헤더). SeaweedFS는 InvalidRequest로 거부하므로 결과만 기록한다.
+	if err := SetObjectRetention(ctx, c, opt, bucket, "locked.txt", ObjectLockState{BypassGovernance: true}); err != nil {
+		t.Logf("우회 권한으로 보존 해제: %v", err)
+	} else {
+		t.Logf("우회 해제 후 모드: %q", objInfo().ObjectLockMode)
+	}
+	t.Log("객체 보존·법적 보존: 확인")
+}

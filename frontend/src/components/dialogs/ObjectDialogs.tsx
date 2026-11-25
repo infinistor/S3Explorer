@@ -32,13 +32,13 @@ function baseName(key: string) {
   return key.slice(key.lastIndexOf('/') + 1);
 }
 
-interface KV {
+export interface KV {
   key: string;
   value: string;
 }
 
 // 키·값 목록 편집기 (메타데이터·태그 공용)
-function KVEditor({
+export function KVEditor({
   rows,
   onChange,
   keyLabel,

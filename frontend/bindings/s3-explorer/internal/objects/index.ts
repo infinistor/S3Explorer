@@ -16,6 +16,8 @@ export type {
     LifecycleRule,
     Metadata,
     ObjectInfo,
+    ObjectLockSetting,
+    ObjectLockState,
     ObjectVersion,
     PublicAccessBlock,
     SectionStatus,

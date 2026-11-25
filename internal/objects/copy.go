@@ -61,6 +61,8 @@ type CopySpec struct {
 	Replace *Metadata
 	// StorageClass가 비어 있지 않으면 대상 객체의 스토리지 클래스를 이 값으로 바꾼다 (메타데이터·암호화는 유지).
 	StorageClass string
+	// Encryption이 nil이 아니면 대상 객체의 서버 측 암호화를 이 값으로 바꾼다 (Algorithm이 비면 암호화 헤더를 보내지 않아 버킷 기본값을 따름).
+	Encryption *EncryptionRule
 
 	// Head는 Replace를 쓰거나 멀티파트 복사일 때 원본 속성(스토리지 클래스·암호화 등)을 유지하는 데 쓴다. 없으면 조회한다.
 	Head *s3.HeadObjectOutput
@@ -84,7 +86,7 @@ func Copy(ctx context.Context, c *s3.Client, opt func(*s3.Options), spec CopySpe
 	if progress == nil {
 		progress = func(int64) {}
 	}
-	needHead := spec.Head == nil && (spec.Replace != nil || spec.Size > singleCopyLimit || spec.StorageClass != "")
+	needHead := spec.Head == nil && (spec.Replace != nil || spec.Size > singleCopyLimit || spec.StorageClass != "" || spec.Encryption != nil)
 	if needHead {
 		in := &s3.HeadObjectInput{Bucket: aws.String(spec.SrcBucket), Key: aws.String(spec.SrcKey)}
 		if spec.SrcVersionID != "" {
@@ -113,6 +115,10 @@ func Copy(ctx context.Context, c *s3.Client, opt func(*s3.Options), spec CopySpe
 			keepAttributes(spec.Head, &in.StorageClass, &in.ServerSideEncryption, &in.SSEKMSKeyId)
 			in.StorageClass = types.StorageClass(spec.StorageClass)
 		}
+		if e := spec.Encryption; e != nil {
+			keepAttributes(spec.Head, &in.StorageClass, &in.ServerSideEncryption, &in.SSEKMSKeyId) // 스토리지 클래스 유지
+			in.ServerSideEncryption, in.SSEKMSKeyId, in.BucketKeyEnabled = encryptionHeaders(*e)
+		}
 		if _, err := c.CopyObject(ctx, in, opt); err != nil {
 			return err
 		}
@@ -132,6 +138,9 @@ func copyMultipart(ctx context.Context, c *s3.Client, opt func(*s3.Options), spe
 	keepAttributes(spec.Head, &create.StorageClass, &create.ServerSideEncryption, &create.SSEKMSKeyId)
 	if spec.StorageClass != "" {
 		create.StorageClass = types.StorageClass(spec.StorageClass)
+	}
+	if e := spec.Encryption; e != nil {
+		create.ServerSideEncryption, create.SSEKMSKeyId, create.BucketKeyEnabled = encryptionHeaders(*e)
 	}
 	up, err := c.CreateMultipartUpload(ctx, create, opt)
 	if err != nil {
@@ -211,6 +220,22 @@ feed:
 
 // keepAttributes는 메타데이터를 바꿔 복사할 때 원본의 스토리지 클래스·서버 측 암호화를 유지한다.
 // (지정하지 않으면 STANDARD·암호화 없음으로 바뀐다)
+// encryptionHeaders는 암호화 설정을 요청 헤더 값으로 바꾼다. Algorithm이 비면 모두 비운다(버킷 기본값).
+func encryptionHeaders(e EncryptionRule) (types.ServerSideEncryption, *string, *bool) {
+	if e.Algorithm == "" {
+		return "", nil, nil
+	}
+	alg := types.ServerSideEncryption(e.Algorithm)
+	if alg == types.ServerSideEncryptionAes256 {
+		return alg, nil, nil
+	}
+	var kms *string
+	if e.KMSKeyID != "" {
+		kms = aws.String(e.KMSKeyID)
+	}
+	return alg, kms, aws.Bool(e.BucketKeyEnabled)
+}
+
 func keepAttributes(h *s3.HeadObjectOutput, sc *types.StorageClass, sse *types.ServerSideEncryption, kms **string) {
 	if h == nil {
 		return

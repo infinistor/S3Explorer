@@ -122,6 +122,55 @@ export function RestoreVersion(profileID: string, bucket: string, key: string, v
 }
 
 /**
+ * SetBucketEncryption은 버킷 기본 암호화를 저장한다. Algorithm이 비면 설정을 지운다.
+ */
+export function SetBucketEncryption(profileID: string, bucket: string, r: objects$0.EncryptionRule): $CancellablePromise<void> {
+    return $Call.ByID(2542433785, profileID, bucket, r);
+}
+
+/**
+ * SetBucketObjectLock은 객체 잠금을 켜고 기본 보존 기간을 저장한다 (한 번 켜면 끌 수 없음).
+ */
+export function SetBucketObjectLock(profileID: string, bucket: string, v: objects$0.ObjectLockSetting): $CancellablePromise<void> {
+    return $Call.ByID(3650806368, profileID, bucket, v);
+}
+
+/**
+ * SetBucketTags는 버킷 태그를 통째로 바꾼다. 빈 목록이면 모두 지운다.
+ */
+export function SetBucketTags(profileID: string, bucket: string, tags: objects$0.Tag[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2390809801, profileID, bucket, tags);
+}
+
+/**
+ * SetObjectACL은 미리 정의된 ACL로 객체 권한을 바꾼다.
+ */
+export function SetObjectACL(profileID: string, bucket: string, key: string, acl: string): $CancellablePromise<void> {
+    return $Call.ByID(3540790787, profileID, bucket, key, acl);
+}
+
+/**
+ * SetObjectEncryption은 객체를 같은 키에 다시 복사해 암호화 방식을 바꾼다.
+ */
+export function SetObjectEncryption(profileID: string, bucket: string, key: string, r: objects$0.EncryptionRule): $CancellablePromise<void> {
+    return $Call.ByID(694730684, profileID, bucket, key, r);
+}
+
+/**
+ * SetObjectLock은 객체의 보존 기간과 법적 보존을 바꾼다. 바뀐 항목만 요청한다.
+ */
+export function SetObjectLock(profileID: string, bucket: string, key: string, v: objects$0.ObjectLockState, retentionChanged: boolean, legalHoldChanged: boolean): $CancellablePromise<void> {
+    return $Call.ByID(83789282, profileID, bucket, key, v, retentionChanged, legalHoldChanged);
+}
+
+/**
+ * SetPublicAccessBlock은 퍼블릭 액세스 차단 설정을 저장한다. remove면 설정을 지운다.
+ */
+export function SetPublicAccessBlock(profileID: string, bucket: string, v: objects$0.PublicAccessBlock, remove: boolean): $CancellablePromise<void> {
+    return $Call.ByID(318415514, profileID, bucket, v, remove);
+}
+
+/**
  * SetVersioning은 버킷의 버전 관리를 켜거나 일시 중지한다.
  */
 export function SetVersioning(profileID: string, bucket: string, enabled: boolean): $CancellablePromise<void> {
