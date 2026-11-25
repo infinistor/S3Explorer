@@ -49,6 +49,7 @@ export type {
   DownloadRequest,
   Failure,
   Snapshot,
+  StorageClassRequest,
   UploadRequest,
 } from '../bindings/s3-explorer/internal/transfer';
 export { FilesDropped, TransferUpdate } from '../bindings/events';

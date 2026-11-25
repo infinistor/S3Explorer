@@ -78,6 +78,13 @@ export function StartDownload(req: transfer$0.DownloadRequest): $CancellableProm
 }
 
 /**
+ * StartStorageClass는 객체·폴더의 스토리지 클래스 변경을 시작하고 작업 ID를 반환한다.
+ */
+export function StartStorageClass(req: transfer$0.StorageClassRequest): $CancellablePromise<string> {
+    return $Call.ByID(4268710789, req);
+}
+
+/**
  * StartUpload는 로컬 파일·폴더 업로드를 시작하고 Batch ID를 반환한다.
  */
 export function StartUpload(req: transfer$0.UploadRequest): $CancellablePromise<string> {

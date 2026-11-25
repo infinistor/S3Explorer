@@ -44,6 +44,7 @@ import {
   IconRefresh,
   IconRestore,
   IconSearch,
+  IconStack2,
   IconUpload,
   IconX,
 } from '@tabler/icons-react';
@@ -402,6 +403,9 @@ function ExplorerView({ location }: { location: Location }) {
                 </Menu.Item>
                 <Menu.Item leftSection={<IconTransfer size={14} />} onClick={() => actions.copyOrMove(true, selectedEntries)}>
                   이동…
+                </Menu.Item>
+                <Menu.Item leftSection={<IconStack2 size={14} />} onClick={() => actions.changeStorageClass(selectedEntries)}>
+                  스토리지 클래스 변경…
                 </Menu.Item>
                 <Menu.Divider />
                 <Menu.Item

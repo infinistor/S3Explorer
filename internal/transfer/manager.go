@@ -55,11 +55,12 @@ type batch struct {
 	kind     Kind
 	conflict settings.Conflict
 
-	dstBucket string   // 복사·이동 대상 버킷
-	folders   []string // 요청에 포함된 폴더 prefix (삭제·이동 후 빈 폴더 정리용)
-	ctx       context.Context
-	cancel    context.CancelFunc
-	items     []*item
+	dstBucket    string   // 복사·이동 대상 버킷
+	storageClass string   // 스토리지 클래스 변경 대상 클래스
+	folders      []string // 요청에 포함된 폴더 prefix (삭제·이동 후 빈 폴더 정리용)
+	ctx          context.Context
+	cancel       context.CancelFunc
+	items        []*item
 
 	running map[*item]struct{}
 
@@ -226,6 +227,8 @@ func (m *Manager) run(it *item) {
 		skipped, err = m.download(b.ctx, it, cfg)
 	case KindCopy, KindMove:
 		skipped, err = m.copyItem(b.ctx, it, cfg)
+	case KindStorageClass:
+		skipped, err = m.changeClass(b.ctx, it, cfg)
 	}
 
 	m.mu.Lock()

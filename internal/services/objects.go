@@ -154,3 +154,8 @@ func (s *TransferService) StartCopy(req transfer.CopyRequest) (string, error) {
 func (s *TransferService) StartDelete(req transfer.DeleteRequest) (string, error) {
 	return s.m.StartDelete(req)
 }
+
+// StartStorageClass는 객체·폴더의 스토리지 클래스 변경을 시작하고 작업 ID를 반환한다.
+func (s *TransferService) StartStorageClass(req transfer.StorageClassRequest) (string, error) {
+	return s.m.StartStorageClass(req)
+}

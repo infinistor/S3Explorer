@@ -157,6 +157,11 @@ export enum Kind {
      * 객체·폴더 삭제
      */
     KindDelete = "delete",
+
+    /**
+     * 스토리지 클래스 변경 (같은 키에 서버 측 복사)
+     */
+    KindStorageClass = "storageClass",
 };
 
 /**
@@ -203,6 +208,20 @@ export enum State {
      */
     StateSkipped = "skipped",
 };
+
+/**
+ * StorageClassRequest는 객체·폴더(prefix 재귀)의 스토리지 클래스를 바꾸는 요청이다.
+ */
+export interface StorageClassRequest {
+    "profileId": string;
+    "bucket": string;
+    "keys": string[] | null;
+
+    /**
+     * 예: STANDARD, STANDARD_IA, GLACIER_IR
+     */
+    "storageClass": string;
+}
 
 /**
  * UploadRequest는 로컬 파일·폴더를 Bucket/Prefix 아래로 올리는 요청이다.

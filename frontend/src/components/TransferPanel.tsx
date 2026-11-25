@@ -23,6 +23,7 @@ import {
   IconCopy,
   IconDownload,
   IconRotateClockwise,
+  IconStack2,
   IconTransfer,
   IconTrash,
   IconUpload,
@@ -40,6 +41,7 @@ const KIND: Record<string, { icon: typeof IconUpload; verb: string }> = {
   [TransferKind.KindCopy]: { icon: IconCopy, verb: '복사' },
   [TransferKind.KindMove]: { icon: IconTransfer, verb: '이동' },
   [TransferKind.KindDelete]: { icon: IconTrash, verb: '삭제' },
+  [TransferKind.KindStorageClass]: { icon: IconStack2, verb: '클래스 변경' },
 };
 
 const STATE_LABEL: Record<string, { label: string; color: string }> = {

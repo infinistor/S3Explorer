@@ -14,5 +14,6 @@ export type {
     Failure,
     FileProgress,
     Snapshot,
+    StorageClassRequest,
     UploadRequest
 } from "./models.js";

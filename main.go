@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"path/filepath"
 	"strconv"
 	"sync/atomic"
 
@@ -62,6 +63,7 @@ func main() {
 		},
 		Windows: application.WindowsOptions{
 			AdditionalBrowserArgs: webviewDebugArgs(),
+			WebviewUserDataPath:   webviewDebugDataPath(),
 		},
 	})
 
@@ -120,4 +122,14 @@ func webviewDebugArgs() []string {
 		return nil
 	}
 	return []string{"--remote-debugging-port=" + port}
+}
+
+// webviewDebugDataPath는 화면 자동 테스트 때 WebView2 데이터 폴더를 따로 쓴다.
+// 같은 데이터 폴더를 쓰는 앱이 이미 실행 중이면 WebView2가 그 브라우저 프로세스를 함께 써서
+// 디버깅 포트 인자가 무시되기 때문이다. 평소에는 빈 값(기본 위치)이다.
+func webviewDebugDataPath() string {
+	if webviewDebugArgs() == nil {
+		return ""
+	}
+	return filepath.Join(os.TempDir(), "s3explorer-webview-debug")
 }

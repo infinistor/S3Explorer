@@ -469,3 +469,28 @@ func TestBucketConfig(t *testing.T) {
 		t.Error("Statement 없는 정책이 허용됨")
 	}
 }
+
+// 큰 객체(멀티파트 복사)의 스토리지 클래스 변경 경로 (한도를 낮춰서 확인)
+func TestCopyStorageClassMultipart(t *testing.T) {
+	c, bucket, opt := setup(t)
+	ctx := context.Background()
+	oldLimit, oldPart := singleCopyLimit, copyPartSize
+	singleCopyLimit, copyPartSize = 5<<20, 5<<20
+	defer func() { singleCopyLimit, copyPartSize = oldLimit, oldPart }()
+
+	data := make([]byte, 11<<20+1)
+	rand.Read(data)
+	put(t, c, bucket, "big.bin", data)
+	err := Copy(ctx, c, opt, CopySpec{SrcBucket: bucket, SrcKey: "big.bin", DstBucket: bucket, DstKey: "big.bin",
+		Size: int64(len(data)), StorageClass: "STANDARD_IA", PartConcurrency: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := c.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String("big.bin")}, opt)
+	if err != nil || h.StorageClass != types.StorageClassStandardIa {
+		t.Fatalf("클래스 = %q, %v", h.StorageClass, err)
+	}
+	if !bytes.Equal(get(t, c, bucket, "big.bin"), data) {
+		t.Error("내용이 바뀜")
+	}
+}

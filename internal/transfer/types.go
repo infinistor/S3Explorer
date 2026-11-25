@@ -21,6 +21,8 @@ const (
 	KindCopy     Kind = "copy"   // 서버 측 복사
 	KindMove     Kind = "move"   // 복사 후 원본 삭제 (이름 바꾸기 포함)
 	KindDelete   Kind = "delete" // 객체·폴더 삭제
+	// 스토리지 클래스 변경 (같은 키에 서버 측 복사)
+	KindStorageClass Kind = "storageClass"
 )
 
 // State는 Batch·item의 상태다.
@@ -71,6 +73,14 @@ type CopyRequest struct {
 	DstPrefix string            `json:"dstPrefix"`
 	Move      bool              `json:"move"`
 	Conflict  settings.Conflict `json:"conflict"`
+}
+
+// StorageClassRequest는 객체·폴더(prefix 재귀)의 스토리지 클래스를 바꾸는 요청이다.
+type StorageClassRequest struct {
+	ProfileID    string   `json:"profileId"`
+	Bucket       string   `json:"bucket"`
+	Keys         []string `json:"keys"`
+	StorageClass string   `json:"storageClass"` // 예: STANDARD, STANDARD_IA, GLACIER_IR
 }
 
 // DeleteRequest는 객체·폴더(prefix 재귀) 삭제 요청이다.

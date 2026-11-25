@@ -16,6 +16,7 @@ import {
   IconLink,
   IconRefresh,
   IconRestore,
+  IconStack2,
   IconTag,
   IconTrash,
   IconTransfer,
@@ -31,6 +32,7 @@ import { useTransfers } from '../stores/transfers';
 import { CopyMoveModal, type CopyMoveTarget } from './dialogs/CopyMoveModal';
 import { NameModal, validateBucketName, validateObjectName, type NamePrompt } from './dialogs/NameModal';
 import { MetadataModal, PresignModal, TagsModal, type ObjectRef } from './dialogs/ObjectDialogs';
+import { StorageClassModal, type StorageClassTarget } from './dialogs/StorageClassModal';
 import { DeletedModal, VersionsModal, type PrefixRef } from './dialogs/VersionDialogs';
 
 interface Params {
@@ -70,6 +72,7 @@ export function useExplorerActions({
   const [presignTarget, setPresignTarget] = useState<ObjectRef | null>(null);
   const [versionsTarget, setVersionsTarget] = useState<ObjectRef | null>(null);
   const [deletedTarget, setDeletedTarget] = useState<PrefixRef | null>(null);
+  const [classTarget, setClassTarget] = useState<StorageClassTarget | null>(null);
   // 메타데이터·태그를 저장하면 올려서 열린 객체 정보를 다시 조회하게 한다.
   const [infoVersion, setInfoVersion] = useState(0);
   const bumpInfo = () => setInfoVersion((v) => v + 1);
@@ -202,6 +205,17 @@ export function useExplorerActions({
     targets.length > 0 &&
     setCopyMove({ move, profileId: location.profileId, bucket: location.bucket, prefix: location.prefix, keys: targets.map((t) => t.key) });
 
+  const changeStorageClass = (targets: Entry[]) => {
+    if (targets.length === 0) return;
+    const single = targets.length === 1 && !targets[0].isFolder ? targets[0] : null;
+    setClassTarget({
+      profileId: location.profileId,
+      bucket: location.bucket,
+      keys: targets.map((t) => t.key),
+      current: single ? single.storageClass || 'STANDARD' : undefined,
+    });
+  };
+
   // ---- 버전 ----
   const openVersions = (key: string) => setVersionsTarget({ profileId: location.profileId, bucket: location.bucket, key });
   const openDeleted = (prefix: string) => setDeletedTarget({ profileId: location.profileId, bucket: location.bucket, prefix });
@@ -261,6 +275,7 @@ export function useExplorerActions({
     if (single) items.push({ key: 'rename', icon: <IconEdit size={ICON} />, title: '이름 바꾸기… (F2)', onClick: () => rename(single) });
     items.push({ key: 'copy', icon: <IconCopy size={ICON} />, title: '복사…', onClick: () => copyOrMove(false, targets) });
     items.push({ key: 'move', icon: <IconTransfer size={ICON} />, title: '이동…', onClick: () => copyOrMove(true, targets) });
+    items.push({ key: 'class', icon: <IconStack2 size={ICON} />, title: '스토리지 클래스 변경…', onClick: () => changeStorageClass(targets) });
     items.push({ key: 'delete', icon: <IconTrash size={ICON} />, title: '삭제… (Del)', color: 'red', onClick: () => confirmDelete(targets) });
     if (single && !single.isFolder) {
       items.push({ key: 'd2' });
@@ -282,6 +297,7 @@ export function useExplorerActions({
       <MetadataModal target={metaTarget} onClose={() => setMetaTarget(null)} onSaved={bumpInfo} />
       <TagsModal target={tagsTarget} onClose={() => setTagsTarget(null)} onSaved={bumpInfo} />
       <PresignModal target={presignTarget} onClose={() => setPresignTarget(null)} />
+      <StorageClassModal target={classTarget} onClose={() => setClassTarget(null)} />
       <DeletedModal
         target={deletedTarget}
         onClose={() => setDeletedTarget(null)}
@@ -311,5 +327,6 @@ export function useExplorerActions({
     openPresign: (e: Entry) => setPresignTarget(ref(e)),
     openVersions,
     openDeleted,
+    changeStorageClass,
   };
 }

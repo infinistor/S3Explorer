@@ -59,6 +59,9 @@ type CopySpec struct {
 
 	// Replace가 nil이면 원본 메타데이터를 그대로 복사하고, 있으면 그 값으로 바꾼다.
 	Replace *Metadata
+	// StorageClass가 비어 있지 않으면 대상 객체의 스토리지 클래스를 이 값으로 바꾼다 (메타데이터·암호화는 유지).
+	StorageClass string
+
 	// Head는 Replace를 쓰거나 멀티파트 복사일 때 원본 속성(스토리지 클래스·암호화 등)을 유지하는 데 쓴다. 없으면 조회한다.
 	Head *s3.HeadObjectOutput
 
@@ -81,7 +84,7 @@ func Copy(ctx context.Context, c *s3.Client, opt func(*s3.Options), spec CopySpe
 	if progress == nil {
 		progress = func(int64) {}
 	}
-	needHead := spec.Head == nil && (spec.Replace != nil || spec.Size > singleCopyLimit)
+	needHead := spec.Head == nil && (spec.Replace != nil || spec.Size > singleCopyLimit || spec.StorageClass != "")
 	if needHead {
 		in := &s3.HeadObjectInput{Bucket: aws.String(spec.SrcBucket), Key: aws.String(spec.SrcKey)}
 		if spec.SrcVersionID != "" {
@@ -105,6 +108,11 @@ func Copy(ctx context.Context, c *s3.Client, opt func(*s3.Options), spec CopySpe
 			spec.Replace.applyCopy(in)
 			keepAttributes(spec.Head, &in.StorageClass, &in.ServerSideEncryption, &in.SSEKMSKeyId)
 		}
+		if spec.StorageClass != "" {
+			// 같은 키에 복사해도 메타데이터는 COPY로 유지되지만, 암호화 방식은 지정하지 않으면 버킷 기본값으로 바뀌므로 원본 값을 넘긴다
+			keepAttributes(spec.Head, &in.StorageClass, &in.ServerSideEncryption, &in.SSEKMSKeyId)
+			in.StorageClass = types.StorageClass(spec.StorageClass)
+		}
 		if _, err := c.CopyObject(ctx, in, opt); err != nil {
 			return err
 		}
@@ -122,6 +130,9 @@ func copyMultipart(ctx context.Context, c *s3.Client, opt func(*s3.Options), spe
 	create := &s3.CreateMultipartUploadInput{Bucket: aws.String(spec.DstBucket), Key: aws.String(spec.DstKey)}
 	md.applyCreate(create)
 	keepAttributes(spec.Head, &create.StorageClass, &create.ServerSideEncryption, &create.SSEKMSKeyId)
+	if spec.StorageClass != "" {
+		create.StorageClass = types.StorageClass(spec.StorageClass)
+	}
 	up, err := c.CreateMultipartUpload(ctx, create, opt)
 	if err != nil {
 		return err
