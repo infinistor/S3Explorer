@@ -4,9 +4,12 @@
 export type {
     BucketInfo,
     CORSRule,
+    Checksum,
     EncryptionRule,
+    Grant,
     LifecycleRule,
     Metadata,
+    ObjectInfo,
     PublicAccessBlock,
     SectionStatus,
     Tag

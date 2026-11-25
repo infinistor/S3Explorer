@@ -31,9 +31,12 @@ import {
   IconTag,
   IconTransfer,
   IconTrash,
+  IconFileInfo,
   IconFiles,
   IconFolderUp,
   IconInfoCircle,
+  IconLayoutBottombar,
+  IconLayoutSidebarRight,
   IconPlayerPlay,
   IconPlayerStop,
   IconPuzzle,
@@ -45,14 +48,15 @@ import {
 import { Dialogs, Events } from '@wailsio/runtime';
 import { useContextMenu } from 'mantine-contextmenu';
 
-import { FilesDropped, type Entry } from '../api';
+import { DetailPosition, FilesDropped, type Entry } from '../api';
 import { useListing } from '../hooks/useListing';
 import { errorMessage } from '../lib/errors';
 import { formatBytes, formatCount } from '../lib/format';
 import { useAppStore, type Location } from '../stores/app';
+import { useSettings } from '../stores/settings';
 import { MultipartModal } from './MultipartModal';
 import { ObjectTable, type Sort } from './ObjectTable';
-import { PropertiesDrawer } from './PropertiesDrawer';
+import { DetailPanel, type DetailTarget } from './DetailPanel';
 import { TransferStartModal, type PendingTransfer } from './TransferStartModal';
 import { useExplorerActions } from './useExplorerActions';
 import classes from './Explorer.module.css';
@@ -87,7 +91,12 @@ function ExplorerView({ location }: { location: Location }) {
   const [debouncedFilter] = useDebouncedValue(filter, 150);
   const [sort, setSort] = useState<Sort>({ key: 'name', desc: false });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [propsTarget, setPropsTarget] = useState<{ profileId: string; bucket: string; key: string } | null>(null);
+  const [detailOpen, setDetailOpenState] = useState(loadDetailOpen);
+  // 선택과 무관하게 보여 줄 대상 (버킷 안에서 [버킷 정보]를 누른 경우). 선택·위치가 바뀌면 해제한다.
+  const [detailOverride, setDetailOverride] = useState<DetailTarget | null>(null);
+  const settings = useSettings((s) => s.settings);
+  const saveSettings = useSettings((s) => s.save);
+  const detailPosition = settings.detailPosition === DetailPosition.DetailBottom ? 'bottom' : 'right';
   const [pending, setPending] = useState<PendingTransfer | null>(null);
   const [multipartOpen, setMultipartOpen] = useState(false);
 
@@ -96,6 +105,18 @@ function ExplorerView({ location }: { location: Location }) {
     setFilter('');
     setSelected(new Set());
   }, [location]);
+  useEffect(() => setDetailOverride(null), [selected, location]);
+
+  const setDetailOpen = (v: boolean) => {
+    setDetailOpenState(v);
+    saveDetailOpen(v);
+  };
+  const toggleDetailPosition = () => {
+    const next = detailPosition === 'right' ? DetailPosition.DetailBottom : DetailPosition.DetailRight;
+    saveSettings({ ...settings, detailPosition: next }).catch((err) =>
+      notifications.show({ color: 'red', message: errorMessage(err) }),
+    );
+  };
 
   // OS에서 파일을 끌어다 놓으면 현재 폴더로 업로드한다.
   const locationRef = useRef<Location | null>(location);
@@ -150,8 +171,25 @@ function ExplorerView({ location }: { location: Location }) {
     } else if (e.isFolder) {
       navigate({ ...location, prefix: e.key });
     } else {
-      setPropsTarget({ profileId: location.profileId, bucket: location.bucket, key: e.key });
+      showDetailFor(e);
     }
+  };
+
+  // 항목을 선택하고 상세 정보 패널을 연다. 패널은 선택된 항목을 따라간다.
+  function showDetailFor(e: Entry) {
+    setSelected(new Set([e.key]));
+    setDetailOverride(null);
+    setDetailOpen(true);
+  }
+  const showBucketInfo = (bucket: string) => {
+    if (isBucketList) {
+      setSelected(new Set([bucket]));
+      setDetailOverride(null);
+    } else {
+      // setSelected를 부르지 않으므로 override가 바로 해제되지 않는다
+      setDetailOverride({ kind: 'bucket', profileId: location.profileId, bucket });
+    }
+    setDetailOpen(true);
   };
 
   const pickUpload = async (folders: boolean) => {
@@ -184,11 +222,25 @@ function ExplorerView({ location }: { location: Location }) {
     entries: listing.entries,
     selected,
     open,
-    showProperties: (e) => setPropsTarget({ profileId: location.profileId, bucket: location.bucket, key: e.key }),
+    showProperties: showDetailFor,
+    showBucketInfo,
     startDownload,
     pickUpload,
   });
   const { showContextMenu } = useContextMenu();
+
+  // 상세 정보 대상: 버킷 목록에서는 선택한 버킷, 버킷 안에서는 선택한 파일 하나 또는 현재 버킷
+  const selKey = singleSelected?.key;
+  const selName = singleSelected?.name;
+  const selIsFolder = singleSelected?.isFolder;
+  const selectionTarget = useMemo<DetailTarget | null>(() => {
+    if (isBucketList) return selName ? { kind: 'bucket', profileId: location.profileId, bucket: selName } : null;
+    if (selKey && !selIsFolder) return { kind: 'object', profileId: location.profileId, bucket: location.bucket, key: selKey };
+    return { kind: 'bucket', profileId: location.profileId, bucket: location.bucket };
+  }, [isBucketList, location.profileId, location.bucket, selKey, selName, selIsFolder]);
+  // 방향키로 선택을 옮길 때마다 조회하지 않도록 잠시 기다린다.
+  const [debouncedTarget] = useDebouncedValue(selectionTarget, 200);
+  const detailTarget = detailOverride ?? debouncedTarget;
 
   useHotkeys([
     ['Delete', () => !isBucketList && actions.confirmDelete(selectedEntries)],
@@ -285,6 +337,16 @@ function ExplorerView({ location }: { location: Location }) {
           value={filter}
           onChange={(e) => setFilter(e.currentTarget.value)}
         />
+        <Tooltip label={detailOpen ? '상세 정보 숨기기' : '상세 정보 보기'}>
+          <ActionIcon
+            variant={detailOpen ? 'light' : 'default'}
+            size="lg"
+            onClick={() => setDetailOpen(!detailOpen)}
+            aria-label="상세 정보"
+          >
+            {detailPosition === 'right' ? <IconLayoutSidebarRight size={18} /> : <IconLayoutBottombar size={18} />}
+          </ActionIcon>
+        </Tooltip>
       </Group>
 
       {!isBucketList && (
@@ -339,6 +401,13 @@ function ExplorerView({ location }: { location: Location }) {
                 </Menu.Item>
                 <Menu.Divider />
                 <Menu.Item
+                  leftSection={<IconFileInfo size={14} />}
+                  disabled={!singleSelected || singleSelected.isFolder}
+                  onClick={() => singleSelected && showDetailFor(singleSelected)}
+                >
+                  객체 정보
+                </Menu.Item>
+                <Menu.Item
                   leftSection={<IconLink size={14} />}
                   disabled={!singleSelected || singleSelected.isFolder}
                   onClick={() => singleSelected && actions.openPresign(singleSelected)}
@@ -377,7 +446,7 @@ function ExplorerView({ location }: { location: Location }) {
               variant="subtle"
               color="gray"
               leftSection={<IconInfoCircle size={14} />}
-              onClick={() => actions.openBucketInfo(location.bucket)}
+              onClick={() => showBucketInfo(location.bucket)}
             >
               버킷 정보
             </Button>
@@ -404,7 +473,7 @@ function ExplorerView({ location }: { location: Location }) {
             variant="default"
             leftSection={<IconInfoCircle size={14} />}
             disabled={!singleSelected}
-            onClick={() => singleSelected && actions.openBucketInfo(singleSelected.name)}
+            onClick={() => singleSelected && showBucketInfo(singleSelected.name)}
           >
             버킷 정보
           </Button>
@@ -432,21 +501,42 @@ function ExplorerView({ location }: { location: Location }) {
       )}
 
       <Box
-        style={{ flex: 1, minHeight: 0 }}
-        className={classes.dropZone}
-        {...(!isBucketList ? { 'data-file-drop-target': true } : {})}
+        style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: detailPosition === 'right' ? 'row' : 'column' }}
       >
-        <ObjectTable
-          entries={filtered}
-          sort={sort}
-          onSortChange={setSort}
-          selected={selected}
-          onSelectedChange={setSelected}
-          onOpen={open}
-          onContextMenu={(e, ev) => showContextMenu(actions.menuFor(e))(ev)}
-          isBucketList={isBucketList}
-          emptyText={emptyText}
-        />
+        <Box
+          style={{ flex: 1, minHeight: 0, minWidth: 0 }}
+          className={classes.dropZone}
+          {...(!isBucketList ? { 'data-file-drop-target': true } : {})}
+        >
+          <ObjectTable
+            entries={filtered}
+            sort={sort}
+            onSortChange={setSort}
+            selected={selected}
+            onSelectedChange={setSelected}
+            onOpen={open}
+            onContextMenu={(e, ev) => showContextMenu(actions.menuFor(e))(ev)}
+            isBucketList={isBucketList}
+            emptyText={emptyText}
+          />
+        </Box>
+        {detailOpen && (
+          <DetailPanel
+            position={detailPosition}
+            target={detailTarget}
+            emptyText="버킷을 선택하면 정보가 표시됩니다"
+            refreshKey={actions.infoVersion}
+            onClose={() => setDetailOpen(false)}
+            onTogglePosition={toggleDetailPosition}
+            onAction={(action, key) => {
+              const e = listing.entries.find((x) => x.key === key);
+              if (!e) return;
+              if (action === 'meta') actions.openMetadata(e);
+              else if (action === 'tags') actions.openTags(e);
+              else actions.openPresign(e);
+            }}
+          />
+        )}
       </Box>
 
       <Group justify="space-between" gap="xs" h={24}>
@@ -485,17 +575,6 @@ function ExplorerView({ location }: { location: Location }) {
         </Group>
       </Group>
 
-      <PropertiesDrawer
-        target={propsTarget}
-        onClose={() => setPropsTarget(null)}
-        onAction={(action, key) => {
-          const e = listing.entries.find((x) => x.key === key);
-          if (!e) return;
-          if (action === 'meta') actions.openMetadata(e);
-          else if (action === 'tags') actions.openTags(e);
-          else actions.openPresign(e);
-        }}
-      />
       {actions.modals}
       <TransferStartModal pending={pending} onClose={() => setPending(null)} />
       {!isBucketList && (
@@ -508,4 +587,22 @@ function ExplorerView({ location }: { location: Location }) {
       )}
     </Stack>
   );
+}
+
+const DETAIL_OPEN_KEY = 's3e.detail.open';
+
+function loadDetailOpen(): boolean {
+  try {
+    return localStorage.getItem(DETAIL_OPEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveDetailOpen(v: boolean) {
+  try {
+    localStorage.setItem(DETAIL_OPEN_KEY, v ? '1' : '0');
+  } catch {
+    // 저장하지 못해도 동작에는 문제없다
+  }
 }

@@ -51,6 +51,14 @@ export function GetMetadata(profileID: string, bucket: string, key: string): $Ca
 }
 
 /**
+ * GetObjectInfo는 객체의 기본 정보와 암호화·객체 잠금·체크섬·태그·ACL을 반환한다.
+ * 태그·ACL 조회 실패는 오류 대신 ObjectInfo.Sections에 담긴다.
+ */
+export function GetObjectInfo(profileID: string, bucket: string, key: string): $CancellablePromise<objects$0.ObjectInfo> {
+    return $Call.ByID(2266775929, profileID, bucket, key);
+}
+
+/**
  * GetTags는 객체 태그를 반환한다.
  */
 export function GetTags(profileID: string, bucket: string, key: string): $CancellablePromise<objects$0.Tag[] | null> {

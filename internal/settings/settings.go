@@ -19,6 +19,14 @@ const (
 	ConflictRename    Conflict = "rename"    // "이름 (1).ext" 형식으로 새 이름 사용
 )
 
+// DetailPosition은 버킷·객체 상세 정보 패널의 위치다.
+type DetailPosition string
+
+const (
+	DetailRight  DetailPosition = "right"  // 오른쪽 사이드바
+	DetailBottom DetailPosition = "bottom" // 목록 아래
+)
+
 // Settings는 사용자 설정이다.
 type Settings struct {
 	FileConcurrency int      `json:"fileConcurrency"` // 동시에 전송할 파일 수
@@ -26,6 +34,8 @@ type Settings struct {
 	PartSizeMiB     int      `json:"partSizeMiB"`     // 멀티파트 파트 크기(MiB). 이보다 큰 파일은 멀티파트로 전송
 	DefaultConflict Conflict `json:"defaultConflict"` // 전송 시작 대화상자의 기본 선택
 	LastDownloadDir string   `json:"lastDownloadDir"` // 마지막으로 고른 다운로드 폴더
+
+	DetailPosition DetailPosition `json:"detailPosition"` // 상세 정보 패널 위치
 }
 
 // 범위 제한
@@ -43,6 +53,7 @@ func Default() Settings {
 		PartConcurrency: 4,
 		PartSizeMiB:     16,
 		DefaultConflict: ConflictOverwrite,
+		DetailPosition:  DetailRight,
 	}
 }
 
@@ -62,6 +73,11 @@ func (s *Settings) Normalize() {
 	case ConflictOverwrite, ConflictSkip, ConflictRename:
 	default:
 		s.DefaultConflict = d.DefaultConflict
+	}
+	switch s.DetailPosition {
+	case DetailRight, DetailBottom:
+	default:
+		s.DetailPosition = d.DetailPosition
 	}
 }
 

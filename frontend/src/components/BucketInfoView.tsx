@@ -1,0 +1,206 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Alert, Badge, Code, Group, Loader, Stack, Table, Text } from '@mantine/core';
+import { ObjectService, type BucketInfo } from '../api';
+import { errorMessage, isCancelError } from '../lib/errors';
+import { formatDate } from '../lib/format';
+import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, StatusNote, type Row } from './InfoParts';
+
+export interface BucketRef {
+  profileId: string;
+  bucket: string;
+}
+
+interface Props {
+  target: BucketRef;
+  /** 바뀌면 다시 조회한다 */
+  refreshKey: number;
+}
+
+function versioningLabel(v: string): ReactNode {
+  if (v === 'Enabled')
+    return (
+      <Badge size="sm" variant="light" color="teal">
+        사용 중
+      </Badge>
+    );
+  if (v === 'Suspended')
+    return (
+      <Badge size="sm" variant="light" color="orange">
+        일시 중지
+      </Badge>
+    );
+  return (
+    <Badge size="sm" variant="light" color="gray">
+      사용 안 함
+    </Badge>
+  );
+}
+
+function retentionLabel(info: BucketInfo): string {
+  if (!info.objectLockMode) return '기본 보존 없음';
+  const period = info.objectLockYears ? `${info.objectLockYears}년` : info.objectLockDays ? `${info.objectLockDays}일` : '';
+  return `${info.objectLockMode}${period ? ` · ${period}` : ''}`;
+}
+
+/** 버킷의 기본 설정 정보 (상세 정보 패널 내용) */
+export function BucketInfoView({ target, refreshKey }: Props) {
+  const [info, setInfo] = useState<BucketInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInfo(null);
+    setError(null);
+    const call = ObjectService.GetBucketInfo(target.profileId, target.bucket);
+    call.then(setInfo).catch((err) => {
+      if (!isCancelError(err)) setError(errorMessage(err));
+    });
+    return () => {
+      void call.cancel();
+    };
+  }, [target.profileId, target.bucket, refreshKey]);
+
+  const sec = (name: string) => info?.sections?.[name] ?? null;
+  const s3uri = `s3://${target.bucket}`;
+  const loading = !info && !error;
+
+  return (
+    <Stack gap="md">
+      <div>
+        <Text size="xs" c="dimmed">
+          버킷
+        </Text>
+        <Group gap={4} wrap="nowrap">
+          <Code style={{ wordBreak: 'break-all' }}>{s3uri}</Code>
+          <Copyable value={target.bucket} label="이름 복사" />
+        </Group>
+      </div>
+
+      {error && <Alert color="red">{error}</Alert>}
+      {loading && (
+        <Group gap="xs">
+          <Loader size="sm" />
+          <Text size="sm" c="dimmed">
+            설정을 조회하는 중…
+          </Text>
+        </Group>
+      )}
+
+      {info && (
+        <InfoGrid>
+          <Section title="일반">
+            <KV
+              rows={[
+                ['이름', info.name],
+                [
+                  '생성일',
+                  sec('general')?.state === 'ok' ? formatDate(info.creationDate) || '-' : <StatusNote status={sec('general')} />,
+                ],
+                [
+                  '리전',
+                  sec('region')?.state === 'ok' ? info.region || 'us-east-1 (기본)' : <StatusNote status={sec('region')} />,
+                ],
+                ['소유자', sec('owner')?.state === 'ok' ? info.owner : <StatusNote status={sec('owner')} />],
+              ]}
+            />
+          </Section>
+
+          <Section title="버전 관리" status={sec('versioning')}>
+            <KV
+              rows={[
+                ['상태', versioningLabel(info.versioning)],
+                ...(info.mfaDelete ? ([['MFA Delete', info.mfaDelete]] as Row[]) : []),
+              ]}
+            />
+          </Section>
+
+          <Section title="기본 암호화" status={sec('encryption')}>
+            <Stack gap={4}>
+              {(info.encryption ?? []).map((r, i) => (
+                <KV
+                  key={i}
+                  rows={[
+                    ['알고리즘', r.algorithm || '-'],
+                    ...(r.kmsKeyId ? ([['KMS 키', r.kmsKeyId]] as Row[]) : []),
+                    ['버킷 키', <OnOff key="bk" on={r.bucketKeyEnabled} />],
+                  ]}
+                />
+              ))}
+            </Stack>
+          </Section>
+
+          <Section title="객체 잠금" status={sec('objectLock')}>
+            <KV
+              rows={[
+                ['상태', <OnOff key="ol" on={info.objectLock === 'Enabled'} />],
+                ['기본 보존', retentionLabel(info)],
+              ]}
+            />
+          </Section>
+
+          <Section title="퍼블릭 액세스 차단" status={sec('publicAccess')}>
+            <KV
+              rows={[
+                ['BlockPublicAcls', <OnOff key="1" on={info.publicAccess.blockPublicAcls} />],
+                ['IgnorePublicAcls', <OnOff key="2" on={info.publicAccess.ignorePublicAcls} />],
+                ['BlockPublicPolicy', <OnOff key="3" on={info.publicAccess.blockPublicPolicy} />],
+                ['RestrictPublicBuckets', <OnOff key="4" on={info.publicAccess.restrictPublicBuckets} />],
+              ]}
+            />
+          </Section>
+
+          <Section title={`태그${info.tags?.length ? ` (${info.tags.length})` : ''}`} status={sec('tags')}>
+            <PairTable rows={(info.tags ?? []).map((t) => [t.key, t.value])} />
+          </Section>
+
+          <Section title={`수명 주기 규칙${info.lifecycle?.length ? ` (${info.lifecycle.length})` : ''}`} status={sec('lifecycle')}>
+            <Table withTableBorder verticalSpacing={4} layout="fixed">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>ID</Table.Th>
+                  <Table.Th w={80}>상태</Table.Th>
+                  <Table.Th>Prefix</Table.Th>
+                  <Table.Th w={80}>만료</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {(info.lifecycle ?? []).map((r, i) => (
+                  <Table.Tr key={`${r.id}-${i}`}>
+                    <Table.Td style={{ wordBreak: 'break-all' }}>{r.id || '-'}</Table.Td>
+                    <Table.Td>{r.status === 'Enabled' ? '사용' : '사용 안 함'}</Table.Td>
+                    <Table.Td style={{ wordBreak: 'break-all' }}>{r.prefix || '(전체)'}</Table.Td>
+                    <Table.Td>{r.expirationDays ? `${r.expirationDays}일` : '-'}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Section>
+
+          <Section title={`CORS 규칙${info.cors?.length ? ` (${info.cors.length})` : ''}`} status={sec('cors')}>
+            <Table withTableBorder verticalSpacing={4} layout="fixed">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>허용 Origin</Table.Th>
+                  <Table.Th>허용 메서드</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {(info.cors ?? []).map((r, i) => (
+                  <Table.Tr key={i}>
+                    <Table.Td style={{ wordBreak: 'break-all' }}>{(r.allowedOrigins ?? []).join(', ')}</Table.Td>
+                    <Table.Td>{(r.allowedMethods ?? []).join(', ')}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Section>
+
+          <Section title="버킷 정책" status={sec('policy')}>
+            <Code block style={{ maxHeight: 320, overflow: 'auto', whiteSpace: 'pre' }}>
+              {info.policy}
+            </Code>
+          </Section>
+        </InfoGrid>
+      )}
+    </Stack>
+  );
+}

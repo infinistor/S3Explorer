@@ -125,6 +125,17 @@ func (s *ObjectService) GetBucketInfo(ctx context.Context, profileID, bucket str
 	return objects.GetBucketInfo(ctx, br.Client(), opt, bucket, browser.Describe), nil
 }
 
+// GetObjectInfo는 객체의 기본 정보와 암호화·객체 잠금·체크섬·태그·ACL을 반환한다.
+// 태그·ACL 조회 실패는 오류 대신 ObjectInfo.Sections에 담긴다.
+func (s *ObjectService) GetObjectInfo(ctx context.Context, profileID, bucket, key string) (objects.ObjectInfo, error) {
+	br, opt, err := s.clientFor(ctx, profileID, bucket)
+	if err != nil {
+		return objects.ObjectInfo{}, err
+	}
+	info, err := objects.GetObjectInfo(ctx, br.Client(), opt, bucket, key, browser.Describe)
+	return info, browser.Describe(err)
+}
+
 // DeleteBucket은 빈 버킷을 삭제한다.
 func (s *ObjectService) DeleteBucket(ctx context.Context, profileID, name string) error {
 	br, opt, err := s.clientFor(ctx, profileID, name)

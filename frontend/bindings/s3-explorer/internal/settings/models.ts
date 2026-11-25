@@ -27,6 +27,26 @@ export enum Conflict {
 };
 
 /**
+ * DetailPosition은 버킷·객체 상세 정보 패널의 위치다.
+ */
+export enum DetailPosition {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * 오른쪽 사이드바
+     */
+    DetailRight = "right",
+
+    /**
+     * 목록 아래
+     */
+    DetailBottom = "bottom",
+};
+
+/**
  * Settings는 사용자 설정이다.
  */
 export interface Settings {
@@ -54,4 +74,9 @@ export interface Settings {
      * 마지막으로 고른 다운로드 폴더
      */
     "lastDownloadDir": string;
+
+    /**
+     * 상세 정보 패널 위치
+     */
+    "detailPosition": DetailPosition;
 }

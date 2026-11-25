@@ -54,12 +54,28 @@ export interface CORSRule {
 }
 
 /**
+ * Checksum은 객체에 저장된 체크섬 하나다.
+ */
+export interface Checksum {
+    "algorithm": string;
+    "value": string;
+}
+
+/**
  * EncryptionRule은 기본 암호화 규칙 하나다.
  */
 export interface EncryptionRule {
     "algorithm": string;
     "kmsKeyId": string;
     "bucketKeyEnabled": boolean;
+}
+
+/**
+ * Grant는 ACL 권한 부여 하나다.
+ */
+export interface Grant {
+    "grantee": string;
+    "permission": string;
 }
 
 /**
@@ -91,6 +107,63 @@ export interface Metadata {
      */
     "expires": string;
     "userMetadata": { [_ in string]?: string } | null;
+}
+
+/**
+ * ObjectInfo는 객체의 기본 정보와 설정이다.
+ */
+export interface ObjectInfo {
+    "key": string;
+    "size": number;
+
+    /**
+     * RFC3339
+     */
+    "lastModified": string;
+    "etag": string;
+    "storageClass": string;
+    "versionId": string;
+    "partsCount": number;
+    "contentType": string;
+    "contentEncoding": string;
+    "contentDisposition": string;
+    "contentLanguage": string;
+    "cacheControl": string;
+    "expires": string;
+    "websiteRedirect": string;
+    "serverSideEncryption": string;
+    "kmsKeyId": string;
+    "bucketKeyEnabled": boolean;
+    "sseCustomerAlgorithm": string;
+    "objectLockMode": string;
+
+    /**
+     * RFC3339
+     */
+    "objectLockRetainUntil": string;
+
+    /**
+     * ON / OFF
+     */
+    "objectLockLegalHold": string;
+    "checksumType": string;
+    "checksums": Checksum[] | null;
+
+    /**
+     * 수명 주기 만료 예정 (x-amz-expiration 원문)
+     */
+    "expiration": string;
+
+    /**
+     * 아카이브 복원 상태 (x-amz-restore 원문)
+     */
+    "restore": string;
+    "replicationStatus": string;
+    "metadata": { [_ in string]?: string } | null;
+    "tags": Tag[] | null;
+    "owner": string;
+    "grants": Grant[] | null;
+    "sections": { [_ in string]?: SectionStatus } | null;
 }
 
 /**

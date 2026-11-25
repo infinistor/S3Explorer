@@ -100,7 +100,15 @@ function KVEditor({
 const META_KEY_RE = /^[A-Za-z0-9._-]+$/;
 
 // 메타데이터(Content-Type 등 + x-amz-meta-*) 편집
-export function MetadataModal({ target, onClose }: { target: ObjectRef | null; onClose: () => void }) {
+export function MetadataModal({
+  target,
+  onClose,
+  onSaved,
+}: {
+  target: ObjectRef | null;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
   const [md, setMd] = useState<Metadata | null>(null);
   const [rows, setRows] = useState<KV[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +155,7 @@ export function MetadataModal({ target, onClose }: { target: ObjectRef | null; o
       for (const r of rows) if (r.key.trim()) userMetadata[r.key.trim()] = r.value;
       await ObjectService.UpdateMetadata(target.profileId, target.bucket, target.key, { ...md, userMetadata });
       notifications.show({ color: 'green', message: '메타데이터를 저장했습니다' });
+      onSaved?.();
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -202,7 +211,15 @@ export function MetadataModal({ target, onClose }: { target: ObjectRef | null; o
 }
 
 // 태그 편집 (최대 10개)
-export function TagsModal({ target, onClose }: { target: ObjectRef | null; onClose: () => void }) {
+export function TagsModal({
+  target,
+  onClose,
+  onSaved,
+}: {
+  target: ObjectRef | null;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
   const [rows, setRows] = useState<KV[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -233,6 +250,7 @@ export function TagsModal({ target, onClose }: { target: ObjectRef | null; onClo
       const tags: Tag[] = rows.filter((r) => r.key.trim()).map((r) => ({ key: r.key.trim(), value: r.value }));
       await ObjectService.PutTags(target.profileId, target.bucket, target.key, tags);
       notifications.show({ color: 'green', message: '태그를 저장했습니다' });
+      onSaved?.();
       onClose();
     } catch (err) {
       setError(errorMessage(err));

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { Conflict, SettingsService, type Settings } from '../api';
+import { Conflict, DetailPosition, SettingsService, type Settings } from '../api';
 
 interface SettingsState {
   settings: Settings;
@@ -14,6 +14,7 @@ const DEFAULTS: Settings = {
   partSizeMiB: 16,
   defaultConflict: Conflict.ConflictOverwrite,
   lastDownloadDir: '',
+  detailPosition: DetailPosition.DetailRight,
 };
 
 export const useSettings = create<SettingsState>((set) => ({

@@ -249,3 +249,28 @@ func TestGetBucketInfo(t *testing.T) {
 		t.Errorf("생성일 조회 실패: %+v %q", info.Sections[SecGeneral], info.CreationDate)
 	}
 }
+
+func TestGetObjectInfo(t *testing.T) {
+	c, bucket, opt := setup(t)
+	ctx := context.Background()
+	put(t, c, bucket, "info/a.txt", []byte("hello"))
+	if err := PutTags(ctx, c, opt, bucket, "info/a.txt", []Tag{{Key: "env", Value: "dev"}}); err != nil {
+		t.Logf("태그 설정 실패(무시): %v", err)
+	}
+	info, err := GetObjectInfo(ctx, c, opt, bucket, "info/a.txt", func(err error) error { return err })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("info: %+v", info)
+	if info.Size != 5 || info.ContentType != "text/plain" || info.Metadata["owner"] != "it" {
+		t.Errorf("기본 정보가 다름: size=%d type=%q meta=%v", info.Size, info.ContentType, info.Metadata)
+	}
+	for _, sec := range []string{SecObjTags, SecObjACL} {
+		st := info.Sections[sec]
+		t.Logf("%-5s %-11s %s", sec, st.State, st.Message)
+	}
+
+	if _, err := GetObjectInfo(ctx, c, opt, bucket, "info/none.txt", func(err error) error { return err }); err == nil {
+		t.Error("없는 객체인데 오류가 없음")
+	}
+}

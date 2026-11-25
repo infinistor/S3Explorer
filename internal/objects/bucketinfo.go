@@ -191,17 +191,7 @@ func GetBucketInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 			return nil, err
 		}
 		return func() bool {
-			if res.Owner == nil {
-				return false
-			}
-			info.Owner = aws.ToString(res.Owner.DisplayName)
-			if id := aws.ToString(res.Owner.ID); id != "" {
-				if info.Owner == "" {
-					info.Owner = id
-				} else {
-					info.Owner += " (" + id + ")"
-				}
-			}
+			info.Owner = ownerName(res.Owner)
 			return info.Owner != ""
 		}, nil
 	})

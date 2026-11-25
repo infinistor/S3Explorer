@@ -24,13 +24,13 @@ export type {
   ObjectDetail,
   Page,
 } from '../bindings/s3-explorer/internal/browser';
-export { Conflict } from '../bindings/s3-explorer/internal/settings';
+export { Conflict, DetailPosition } from '../bindings/s3-explorer/internal/settings';
 export type { Settings } from '../bindings/s3-explorer/internal/settings';
 export {
   Kind as TransferKind,
   State as TransferState,
 } from '../bindings/s3-explorer/internal/transfer';
-export type { BucketInfo, Metadata, SectionStatus, Tag } from '../bindings/s3-explorer/internal/objects';
+export type { BucketInfo, Metadata, ObjectInfo, SectionStatus, Tag } from '../bindings/s3-explorer/internal/objects';
 export type {
   Batch,
   CopyRequest,

@@ -3,7 +3,7 @@ import { Button, Group, Modal, NumberInput, Radio, Stack, Text } from '@mantine/
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 
-import { Conflict, type Settings } from '../api';
+import { Conflict, DetailPosition, type Settings } from '../api';
 import { errorMessage } from '../lib/errors';
 import { useSettings } from '../stores/settings';
 
@@ -73,6 +73,19 @@ export function SettingsModal({ opened, onClose }: Props) {
           <Text size="xs" c="dimmed">
             변경한 값은 다음에 시작하는 파일부터 적용됩니다.
           </Text>
+          <Text size="sm" fw={600} mt="xs">
+            화면
+          </Text>
+          <Radio.Group
+            label="상세 정보 위치"
+            description="버킷·객체 정보를 보여 줄 패널 위치"
+            {...form.getInputProps('detailPosition')}
+          >
+            <Group mt={6}>
+              <Radio value={DetailPosition.DetailRight} label="오른쪽" />
+              <Radio value={DetailPosition.DetailBottom} label="아래" />
+            </Group>
+          </Radio.Group>
           <Group justify="flex-end" gap="xs">
             <Button variant="subtle" onClick={onClose}>
               취소

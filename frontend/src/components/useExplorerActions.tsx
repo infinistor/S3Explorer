@@ -26,7 +26,6 @@ import { errorMessage } from '../lib/errors';
 import { formatCount } from '../lib/format';
 import { useAppStore, type Location } from '../stores/app';
 import { useTransfers } from '../stores/transfers';
-import { BucketInfoDrawer, type BucketRef } from './BucketInfoDrawer';
 import { CopyMoveModal, type CopyMoveTarget } from './dialogs/CopyMoveModal';
 import { NameModal, validateBucketName, validateObjectName, type NamePrompt } from './dialogs/NameModal';
 import { MetadataModal, PresignModal, TagsModal, type ObjectRef } from './dialogs/ObjectDialogs';
@@ -37,6 +36,7 @@ interface Params {
   selected: Set<string>;
   open: (e: Entry) => void;
   showProperties: (e: Entry) => void;
+  showBucketInfo: (bucket: string) => void;
   startDownload: (keys: string[]) => void;
   pickUpload: (folders: boolean) => void;
 }
@@ -45,7 +45,16 @@ const MAX_LISTED = 8;
 const ICON = 14;
 
 /** 탐색 화면의 객체·버킷 작업(우클릭 메뉴, 도구 모음, 대화상자)을 모은다. */
-export function useExplorerActions({ location, entries, selected, open, showProperties, startDownload, pickUpload }: Params) {
+export function useExplorerActions({
+  location,
+  entries,
+  selected,
+  open,
+  showProperties,
+  showBucketInfo,
+  startDownload,
+  pickUpload,
+}: Params) {
   const reload = useAppStore((s) => s.reload);
   const bumpBuckets = useAppStore((s) => s.bumpBuckets);
   const setPanelOpen = useTransfers((s) => s.setPanelOpen);
@@ -55,8 +64,9 @@ export function useExplorerActions({ location, entries, selected, open, showProp
   const [metaTarget, setMetaTarget] = useState<ObjectRef | null>(null);
   const [tagsTarget, setTagsTarget] = useState<ObjectRef | null>(null);
   const [presignTarget, setPresignTarget] = useState<ObjectRef | null>(null);
-  const [bucketInfo, setBucketInfo] = useState<BucketRef | null>(null);
-  const openBucketInfo = (bucket: string) => setBucketInfo({ profileId: location.profileId, bucket });
+  // 메타데이터·태그를 저장하면 올려서 열린 객체 정보를 다시 조회하게 한다.
+  const [infoVersion, setInfoVersion] = useState(0);
+  const bumpInfo = () => setInfoVersion((v) => v + 1);
 
   const isBucketList = !location.bucket;
   const selectedEntries = entries.filter((e) => selected.has(e.key));
@@ -202,7 +212,7 @@ export function useExplorerActions({ location, entries, selected, open, showProp
       if (!e) return [{ key: 'create', icon: <IconBucket size={ICON} />, title: '버킷 만들기…', onClick: createBucket }];
       return [
         { key: 'open', icon: <IconFolderOpen size={ICON} />, title: '열기', onClick: () => open(e) },
-        { key: 'info', icon: <IconInfoCircle size={ICON} />, title: '버킷 정보', onClick: () => openBucketInfo(e.name) },
+        { key: 'info', icon: <IconInfoCircle size={ICON} />, title: '버킷 정보', onClick: () => showBucketInfo(e.name) },
         { key: 'd1' },
         { key: 'delete', icon: <IconTrash size={ICON} />, title: '버킷 삭제…', color: 'red', onClick: () => deleteBucket(e.name) },
       ];
@@ -215,7 +225,7 @@ export function useExplorerActions({ location, entries, selected, open, showProp
         { key: 'd1' },
         { key: 'refresh', icon: <IconRefresh size={ICON} />, title: '새로고침', onClick: reload },
         { key: 'd2' },
-        { key: 'info', icon: <IconInfoCircle size={ICON} />, title: '버킷 정보', onClick: () => openBucketInfo(location.bucket) },
+        { key: 'info', icon: <IconInfoCircle size={ICON} />, title: '버킷 정보', onClick: () => showBucketInfo(location.bucket) },
       ];
     }
     // 우클릭 시 선택에 포함되도록 ObjectTable이 처리하므로, 대상은 현재 선택 전체
@@ -239,7 +249,7 @@ export function useExplorerActions({ location, entries, selected, open, showProp
       items.push({ key: 'presign', icon: <IconLink size={ICON} />, title: '공유 URL 만들기…', onClick: () => setPresignTarget(ref(single)) });
       items.push({ key: 'meta', icon: <IconEdit size={ICON} />, title: '메타데이터 편집…', onClick: () => setMetaTarget(ref(single)) });
       items.push({ key: 'tags', icon: <IconTag size={ICON} />, title: '태그 편집…', onClick: () => setTagsTarget(ref(single)) });
-      items.push({ key: 'props', icon: <IconFileInfo size={ICON} />, title: '속성', onClick: () => showProperties(single) });
+      items.push({ key: 'props', icon: <IconFileInfo size={ICON} />, title: '객체 정보', onClick: () => showProperties(single) });
     }
     items.push({ key: 'd3' });
     items.push({ key: 'uri', icon: <IconClipboard size={ICON} />, title: 'S3 URI 복사', onClick: () => copyUri(targets) });
@@ -250,10 +260,9 @@ export function useExplorerActions({ location, entries, selected, open, showProp
     <>
       <NameModal prompt={namePrompt} onClose={() => setNamePrompt(null)} />
       <CopyMoveModal target={copyMove} onClose={() => setCopyMove(null)} />
-      <MetadataModal target={metaTarget} onClose={() => setMetaTarget(null)} />
-      <TagsModal target={tagsTarget} onClose={() => setTagsTarget(null)} />
+      <MetadataModal target={metaTarget} onClose={() => setMetaTarget(null)} onSaved={bumpInfo} />
+      <TagsModal target={tagsTarget} onClose={() => setTagsTarget(null)} onSaved={bumpInfo} />
       <PresignModal target={presignTarget} onClose={() => setPresignTarget(null)} />
-      <BucketInfoDrawer target={bucketInfo} onClose={() => setBucketInfo(null)} />
     </>
   );
 
@@ -261,7 +270,7 @@ export function useExplorerActions({ location, entries, selected, open, showProp
     menuFor,
     modals: modalsJsx,
     createBucket,
-    openBucketInfo,
+    infoVersion,
     newFolder,
     rename,
     confirmDelete,
