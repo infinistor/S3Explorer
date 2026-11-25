@@ -57,6 +57,7 @@ func main() {
 			application.NewService(services.NewTransferService(transfers, cfg)),
 			application.NewService(services.NewObjectService(backend, cfg)),
 			application.NewService(services.NewSettingsService(cfg)),
+			application.NewService(&services.LogService{}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

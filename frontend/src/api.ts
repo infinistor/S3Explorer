@@ -3,6 +3,7 @@ import '../bindings/events'; // 이벤트 데이터 타입 등록
 
 export {
   BrowserService,
+  LogService,
   ObjectService,
   ProfileService,
   SettingsService,
@@ -52,4 +53,5 @@ export type {
   StorageClassRequest,
   UploadRequest,
 } from '../bindings/s3-explorer/internal/transfer';
+export type { Entry as LogEntry } from '../bindings/s3-explorer/internal/reqlog';
 export { FilesDropped, TransferUpdate } from '../bindings/events';

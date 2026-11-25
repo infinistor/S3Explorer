@@ -9,11 +9,12 @@ import {
   useMantineColorScheme,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconBucket, IconMoon, IconSettings, IconSun } from '@tabler/icons-react';
+import { IconBucket, IconListDetails, IconMoon, IconSettings, IconSun } from '@tabler/icons-react';
 
 import { ProfileService, SystemService, type ProfileView } from './api';
 import { Explorer } from './components/Explorer';
 import { ProfileModal } from './components/ProfileModal';
+import { RequestLogModal } from './components/RequestLogModal';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import { TabBar } from './components/TabBar';
@@ -43,6 +44,7 @@ export default function App() {
 
   const [version, setVersion] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const [modal, setModal] = useState<{ opened: boolean; editing: ProfileView | null }>({
     opened: false,
     editing: null,
@@ -95,6 +97,11 @@ export default function App() {
             )}
           </Group>
           <Group gap="xs">
+            <Tooltip label="요청 로그">
+              <ActionIcon variant="default" size="lg" aria-label="요청 로그" onClick={() => setLogOpen(true)}>
+                <IconListDetails size={18} />
+              </ActionIcon>
+            </Tooltip>
             <Tooltip label="설정">
               <ActionIcon variant="default" size="lg" aria-label="설정" onClick={() => setSettingsOpen(true)}>
                 <IconSettings size={18} />
@@ -121,6 +128,7 @@ export default function App() {
       </AppShell.Main>
 
       <SettingsModal opened={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <RequestLogModal opened={logOpen} onClose={() => setLogOpen(false)} />
       <ProfileModal
         opened={modal.opened}
         editing={modal.editing}

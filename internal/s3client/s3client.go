@@ -24,6 +24,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"s3-explorer/internal/profile"
+	"s3-explorer/internal/reqlog"
 )
 
 const appID = "S3Explorer"
@@ -74,6 +75,7 @@ func New(ctx context.Context, p profile.Profile, secret string) (*s3.Client, err
 			o.BaseEndpoint = aws.String(p.Endpoint)
 		}
 		o.UsePathStyle = p.PathStyle
+		o.APIOptions = append(o.APIOptions, reqlog.Middleware(reqlog.Default, p.Name)) // 요청 로그 뷰어용 기록
 		if p.ChecksumMode == profile.ChecksumWhenSupported {
 			o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenSupported
 			o.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenSupported

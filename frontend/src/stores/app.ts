@@ -44,8 +44,6 @@ interface AppState {
   activeTab: string;
   // 같은 위치를 다시 불러오고 싶을 때 증가시킨다.
   reloadKey: number;
-  // 버킷을 만들거나 지웠을 때 사이드바 버킷 목록을 다시 불러오도록 증가시킨다.
-  bucketsVersion: number;
 
   loadProfiles: () => Promise<void>;
   navigate: (loc: Location) => void;
@@ -75,7 +73,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   tabs: [firstTab],
   activeTab: firstTab.id,
   reloadKey: 0,
-  bucketsVersion: 0,
 
   loadProfiles: async () => {
     const profiles = await ProfileService.List();
@@ -126,7 +123,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   reload: () => set((s) => ({ reloadKey: s.reloadKey + 1 })),
-  bumpBuckets: () => set((s) => ({ bucketsVersion: s.bucketsVersion + 1, reloadKey: s.reloadKey + 1 })),
+  // 버킷을 만들거나 지웠을 때 버킷 목록을 다시 불러온다.
+  bumpBuckets: () => set((s) => ({ reloadKey: s.reloadKey + 1 })),
 
   // 프로필이 삭제되면 모든 탭에서 해당 프로필의 위치와 탐색 기록을 지운다.
   clearProfile: (profileId) => {
