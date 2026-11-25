@@ -62,6 +62,32 @@ export interface Checksum {
 }
 
 /**
+ * DeletedList는 prefix 아래에서 삭제된 객체 목록이다.
+ */
+export interface DeletedList {
+    "items": DeletedObject[] | null;
+
+    /**
+     * maxDeletedScan을 넘어 일부만 훑음
+     */
+    "truncated": boolean;
+}
+
+/**
+ * DeletedObject는 현재 버전이 삭제 표시인(삭제됐지만 이전 버전이 남은) 객체다.
+ */
+export interface DeletedObject {
+    "key": string;
+    "deletedAt": string;
+
+    /**
+     * 삭제 직전 버전의 크기 (남은 버전이 없으면 0)
+     */
+    "size": number;
+    "versions": number;
+}
+
+/**
  * EncryptionRule은 기본 암호화 규칙 하나다.
  */
 export interface EncryptionRule {
@@ -167,6 +193,24 @@ export interface ObjectInfo {
 }
 
 /**
+ * ObjectVersion은 객체의 버전 하나 또는 삭제 표시(delete marker) 하나다.
+ */
+export interface ObjectVersion {
+    "key": string;
+
+    /**
+     * 버전 관리 전에 만들어진 객체는 "null"
+     */
+    "versionId": string;
+    "isLatest": boolean;
+    "deleteMarker": boolean;
+    "size": number;
+    "lastModified": string;
+    "etag": string;
+    "storageClass": string;
+}
+
+/**
  * PublicAccessBlock은 퍼블릭 액세스 차단 설정이다.
  */
 export interface PublicAccessBlock {
@@ -190,4 +234,16 @@ export interface SectionStatus {
 export interface Tag {
     "key": string;
     "value": string;
+}
+
+/**
+ * VersionList는 객체 하나의 버전 목록(최신순)이다.
+ */
+export interface VersionList {
+    "versions": ObjectVersion[] | null;
+
+    /**
+     * maxVersions를 넘어 일부만 담음
+     */
+    "truncated": boolean;
 }

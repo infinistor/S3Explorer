@@ -34,6 +34,7 @@ import {
   IconFileInfo,
   IconFiles,
   IconFolderUp,
+  IconHistory,
   IconInfoCircle,
   IconLayoutBottombar,
   IconLayoutSidebarRight,
@@ -41,6 +42,7 @@ import {
   IconPlayerStop,
   IconPuzzle,
   IconRefresh,
+  IconRestore,
   IconSearch,
   IconUpload,
   IconX,
@@ -208,9 +210,11 @@ function ExplorerView({ location }: { location: Location }) {
     }
   };
 
-  const startDownload = (keys: string[]) => {
+  const startDownload = (keys: string[], versionId?: string) => {
     if (keys.length === 0) return;
-    setPending({ kind: 'download', profileId: location.profileId, bucket: location.bucket, basePrefix: location.prefix, keys });
+    // 버전 다운로드는 다른 폴더의 객체일 수 있으므로(삭제된 항목) 저장 폴더 바로 아래에 받도록 기준 위치를 그 객체의 폴더로 둔다
+    const basePrefix = versionId ? keys[0].slice(0, keys[0].lastIndexOf('/') + 1) : location.prefix;
+    setPending({ kind: 'download', profileId: location.profileId, bucket: location.bucket, basePrefix, keys, versionId });
   };
 
   const selectedEntries = selected.size > 0 ? listing.entries.filter((e) => selected.has(e.key)) : [];
@@ -428,6 +432,13 @@ function ExplorerView({ location }: { location: Location }) {
                 >
                   태그 편집…
                 </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconHistory size={14} />}
+                  disabled={!singleSelected || singleSelected.isFolder}
+                  onClick={() => singleSelected && actions.openVersions(singleSelected.key)}
+                >
+                  버전 기록…
+                </Menu.Item>
               </Menu.Dropdown>
             </Menu>
             <Button
@@ -458,6 +469,15 @@ function ExplorerView({ location }: { location: Location }) {
               onClick={() => setMultipartOpen(true)}
             >
               미완료 업로드
+            </Button>
+            <Button
+              size="xs"
+              variant="subtle"
+              color="gray"
+              leftSection={<IconRestore size={14} />}
+              onClick={() => actions.openDeleted(location.prefix)}
+            >
+              삭제된 항목
             </Button>
           </Group>
         </Group>
@@ -531,7 +551,8 @@ function ExplorerView({ location }: { location: Location }) {
             onAction={(action, key) => {
               const e = listing.entries.find((x) => x.key === key);
               if (!e) return;
-              if (action === 'meta') actions.openMetadata(e);
+              if (action === 'versions') actions.openVersions(key);
+              else if (action === 'meta') actions.openMetadata(e);
               else if (action === 'tags') actions.openTags(e);
               else actions.openPresign(e);
             }}

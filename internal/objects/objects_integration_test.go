@@ -274,3 +274,151 @@ func TestGetObjectInfo(t *testing.T) {
 		t.Error("없는 객체인데 오류가 없음")
 	}
 }
+
+func TestVersions(t *testing.T) {
+	c, bucket, opt := setup(t)
+	ctx := context.Background()
+	// 버전이 남아 있으면 버킷을 지울 수 없으므로 모든 버전·삭제 표시를 먼저 지운다 (setup 정리보다 먼저 실행됨)
+	t.Cleanup(func() {
+		p := s3.NewListObjectVersionsPaginator(c, &s3.ListObjectVersionsInput{Bucket: aws.String(bucket)})
+		for p.HasMorePages() {
+			page, err := p.NextPage(ctx)
+			if err != nil {
+				return
+			}
+			for _, v := range page.Versions {
+				c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: v.Key, VersionId: v.VersionId})
+			}
+			for _, d := range page.DeleteMarkers {
+				c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: d.Key, VersionId: d.VersionId})
+			}
+		}
+	})
+
+	if err := SetVersioning(ctx, c, opt, bucket, true); err != nil {
+		t.Fatal(err)
+	}
+	put := func(key, body string) {
+		t.Helper()
+		if _, err := c.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String(key), Body: strings.NewReader(body)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(key string) string {
+		t.Helper()
+		out, err := c.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+		if err != nil {
+			t.Fatalf("GetObject %s: %v", key, err)
+		}
+		defer out.Body.Close()
+		b, _ := io.ReadAll(out.Body)
+		return string(b)
+	}
+
+	for _, key := range []string{"doc.txt", "폴더/a b+c.txt"} {
+		t.Run(key, func(t *testing.T) {
+			put(key, "one")
+			put(key, "two")
+			put(key+".bak", "other") // 접두어만 같은 키는 목록에 섞이면 안 된다
+
+			list, err := ListVersions(ctx, c, opt, bucket, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(list.Versions) != 2 || !list.Versions[0].IsLatest || list.Versions[0].Size != 3 {
+				t.Fatalf("버전 목록: %+v", list.Versions)
+			}
+			oldest := list.Versions[1]
+
+			// 이전 버전 복원 → 새 현재 버전, 기존 버전 유지
+			if err := RestoreVersion(ctx, c, opt, bucket, key, oldest.VersionID, oldest.Size, 2); err != nil {
+				t.Fatal(err)
+			}
+			if got := get(key); got != "one" {
+				t.Fatalf("복원 후 내용 = %q", got)
+			}
+			list, _ = ListVersions(ctx, c, opt, bucket, key)
+			if len(list.Versions) != 3 {
+				t.Fatalf("복원 후 버전 수 = %d", len(list.Versions))
+			}
+
+			// 삭제 → 삭제 표시가 현재 버전, 삭제된 항목 목록에 나타남
+			if _, err := c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)}); err != nil {
+				t.Fatal(err)
+			}
+			list, _ = ListVersions(ctx, c, opt, bucket, key)
+			if !list.Versions[0].DeleteMarker || !list.Versions[0].IsLatest {
+				t.Fatalf("삭제 후 첫 항목이 삭제 표시가 아님: %+v", list.Versions[0])
+			}
+			deleted, err := ListDeleted(ctx, c, opt, bucket, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, d := range deleted.Items {
+				if d.Key == key {
+					found = d.Size == 3 && d.Versions == 3
+				}
+				if d.Key == key+".bak" {
+					t.Fatalf("삭제하지 않은 객체가 목록에 있음: %s", d.Key)
+				}
+			}
+			if !found {
+				t.Fatalf("삭제된 항목 목록에 %s가 없거나 값이 다름: %+v", key, deleted.Items)
+			}
+
+			// 되살리기
+			if err := Undelete(ctx, c, opt, bucket, key); err != nil {
+				t.Fatal(err)
+			}
+			if got := get(key); got != "one" {
+				t.Fatalf("되살린 뒤 내용 = %q", got)
+			}
+			if err := Undelete(ctx, c, opt, bucket, key); !errors.Is(err, ErrNotDeleted) {
+				t.Fatalf("삭제되지 않은 객체 되살리기: %v", err)
+			}
+
+			// 특정 버전 영구 삭제
+			if err := DeleteVersion(ctx, c, opt, bucket, key, oldest.VersionID); err != nil {
+				t.Fatal(err)
+			}
+			list, _ = ListVersions(ctx, c, opt, bucket, key)
+			for _, v := range list.Versions {
+				if v.VersionID == oldest.VersionID {
+					t.Fatalf("영구 삭제한 버전이 남아 있음")
+				}
+			}
+		})
+	}
+
+	// 큰 이전 버전 복원 (멀티파트 복사 경로, 한도를 낮춰서 확인)
+	t.Run("multipart", func(t *testing.T) {
+		oldLimit, oldPart := singleCopyLimit, copyPartSize
+		singleCopyLimit, copyPartSize = 5<<20, 5<<20
+		defer func() { singleCopyLimit, copyPartSize = oldLimit, oldPart }()
+
+		v1 := make([]byte, 11<<20+3)
+		rand.Read(v1)
+		put("big.bin", string(v1))
+		put("big.bin", "small")
+		list, err := ListVersions(ctx, c, opt, bucket, "big.bin")
+		if err != nil || len(list.Versions) != 2 {
+			t.Fatalf("버전 목록: %+v %v", list.Versions, err)
+		}
+		old := list.Versions[1]
+		if err := RestoreVersion(ctx, c, opt, bucket, "big.bin", old.VersionID, old.Size, 2); err != nil {
+			t.Fatal(err)
+		}
+		if got := get("big.bin"); got != string(v1) {
+			t.Fatalf("멀티파트 복원 내용 불일치 (길이 %d)", len(got))
+		}
+	})
+
+	if err := SetVersioning(ctx, c, opt, bucket, false); err != nil {
+		t.Fatal(err)
+	}
+	v, err := c.GetBucketVersioning(ctx, &s3.GetBucketVersioningInput{Bucket: aws.String(bucket)})
+	if err != nil || v.Status != types.BucketVersioningStatusSuspended {
+		t.Fatalf("일시 중지 후 상태 = %v, %v", v.Status, err)
+	}
+}

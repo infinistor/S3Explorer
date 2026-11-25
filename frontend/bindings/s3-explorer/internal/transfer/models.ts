@@ -106,6 +106,11 @@ export interface DownloadRequest {
     "keys": string[] | null;
     "destDir": string;
     "conflict": settings$0.Conflict;
+
+    /**
+     * VersionID를 지정하면 객체의 해당 버전을 내려받는다. 이때 Keys는 객체 키 하나여야 한다.
+     */
+    "versionId"?: string;
 }
 
 /**

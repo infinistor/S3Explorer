@@ -36,6 +36,13 @@ export function DeleteBucket(profileID: string, name: string): $CancellablePromi
 }
 
 /**
+ * DeleteVersion은 버전 하나(또는 삭제 표시)를 영구 삭제한다.
+ */
+export function DeleteVersion(profileID: string, bucket: string, key: string, versionID: string): $CancellablePromise<void> {
+    return $Call.ByID(2879255891, profileID, bucket, key, versionID);
+}
+
+/**
  * GetBucketInfo는 버킷의 기본 설정 정보(리전, 버전 관리, 암호화, 태그, 정책 등)를 반환한다.
  * 항목별 조회 실패는 오류 대신 BucketInfo.Sections에 담긴다.
  */
@@ -66,6 +73,20 @@ export function GetTags(profileID: string, bucket: string, key: string): $Cancel
 }
 
 /**
+ * ListDeleted는 prefix 아래(하위 폴더 포함)에서 삭제됐지만 이전 버전이 남은 객체를 반환한다.
+ */
+export function ListDeleted(profileID: string, bucket: string, prefix: string): $CancellablePromise<objects$0.DeletedList> {
+    return $Call.ByID(4159435363, profileID, bucket, prefix);
+}
+
+/**
+ * ListVersions는 객체 하나의 모든 버전과 삭제 표시를 최신순으로 반환한다.
+ */
+export function ListVersions(profileID: string, bucket: string, key: string): $CancellablePromise<objects$0.VersionList> {
+    return $Call.ByID(1254839295, profileID, bucket, key);
+}
+
+/**
  * Presign은 객체 다운로드용 Presigned URL을 만든다. expiresSeconds는 최대 7일(604800초).
  */
 export function Presign(profileID: string, bucket: string, key: string, expiresSeconds: number, attachment: boolean): $CancellablePromise<string> {
@@ -77,6 +98,27 @@ export function Presign(profileID: string, bucket: string, key: string, expiresS
  */
 export function PutTags(profileID: string, bucket: string, key: string, tags: objects$0.Tag[] | null): $CancellablePromise<void> {
     return $Call.ByID(1881746734, profileID, bucket, key, tags);
+}
+
+/**
+ * RestoreVersion은 이전 버전을 복사해 새 현재 버전으로 만든다.
+ */
+export function RestoreVersion(profileID: string, bucket: string, key: string, versionID: string, size: number): $CancellablePromise<void> {
+    return $Call.ByID(1254495424, profileID, bucket, key, versionID, size);
+}
+
+/**
+ * SetVersioning은 버킷의 버전 관리를 켜거나 일시 중지한다.
+ */
+export function SetVersioning(profileID: string, bucket: string, enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1130399510, profileID, bucket, enabled);
+}
+
+/**
+ * Undelete는 삭제된 객체들의 삭제 표시를 지워 되살린다. 일부가 실패하면 실패한 키를 오류로 알린다.
+ */
+export function Undelete(profileID: string, bucket: string, keys: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2831162914, profileID, bucket, keys);
 }
 
 /**

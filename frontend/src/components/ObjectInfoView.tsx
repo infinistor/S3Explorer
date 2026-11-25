@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Code, Group, Loader, Stack, Table, Text } from '@mantine/core';
-import { IconEdit, IconLink, IconTag } from '@tabler/icons-react';
+import { IconEdit, IconHistory, IconLink, IconTag } from '@tabler/icons-react';
 import { ObjectService, type ObjectInfo } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatBytes, formatDate } from '../lib/format';
 import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, type Row } from './InfoParts';
 
-export type PropertyAction = 'meta' | 'tags' | 'presign';
+export type PropertyAction = 'meta' | 'tags' | 'presign' | 'versions';
 
 export interface ObjectTarget {
   profileId: string;
@@ -82,6 +82,9 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
           </Button>
           <Button size="xs" variant="default" leftSection={<IconTag size={14} />} onClick={() => onAction('tags', target.key)}>
             태그 편집
+          </Button>
+          <Button size="xs" variant="default" leftSection={<IconHistory size={14} />} onClick={() => onAction('versions', target.key)}>
+            버전 기록
           </Button>
         </Group>
       )}

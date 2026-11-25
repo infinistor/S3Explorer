@@ -98,7 +98,7 @@ internal/profile/       연결 프로필 저장(JSON) + Secret Key(OS 키체인)
 internal/s3client/      프로필 → aws-sdk-go-v2 S3 클라이언트 (endpoint, path-style, TLS, 프록시, 체크섬)
 internal/browser/       버킷·객체 목록, HeadObject, 미완료 멀티파트, 오류 메시지 변환
 internal/transfer/      업로드·다운로드·복사·이동·삭제 작업 큐 (폴더 펼치기, 멀티파트, 충돌 처리, 취소·재시도, 진행률)
-internal/objects/       서버 측 복사(5GB 초과 멀티파트), 메타데이터·태그, Presigned URL, 폴더·버킷 생성/삭제
+internal/objects/       서버 측 복사(5GB 초과 멀티파트), 메타데이터·태그, Presigned URL, 폴더·버킷 생성/삭제, 버킷·객체 정보, 버전 관리
 internal/settings/      앱 설정 저장 (settings.json)
 internal/buildinfo/     앱 이름·버전
 dev/seed/               로컬 S3 테스트 데이터 생성 (go run ./dev/seed)

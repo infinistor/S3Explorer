@@ -5,12 +5,16 @@ export type {
     BucketInfo,
     CORSRule,
     Checksum,
+    DeletedList,
+    DeletedObject,
     EncryptionRule,
     Grant,
     LifecycleRule,
     Metadata,
     ObjectInfo,
+    ObjectVersion,
     PublicAccessBlock,
     SectionStatus,
-    Tag
+    Tag,
+    VersionList
 } from "./models.js";

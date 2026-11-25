@@ -34,6 +34,9 @@ func (m *Manager) StartDownload(req DownloadRequest) (string, error) {
 	if err := settings.ValidConflict(req.Conflict); err != nil {
 		return "", err
 	}
+	if req.VersionID != "" && (len(req.Keys) != 1 || strings.HasSuffix(req.Keys[0], "/")) {
+		return "", errors.New("버전을 지정한 다운로드는 객체 하나만 할 수 있습니다")
+	}
 	dest, err := filepath.Abs(req.DestDir)
 	if err != nil {
 		return "", err
@@ -108,7 +111,11 @@ func (m *Manager) expandDownload(b *batch, req DownloadRequest) ([]*item, error)
 			continue
 		}
 
-		head, err := client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(req.Bucket), Key: aws.String(key)}, opt)
+		hin := &s3.HeadObjectInput{Bucket: aws.String(req.Bucket), Key: aws.String(key)}
+		if req.VersionID != "" {
+			hin.VersionId = aws.String(req.VersionID)
+		}
+		head, err := client.HeadObject(ctx, hin, opt)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("%s: %s", key, describe(err)))
 			continue
@@ -118,7 +125,7 @@ func (m *Manager) expandDownload(b *batch, req DownloadRequest) ([]*item, error)
 			errs = append(errs, err.Error())
 			continue
 		}
-		it := &item{b: b, key: key, local: local, size: aws.ToInt64(head.ContentLength)}
+		it := &item{b: b, key: key, local: local, size: aws.ToInt64(head.ContentLength), ver: req.VersionID}
 		if head.LastModified != nil {
 			it.mtime = *head.LastModified
 		}
@@ -172,7 +179,11 @@ func (m *Manager) download(ctx context.Context, it *item, cfg settings.Settings)
 			d.ClientOptions = append(d.ClientOptions, opt)
 		})
 		w := &countingWriterAt{f: tmp, n: &it.done}
-		if _, err := dl.Download(ctx, w, &s3.GetObjectInput{Bucket: aws.String(b.Bucket), Key: aws.String(it.key)}); err != nil {
+		in := &s3.GetObjectInput{Bucket: aws.String(b.Bucket), Key: aws.String(it.key)}
+		if it.ver != "" {
+			in.VersionId = aws.String(it.ver)
+		}
+		if _, err := dl.Download(ctx, w, in); err != nil {
 			return false, err
 		}
 	}

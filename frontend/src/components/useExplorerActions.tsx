@@ -11,9 +11,11 @@ import {
   IconFileInfo,
   IconFolderOpen,
   IconFolderPlus,
+  IconHistory,
   IconInfoCircle,
   IconLink,
   IconRefresh,
+  IconRestore,
   IconTag,
   IconTrash,
   IconTransfer,
@@ -29,6 +31,7 @@ import { useTransfers } from '../stores/transfers';
 import { CopyMoveModal, type CopyMoveTarget } from './dialogs/CopyMoveModal';
 import { NameModal, validateBucketName, validateObjectName, type NamePrompt } from './dialogs/NameModal';
 import { MetadataModal, PresignModal, TagsModal, type ObjectRef } from './dialogs/ObjectDialogs';
+import { DeletedModal, VersionsModal, type PrefixRef } from './dialogs/VersionDialogs';
 
 interface Params {
   location: Location;
@@ -37,7 +40,8 @@ interface Params {
   open: (e: Entry) => void;
   showProperties: (e: Entry) => void;
   showBucketInfo: (bucket: string) => void;
-  startDownload: (keys: string[]) => void;
+  /** versionId를 주면 객체 하나의 해당 버전을 내려받는다 */
+  startDownload: (keys: string[], versionId?: string) => void;
   pickUpload: (folders: boolean) => void;
 }
 
@@ -64,6 +68,8 @@ export function useExplorerActions({
   const [metaTarget, setMetaTarget] = useState<ObjectRef | null>(null);
   const [tagsTarget, setTagsTarget] = useState<ObjectRef | null>(null);
   const [presignTarget, setPresignTarget] = useState<ObjectRef | null>(null);
+  const [versionsTarget, setVersionsTarget] = useState<ObjectRef | null>(null);
+  const [deletedTarget, setDeletedTarget] = useState<PrefixRef | null>(null);
   // 메타데이터·태그를 저장하면 올려서 열린 객체 정보를 다시 조회하게 한다.
   const [infoVersion, setInfoVersion] = useState(0);
   const bumpInfo = () => setInfoVersion((v) => v + 1);
@@ -196,6 +202,16 @@ export function useExplorerActions({
     targets.length > 0 &&
     setCopyMove({ move, profileId: location.profileId, bucket: location.bucket, prefix: location.prefix, keys: targets.map((t) => t.key) });
 
+  // ---- 버전 ----
+  const openVersions = (key: string) => setVersionsTarget({ profileId: location.profileId, bucket: location.bucket, key });
+  const openDeleted = (prefix: string) => setDeletedTarget({ profileId: location.profileId, bucket: location.bucket, prefix });
+  // 복원·되살리기 등으로 현재 버전이 바뀌면 목록과 상세 정보를 새로 고치고, 열려 있는 삭제된 항목 목록도 다시 조회한다
+  const versionsChanged = () => {
+    reload();
+    bumpInfo();
+    setDeletedTarget((t) => (t ? { ...t } : t));
+  };
+
   const copyUri = async (targets: Entry[]) => {
     const text = targets.map((t) => `s3://${location.bucket}/${t.key}`).join('\n');
     try {
@@ -224,6 +240,7 @@ export function useExplorerActions({
         { key: 'upd', icon: <IconUpload size={ICON} />, title: '폴더 업로드…', onClick: () => pickUpload(true) },
         { key: 'd1' },
         { key: 'refresh', icon: <IconRefresh size={ICON} />, title: '새로고침', onClick: reload },
+        { key: 'deleted', icon: <IconRestore size={ICON} />, title: '삭제된 항목…', onClick: () => openDeleted(location.prefix) },
         { key: 'd2' },
         { key: 'info', icon: <IconInfoCircle size={ICON} />, title: '버킷 정보', onClick: () => showBucketInfo(location.bucket) },
       ];
@@ -233,6 +250,7 @@ export function useExplorerActions({
     const single = targets.length === 1 ? targets[0] : null;
     const items: ContextMenuContent = [];
     if (single?.isFolder) items.push({ key: 'open', icon: <IconFolderOpen size={ICON} />, title: '열기', onClick: () => open(single) });
+    if (single?.isFolder) items.push({ key: 'deleted', icon: <IconRestore size={ICON} />, title: '삭제된 항목…', onClick: () => openDeleted(single.key) });
     items.push({
       key: 'download',
       icon: <IconDownload size={ICON} />,
@@ -249,6 +267,7 @@ export function useExplorerActions({
       items.push({ key: 'presign', icon: <IconLink size={ICON} />, title: '공유 URL 만들기…', onClick: () => setPresignTarget(ref(single)) });
       items.push({ key: 'meta', icon: <IconEdit size={ICON} />, title: '메타데이터 편집…', onClick: () => setMetaTarget(ref(single)) });
       items.push({ key: 'tags', icon: <IconTag size={ICON} />, title: '태그 편집…', onClick: () => setTagsTarget(ref(single)) });
+      items.push({ key: 'versions', icon: <IconHistory size={ICON} />, title: '버전 기록…', onClick: () => openVersions(single.key) });
       items.push({ key: 'props', icon: <IconFileInfo size={ICON} />, title: '객체 정보', onClick: () => showProperties(single) });
     }
     items.push({ key: 'd3' });
@@ -263,6 +282,18 @@ export function useExplorerActions({
       <MetadataModal target={metaTarget} onClose={() => setMetaTarget(null)} onSaved={bumpInfo} />
       <TagsModal target={tagsTarget} onClose={() => setTagsTarget(null)} onSaved={bumpInfo} />
       <PresignModal target={presignTarget} onClose={() => setPresignTarget(null)} />
+      <DeletedModal
+        target={deletedTarget}
+        onClose={() => setDeletedTarget(null)}
+        onChanged={versionsChanged}
+        onShowVersions={openVersions}
+      />
+      <VersionsModal
+        target={versionsTarget}
+        onClose={() => setVersionsTarget(null)}
+        onDownload={(key, versionId) => startDownload([key], versionId)}
+        onChanged={versionsChanged}
+      />
     </>
   );
 
@@ -278,5 +309,7 @@ export function useExplorerActions({
     openMetadata: (e: Entry) => setMetaTarget(ref(e)),
     openTags: (e: Entry) => setTagsTarget(ref(e)),
     openPresign: (e: Entry) => setPresignTarget(ref(e)),
+    openVersions,
+    openDeleted,
   };
 }

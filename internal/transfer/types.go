@@ -53,6 +53,8 @@ type DownloadRequest struct {
 	Keys       []string          `json:"keys"`       // 객체 키 또는 "/"로 끝나는 폴더 prefix
 	DestDir    string            `json:"destDir"`
 	Conflict   settings.Conflict `json:"conflict"`
+	// VersionID를 지정하면 객체의 해당 버전을 내려받는다. 이때 Keys는 객체 키 하나여야 한다.
+	VersionID string `json:"versionId,omitempty"`
 }
 
 // CopyRequest는 같은 연결 안에서의 서버 측 복사·이동 요청이다.

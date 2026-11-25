@@ -5,6 +5,7 @@ package objects
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -52,6 +53,7 @@ func escape(s string) string {
 // CopySpec은 객체 하나의 서버 측 복사 요청이다.
 type CopySpec struct {
 	SrcBucket, SrcKey string
+	SrcVersionID      string // 비어 있지 않으면 원본의 해당 버전을 복사한다 (이전 버전 복원)
 	DstBucket, DstKey string
 	Size              int64 // 원본 크기 (멀티파트 여부 판단)
 
@@ -64,6 +66,15 @@ type CopySpec struct {
 	Progress        func(n int64) // 복사된 바이트 (nil 가능)
 }
 
+// copySource는 CopySource 헤더 값이다. 버전을 지정하면 "?versionId="를 붙인다.
+func (spec CopySpec) copySource() string {
+	src := EncodeCopySource(spec.SrcBucket, spec.SrcKey)
+	if spec.SrcVersionID != "" {
+		src += "?versionId=" + url.QueryEscape(spec.SrcVersionID)
+	}
+	return src
+}
+
 // Copy는 서버 측 복사를 한다. 5GiB를 넘으면 UploadPartCopy로 나눠 복사한다.
 func Copy(ctx context.Context, c *s3.Client, opt func(*s3.Options), spec CopySpec) error {
 	progress := spec.Progress
@@ -72,7 +83,11 @@ func Copy(ctx context.Context, c *s3.Client, opt func(*s3.Options), spec CopySpe
 	}
 	needHead := spec.Head == nil && (spec.Replace != nil || spec.Size > singleCopyLimit)
 	if needHead {
-		h, err := c.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(spec.SrcBucket), Key: aws.String(spec.SrcKey)}, opt)
+		in := &s3.HeadObjectInput{Bucket: aws.String(spec.SrcBucket), Key: aws.String(spec.SrcKey)}
+		if spec.SrcVersionID != "" {
+			in.VersionId = aws.String(spec.SrcVersionID)
+		}
+		h, err := c.HeadObject(ctx, in, opt)
 		if err != nil {
 			return err
 		}
@@ -83,7 +98,7 @@ func Copy(ctx context.Context, c *s3.Client, opt func(*s3.Options), spec CopySpe
 		in := &s3.CopyObjectInput{
 			Bucket:     aws.String(spec.DstBucket),
 			Key:        aws.String(spec.DstKey),
-			CopySource: aws.String(EncodeCopySource(spec.SrcBucket, spec.SrcKey)),
+			CopySource: aws.String(spec.copySource()),
 		}
 		if spec.Replace != nil {
 			in.MetadataDirective = types.MetadataDirectiveReplace
@@ -124,7 +139,7 @@ func copyMultipart(ctx context.Context, c *s3.Client, opt func(*s3.Options), spe
 	partSize := max(copyPartSize, (spec.Size+maxParts-1)/maxParts)
 	n := int((spec.Size + partSize - 1) / partSize)
 	parts := make([]types.CompletedPart, n)
-	source := EncodeCopySource(spec.SrcBucket, spec.SrcKey)
+	source := spec.copySource()
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

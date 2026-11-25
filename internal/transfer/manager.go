@@ -28,6 +28,7 @@ type item struct {
 	b     *batch
 	key   string // S3 키 (복사·이동이면 대상 키)
 	src   string // 복사·이동의 원본 키
+	ver   string // 다운로드: 내려받을 버전 ID (비어 있으면 현재 버전)
 	local string // 로컬 경로
 	size  int64
 	mtime time.Time // 다운로드 시 로컬 파일 수정 시각으로 설정 (0이면 생략)

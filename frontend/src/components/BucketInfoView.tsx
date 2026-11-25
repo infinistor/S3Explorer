@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Badge, Code, Group, Loader, Stack, Table, Text } from '@mantine/core';
+import { Alert, Badge, Button, Code, Group, Loader, Stack, Table, Text } from '@mantine/core';
+import { modals } from '@mantine/modals';
+import { notifications } from '@mantine/notifications';
 import { ObjectService, type BucketInfo } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatDate } from '../lib/format';
@@ -46,6 +48,8 @@ function retentionLabel(info: BucketInfo): string {
 export function BucketInfoView({ target, refreshKey }: Props) {
   const [info, setInfo] = useState<BucketInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [localRefresh, setLocalRefresh] = useState(0);
+  const [changing, setChanging] = useState(false);
 
   useEffect(() => {
     setInfo(null);
@@ -57,7 +61,34 @@ export function BucketInfoView({ target, refreshKey }: Props) {
     return () => {
       void call.cancel();
     };
-  }, [target.profileId, target.bucket, refreshKey]);
+  }, [target.profileId, target.bucket, refreshKey, localRefresh]);
+
+  // 버전 관리 켜기 / 일시 중지. 한 번 켜면 끌 수 없고 일시 중지만 된다.
+  const changeVersioning = (enable: boolean) =>
+    modals.openConfirmModal({
+      title: enable ? '버전 관리 켜기' : '버전 관리 일시 중지',
+      children: (
+        <Text size="sm">
+          {enable
+            ? '이제부터 객체를 덮어쓰거나 삭제해도 이전 버전이 남습니다. 남은 버전도 저장 용량을 차지합니다. 한 번 켜면 끌 수 없고 일시 중지만 할 수 있습니다.'
+            : '이제부터 덮어쓰거나 삭제하면 이전 버전이 남지 않습니다. 이미 남아 있는 버전은 그대로 유지됩니다.'}
+        </Text>
+      ),
+      labels: { confirm: enable ? '켜기' : '일시 중지', cancel: '취소' },
+      confirmProps: { color: enable ? undefined : 'orange' },
+      onConfirm: async () => {
+        setChanging(true);
+        try {
+          await ObjectService.SetVersioning(target.profileId, target.bucket, enable);
+          notifications.show({ color: 'green', message: enable ? '버전 관리를 켰습니다' : '버전 관리를 일시 중지했습니다' });
+          setLocalRefresh((v) => v + 1);
+        } catch (err) {
+          notifications.show({ color: 'red', title: '버전 관리 설정 실패', message: errorMessage(err), autoClose: 8000 });
+        } finally {
+          setChanging(false);
+        }
+      },
+    });
 
   const sec = (name: string) => info?.sections?.[name] ?? null;
   const s3uri = `s3://${target.bucket}`;
@@ -111,6 +142,19 @@ export function BucketInfoView({ target, refreshKey }: Props) {
                 ...(info.mfaDelete ? ([['MFA Delete', info.mfaDelete]] as Row[]) : []),
               ]}
             />
+            {sec('versioning')?.state === 'ok' && (
+              <Group mt={6}>
+                {info.versioning === 'Enabled' ? (
+                  <Button size="compact-xs" variant="default" loading={changing} onClick={() => changeVersioning(false)}>
+                    일시 중지
+                  </Button>
+                ) : (
+                  <Button size="compact-xs" variant="light" loading={changing} onClick={() => changeVersioning(true)}>
+                    켜기
+                  </Button>
+                )}
+              </Group>
+            )}
           </Section>
 
           <Section title="기본 암호화" status={sec('encryption')}>

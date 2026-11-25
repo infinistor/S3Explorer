@@ -23,7 +23,7 @@ import { useTransfers } from '../stores/transfers';
 // 업로드·다운로드 시작 전 확인 대화상자에 넘기는 요청
 export type PendingTransfer =
   | { kind: 'upload'; profileId: string; bucket: string; prefix: string; paths: string[] }
-  | { kind: 'download'; profileId: string; bucket: string; basePrefix: string; keys: string[] };
+  | { kind: 'download'; profileId: string; bucket: string; basePrefix: string; keys: string[]; versionId?: string };
 
 const MAX_LISTED = 8;
 
@@ -97,6 +97,7 @@ export function TransferStartModal({ pending, onClose }: Props) {
           keys: pending.keys,
           destDir,
           conflict,
+          versionId: pending.versionId,
         });
         useSettings.setState((s) => ({ settings: { ...s.settings, lastDownloadDir: destDir } }));
       }
@@ -118,7 +119,7 @@ export function TransferStartModal({ pending, onClose }: Props) {
             {isUpload ? `올릴 항목 ${names.length}개` : `받을 항목 ${names.length}개`}
             <Text span size="xs" c="dimmed">
               {' '}
-              (폴더는 하위 항목까지 모두 전송)
+              {!isUpload && pending.versionId ? `(버전 ${pending.versionId})` : '(폴더는 하위 항목까지 모두 전송)'}
             </Text>
           </Text>
           <ScrollArea.Autosize mah={150}>
