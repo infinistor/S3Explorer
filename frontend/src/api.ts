@@ -1,14 +1,39 @@
 // 자동 생성된 Go 바인딩을 한 곳에서 다시 내보낸다.
+import '../bindings/events'; // 이벤트 데이터 타입 등록
+
 export {
   BrowserService,
   ProfileService,
+  SettingsService,
   SystemService,
+  TransferService,
 } from '../bindings/s3-explorer/internal/services';
 export type {
+  MultipartList,
   ProfileInput,
   ProfileView,
   SystemInfo,
   TestResult,
 } from '../bindings/s3-explorer/internal/services';
 export { AuthMode, ChecksumMode, Kind, ProxyMode } from '../bindings/s3-explorer/internal/profile';
-export type { Bucket, Entry, ObjectDetail, Page } from '../bindings/s3-explorer/internal/browser';
+export type {
+  Bucket,
+  Entry,
+  MultipartUpload,
+  ObjectDetail,
+  Page,
+} from '../bindings/s3-explorer/internal/browser';
+export { Conflict } from '../bindings/s3-explorer/internal/settings';
+export type { Settings } from '../bindings/s3-explorer/internal/settings';
+export {
+  Kind as TransferKind,
+  State as TransferState,
+} from '../bindings/s3-explorer/internal/transfer';
+export type {
+  Batch,
+  DownloadRequest,
+  Failure,
+  Snapshot,
+  UploadRequest,
+} from '../bindings/s3-explorer/internal/transfer';
+export { FilesDropped, TransferUpdate } from '../bindings/events';

@@ -44,8 +44,8 @@ interface Props {
   entries: Entry[];
   sort: Sort;
   onSortChange: (s: Sort) => void;
-  selectedKey: string | null;
-  onSelect: (e: Entry) => void;
+  selected: Set<string>;
+  onSelectedChange: (keys: Set<string>) => void;
   onOpen: (e: Entry) => void;
   isBucketList: boolean;
   emptyText: string;
@@ -55,8 +55,8 @@ export function ObjectTable({
   entries,
   sort,
   onSortChange,
-  selectedKey,
-  onSelect,
+  selected,
+  onSelectedChange,
   onOpen,
   isBucketList,
   emptyText,
@@ -66,12 +66,46 @@ export function ObjectTable({
   const rows = useMemo(() => sortEntries(deferred, sort), [deferred, sort]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<number>(-1); // Shift 범위 선택 기준 행
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 20,
   });
+
+  // 클릭: 단일 선택, Ctrl/⌘: 토글, Shift: 범위
+  const clickRow = (index: number, ev: React.MouseEvent) => {
+    const key = rows[index].key;
+    if (ev.shiftKey && anchorRef.current >= 0) {
+      const [a, b] = [Math.min(anchorRef.current, index), Math.max(anchorRef.current, index)];
+      const next = ev.ctrlKey || ev.metaKey ? new Set(selected) : new Set<string>();
+      for (let i = a; i <= b; i++) next.add(rows[i].key);
+      onSelectedChange(next);
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey) {
+      const next = new Set(selected);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      onSelectedChange(next);
+    } else {
+      onSelectedChange(new Set([key]));
+    }
+    anchorRef.current = index;
+  };
+
+  const onKeyDown = (ev: React.KeyboardEvent) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'a') {
+      ev.preventDefault();
+      onSelectedChange(new Set(rows.map((r) => r.key)));
+    } else if (ev.key === 'Escape') {
+      onSelectedChange(new Set());
+    } else if (ev.key === 'Enter' && selected.size === 1) {
+      const e = rows.find((r) => selected.has(r.key));
+      if (e) onOpen(e);
+    }
+  };
 
   const header = (key: SortKey, label: string, align: 'left' | 'right' = 'left') => {
     const active = sort.key === key;
@@ -97,7 +131,15 @@ export function ObjectTable({
         {header('lastModified', isBucketList ? '생성일' : '수정일')}
         {header('storageClass', '스토리지 클래스')}
       </div>
-      <div ref={scrollRef} className={classes.body}>
+      <div
+        ref={scrollRef}
+        className={classes.body}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onClick={(ev) => {
+          if (ev.target === ev.currentTarget) onSelectedChange(new Set()); // 빈 곳 클릭 시 선택 해제
+        }}
+      >
         {rows.length === 0 ? (
           <Center h="100%">
             <Text c="dimmed" size="sm">
@@ -113,9 +155,9 @@ export function ObjectTable({
                 <div
                   key={e.key}
                   className={classes.row}
-                  data-selected={selectedKey === e.key || undefined}
+                  data-selected={selected.has(e.key) || undefined}
                   style={{ transform: `translateY(${vi.start}px)`, height: ROW_HEIGHT }}
-                  onClick={() => onSelect(e)}
+                  onClick={(ev) => clickRow(vi.index, ev)}
                   onDoubleClick={() => onOpen(e)}
                   title={e.key}
                 >

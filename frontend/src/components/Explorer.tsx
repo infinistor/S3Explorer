@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -9,29 +9,41 @@ import {
   Center,
   Group,
   Loader,
+  Menu,
   Stack,
   Text,
   TextInput,
   Tooltip,
 } from '@mantine/core';
 import { useDebouncedValue, useHotkeys } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
 import {
   IconArrowLeft,
   IconArrowRight,
   IconArrowUp,
+  IconDownload,
+  IconFiles,
+  IconFolderUp,
   IconPlayerPlay,
   IconPlayerStop,
+  IconPuzzle,
   IconRefresh,
   IconSearch,
+  IconUpload,
   IconX,
 } from '@tabler/icons-react';
+import { Dialogs, Events } from '@wailsio/runtime';
 
-import type { Entry } from '../api';
+import { FilesDropped, type Entry } from '../api';
 import { useListing } from '../hooks/useListing';
+import { errorMessage } from '../lib/errors';
 import { formatBytes, formatCount } from '../lib/format';
-import { useAppStore } from '../stores/app';
+import { useAppStore, type Location } from '../stores/app';
+import { MultipartModal } from './MultipartModal';
 import { ObjectTable, type Sort } from './ObjectTable';
 import { PropertiesDrawer } from './PropertiesDrawer';
+import { TransferStartModal, type PendingTransfer } from './TransferStartModal';
+import classes from './Explorer.module.css';
 
 export function Explorer() {
   const location = useAppStore((s) => s.location);
@@ -46,14 +58,34 @@ export function Explorer() {
   const [filter, setFilter] = useState('');
   const [debouncedFilter] = useDebouncedValue(filter, 150);
   const [sort, setSort] = useState<Sort>({ key: 'name', desc: false });
-  const [selected, setSelected] = useState<Entry | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [propsTarget, setPropsTarget] = useState<{ profileId: string; bucket: string; key: string } | null>(null);
+  const [pending, setPending] = useState<PendingTransfer | null>(null);
+  const [multipartOpen, setMultipartOpen] = useState(false);
 
   // 위치가 바뀌면 필터와 선택을 초기화한다.
   useEffect(() => {
     setFilter('');
-    setSelected(null);
+    setSelected(new Set());
   }, [location]);
+
+  // OS에서 파일을 끌어다 놓으면 현재 폴더로 업로드한다.
+  const locationRef = useRef<Location | null>(location);
+  locationRef.current = location;
+  useEffect(
+    () =>
+      Events.On(FilesDropped, (ev) => {
+        const loc = locationRef.current;
+        const paths = ev.data ?? [];
+        if (paths.length === 0) return;
+        if (!loc?.bucket) {
+          notifications.show({ color: 'yellow', message: '업로드하려면 먼저 버킷이나 폴더를 여세요.' });
+          return;
+        }
+        setPending({ kind: 'upload', profileId: loc.profileId, bucket: loc.bucket, prefix: loc.prefix, paths });
+      }),
+    [],
+  );
 
   const filtered = useMemo(() => {
     const q = debouncedFilter.trim().toLowerCase();
@@ -106,6 +138,31 @@ export function Explorer() {
       setPropsTarget({ profileId: location.profileId, bucket: location.bucket, key: e.key });
     }
   };
+
+  const pickUpload = async (folders: boolean) => {
+    try {
+      const picked = await Dialogs.OpenFile({
+        Title: folders ? '업로드할 폴더 선택' : '업로드할 파일 선택',
+        CanChooseFiles: !folders,
+        CanChooseDirectories: folders,
+        AllowsMultipleSelection: true,
+      });
+      const paths = (Array.isArray(picked) ? picked : picked ? [picked] : []).filter(Boolean);
+      if (paths.length === 0) return;
+      setPending({ kind: 'upload', profileId: location.profileId, bucket: location.bucket, prefix: location.prefix, paths });
+    } catch (err) {
+      notifications.show({ color: 'red', message: errorMessage(err) });
+    }
+  };
+
+  const startDownload = () => {
+    const keys = listing.entries.filter((e) => selected.has(e.key)).map((e) => e.key);
+    if (keys.length === 0) return;
+    setPending({ kind: 'download', profileId: location.profileId, bucket: location.bucket, basePrefix: location.prefix, keys });
+  };
+
+  const selectedEntries = selected.size > 0 ? listing.entries.filter((e) => selected.has(e.key)) : [];
+  const selectedBytes = selectedEntries.reduce((n, e) => n + (e.isFolder ? 0 : e.size), 0);
 
   // 경로 표시: 연결 > 버킷 > 폴더들
   const crumbs: { label: string; onClick: () => void }[] = [
@@ -199,6 +256,49 @@ export function Explorer() {
         />
       </Group>
 
+      {!isBucketList && (
+        <Group gap="xs" justify="space-between">
+          <Group gap="xs">
+            <Menu position="bottom-start">
+              <Menu.Target>
+                <Button size="xs" leftSection={<IconUpload size={14} />}>
+                  업로드
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item leftSection={<IconFiles size={14} />} onClick={() => pickUpload(false)}>
+                  파일 업로드…
+                </Menu.Item>
+                <Menu.Item leftSection={<IconFolderUp size={14} />} onClick={() => pickUpload(true)}>
+                  폴더 업로드…
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<IconDownload size={14} />}
+              disabled={selected.size === 0}
+              onClick={startDownload}
+            >
+              다운로드{selected.size > 0 ? ` (${formatCount(selected.size)})` : ''}
+            </Button>
+            <Text size="xs" c="dimmed">
+              파일을 이 창으로 끌어다 놓아도 업로드됩니다
+            </Text>
+          </Group>
+          <Button
+            size="xs"
+            variant="subtle"
+            color="gray"
+            leftSection={<IconPuzzle size={14} />}
+            onClick={() => setMultipartOpen(true)}
+          >
+            미완료 업로드
+          </Button>
+        </Group>
+      )}
+
       {listing.error && (
         <Alert color="red" title="목록 조회 실패" withCloseButton={false}>
           <Group justify="space-between" wrap="nowrap">
@@ -216,13 +316,17 @@ export function Explorer() {
         </Alert>
       )}
 
-      <Box style={{ flex: 1, minHeight: 0 }}>
+      <Box
+        style={{ flex: 1, minHeight: 0 }}
+        className={classes.dropZone}
+        {...(!isBucketList ? { 'data-file-drop-target': true } : {})}
+      >
         <ObjectTable
           entries={filtered}
           sort={sort}
           onSortChange={setSort}
-          selectedKey={selected?.key ?? null}
-          onSelect={setSelected}
+          selected={selected}
+          onSelectedChange={setSelected}
           onOpen={open}
           isBucketList={isBucketList}
           emptyText={emptyText}
@@ -235,7 +339,8 @@ export function Explorer() {
             ? `버킷 ${formatCount(stats.folders)}개`
             : `폴더 ${formatCount(stats.folders)}개 · 객체 ${formatCount(stats.objects)}개 · ${formatBytes(stats.bytes)}`}
           {debouncedFilter && ` (필터 결과 ${formatCount(filtered.length)}개)`}
-          {selected && !selected.isFolder && ` · 선택: ${selected.name}`}
+          {selected.size === 1 && selectedEntries[0] && ` · 선택: ${selectedEntries[0].name}`}
+          {selected.size > 1 && ` · ${formatCount(selected.size)}개 선택 (파일 ${formatBytes(selectedBytes)})`}
         </Text>
         <Group gap="xs">
           {listing.loading && (
@@ -265,6 +370,15 @@ export function Explorer() {
       </Group>
 
       <PropertiesDrawer target={propsTarget} onClose={() => setPropsTarget(null)} />
+      <TransferStartModal pending={pending} onClose={() => setPending(null)} />
+      {!isBucketList && (
+        <MultipartModal
+          opened={multipartOpen}
+          onClose={() => setMultipartOpen(false)}
+          profileId={location.profileId}
+          bucket={location.bucket}
+        />
+      )}
     </Stack>
   );
 }

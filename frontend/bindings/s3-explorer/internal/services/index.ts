@@ -3,14 +3,19 @@
 
 import * as BrowserService from "./browserservice.js";
 import * as ProfileService from "./profileservice.js";
+import * as SettingsService from "./settingsservice.js";
 import * as SystemService from "./systemservice.js";
+import * as TransferService from "./transferservice.js";
 export {
     BrowserService,
     ProfileService,
-    SystemService
+    SettingsService,
+    SystemService,
+    TransferService
 };
 
 export type {
+    MultipartList,
     ProfileInput,
     ProfileView,
     SecretStorageInfo,

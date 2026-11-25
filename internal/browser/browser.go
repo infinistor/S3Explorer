@@ -184,6 +184,64 @@ func (b *Browser) Head(ctx context.Context, bucket, key string) (ObjectDetail, e
 	}, nil
 }
 
+// MultipartUpload는 완료되지 않은 멀티파트 업로드 하나다.
+type MultipartUpload struct {
+	Key       string `json:"key"`
+	UploadID  string `json:"uploadId"`
+	Initiated string `json:"initiated"` // RFC3339
+}
+
+// maxMultipartList는 한 번에 보여 줄 미완료 업로드 최대 수다.
+const maxMultipartList = 5000
+
+// ListMultipartUploads는 버킷의 미완료 멀티파트 업로드를 시작 시각순으로 반환한다.
+// 개수가 많으면 maxMultipartList개까지만 반환하고 truncated=true.
+func (b *Browser) ListMultipartUploads(ctx context.Context, bucket string) (out []MultipartUpload, truncated bool, err error) {
+	opt, err := b.regionOption(ctx, bucket)
+	if err != nil {
+		return nil, false, err
+	}
+	in := &s3.ListMultipartUploadsInput{Bucket: aws.String(bucket)}
+	out = []MultipartUpload{}
+	for {
+		res, err := b.client.ListMultipartUploads(ctx, in, opt)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, u := range res.Uploads {
+			out = append(out, MultipartUpload{
+				Key: aws.ToString(u.Key), UploadID: aws.ToString(u.UploadId), Initiated: formatTime(u.Initiated),
+			})
+		}
+		if len(out) >= maxMultipartList {
+			return out[:maxMultipartList], true, nil
+		}
+		if !aws.ToBool(res.IsTruncated) {
+			break
+		}
+		in.KeyMarker, in.UploadIdMarker = res.NextKeyMarker, res.NextUploadIdMarker
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Initiated < out[j].Initiated })
+	return out, false, nil
+}
+
+// AbortMultipartUpload는 미완료 멀티파트 업로드를 취소해 업로드된 파트를 지운다.
+func (b *Browser) AbortMultipartUpload(ctx context.Context, bucket, key, uploadID string) error {
+	opt, err := b.regionOption(ctx, bucket)
+	if err != nil {
+		return err
+	}
+	_, err = b.client.AbortMultipartUpload(ctx, &s3.AbortMultipartUploadInput{
+		Bucket: aws.String(bucket), Key: aws.String(key), UploadId: aws.String(uploadID),
+	}, opt)
+	return err
+}
+
+// RegionOption은 버킷에 요청할 때 적용할 옵션(AWS S3이면 버킷 리전)을 반환한다.
+func (b *Browser) RegionOption(ctx context.Context, bucket string) (func(*s3.Options), error) {
+	return b.regionOption(ctx, bucket)
+}
+
 // regionOption은 AWS S3일 때 버킷 리전을 요청에 적용하는 옵션을 반환한다.
 func (b *Browser) regionOption(ctx context.Context, bucket string) (func(*s3.Options), error) {
 	noop := func(*s3.Options) {}

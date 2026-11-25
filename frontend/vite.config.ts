@@ -10,4 +10,8 @@ export default defineConfig({
     strictPort: true,
   },
   plugins: [react(), wails("./bindings")],
+  build: {
+    // 데스크톱 앱이라 번들 크기 경고 기준을 높인다 (네트워크로 내려받지 않음)
+    chunkSizeWarningLimit: 2000,
+  },
 });

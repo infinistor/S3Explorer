@@ -1,0 +1,10 @@
+/* Wails가 파일을 끌고 들어올 때 붙이는 클래스 */
+.dropZone {
+  border-radius: var(--mantine-radius-sm);
+  transition: box-shadow 120ms ease;
+
+  &:global(.file-drop-target-active) {
+    box-shadow: 0 0 0 2px var(--mantine-primary-color-filled);
+    background: var(--mantine-primary-color-light);
+  }
+}

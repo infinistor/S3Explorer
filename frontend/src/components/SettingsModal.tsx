@@ -1,0 +1,86 @@
+import { useEffect } from 'react';
+import { Button, Group, Modal, NumberInput, Radio, Stack, Text } from '@mantine/core';
+import { useForm } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+
+import { Conflict, type Settings } from '../api';
+import { errorMessage } from '../lib/errors';
+import { useSettings } from '../stores/settings';
+
+interface Props {
+  opened: boolean;
+  onClose: () => void;
+}
+
+export function SettingsModal({ opened, onClose }: Props) {
+  const settings = useSettings((s) => s.settings);
+  const save = useSettings((s) => s.save);
+  const form = useForm<Settings>({ mode: 'controlled', initialValues: settings });
+
+  useEffect(() => {
+    if (opened) form.setValues(settings);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened]);
+
+  const submit = async (v: Settings) => {
+    try {
+      await save(v);
+      notifications.show({ color: 'green', message: '설정을 저장했습니다' });
+      onClose();
+    } catch (err) {
+      notifications.show({ color: 'red', title: '저장 실패', message: errorMessage(err) });
+    }
+  };
+
+  return (
+    <Modal opened={opened} onClose={onClose} title={<Text fw={600}>설정</Text>} size="md">
+      <form onSubmit={form.onSubmit(submit)}>
+        <Stack gap="sm">
+          <Text size="sm" fw={600}>
+            전송
+          </Text>
+          <NumberInput
+            label="동시에 전송할 파일 수"
+            description="작은 파일이 많을 때 늘리면 빨라집니다"
+            min={1}
+            max={16}
+            clampBehavior="strict"
+            {...form.getInputProps('fileConcurrency')}
+          />
+          <NumberInput
+            label="파일당 동시 파트 수"
+            description="큰 파일 하나를 여러 연결로 나눠 보냅니다"
+            min={1}
+            max={16}
+            clampBehavior="strict"
+            {...form.getInputProps('partConcurrency')}
+          />
+          <NumberInput
+            label="파트 크기 (MiB)"
+            description="이보다 큰 파일은 멀티파트로 전송합니다 (5 ~ 512)"
+            min={5}
+            max={512}
+            clampBehavior="strict"
+            {...form.getInputProps('partSizeMiB')}
+          />
+          <Radio.Group label="같은 이름이 있을 때 기본 선택" {...form.getInputProps('defaultConflict')}>
+            <Group mt={6}>
+              <Radio value={Conflict.ConflictOverwrite} label="덮어쓰기" />
+              <Radio value={Conflict.ConflictSkip} label="건너뛰기" />
+              <Radio value={Conflict.ConflictRename} label="이름 바꾸기" />
+            </Group>
+          </Radio.Group>
+          <Text size="xs" c="dimmed">
+            변경한 값은 다음에 시작하는 파일부터 적용됩니다.
+          </Text>
+          <Group justify="flex-end" gap="xs">
+            <Button variant="subtle" onClick={onClose}>
+              취소
+            </Button>
+            <Button type="submit">저장</Button>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  );
+}

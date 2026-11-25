@@ -4,6 +4,7 @@
 export type {
     Bucket,
     Entry,
+    MultipartUpload,
     ObjectDetail,
     Page
 } from "./models.js";

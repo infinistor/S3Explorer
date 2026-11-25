@@ -33,9 +33,16 @@ SeaweedFS를 Docker로 띄웁니다. 접속 정보는 [dev/s3/compose.yaml](dev/
 docker compose -f dev/s3/compose.yaml up -d
 docker compose -f dev/s3/compose.yaml down
 go run ./dev/seed                                  # 테스트 데이터 생성 (large/ 아래 10만 개 포함)
+go run ./dev/seed -bucket empty-bucket -incomplete 3   # 미완료 멀티파트 업로드 3개 생성 (정리 화면 확인용)
 S3E_TEST_ENDPOINT=http://localhost:8333 go test ./...   # 통합 테스트 포함 실행
+
+# 대용량 단일 파일 왕복 테스트 (오래 걸림, 파일 경로 지정 시에만 실행)
+S3E_TEST_ENDPOINT=http://localhost:8333 S3E_LARGE_FILE=D:\big.bin go test -run TestLargeFile -timeout 2h ./internal/transfer/
 ```
 
+C 드라이브 여유가 적으면 Docker 볼륨 대신 다른 드라이브를 데이터 경로로 지정한 서버를 따로 띄워 대용량 테스트를 합니다.
+
+앱 설정(전송 병렬 수·파트 크기 등)은 같은 폴더의 `settings.json`에,
 연결 프로필은 `%AppData%\S3Explorer\profiles.json`(Linux: `~/.config/S3Explorer/profiles.json`)에,
 Secret Key는 OS 키체인(Windows 자격 증명 관리자, 항목 이름 `S3 Explorer`)에 저장됩니다.
 
@@ -46,7 +53,9 @@ main.go                 앱 생성, 서비스 등록, 창 생성
 internal/services/      프론트에 노출되는 Wails 서비스 (Wails 의존은 여기까지만)
 internal/profile/       연결 프로필 저장(JSON) + Secret Key(OS 키체인)
 internal/s3client/      프로필 → aws-sdk-go-v2 S3 클라이언트 (endpoint, path-style, TLS, 프록시, 체크섬)
-internal/browser/       버킷·객체 목록, HeadObject, 오류 메시지 변환
+internal/browser/       버킷·객체 목록, HeadObject, 미완료 멀티파트, 오류 메시지 변환
+internal/transfer/      업로드·다운로드 큐 (폴더 펼치기, 멀티파트, 충돌 처리, 취소·재시도, 진행률)
+internal/settings/      앱 설정 저장 (settings.json)
 internal/buildinfo/     앱 이름·버전
 dev/seed/               로컬 S3 테스트 데이터 생성 (go run ./dev/seed)
 frontend/               React + TypeScript + Mantine

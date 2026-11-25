@@ -3,7 +3,18 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as browser$0 from "../browser/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as profile$0 from "../profile/models.js";
+
+/**
+ * MultipartList는 미완료 멀티파트 업로드 목록이다.
+ */
+export interface MultipartList {
+    "uploads": browser$0.MultipartUpload[] | null;
+    "truncated": boolean;
+}
 
 /**
  * ProfileInput은 프로필 저장·연결 테스트 요청이다.

@@ -9,14 +9,18 @@ import {
   useMantineColorScheme,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconBucket, IconMoon, IconSun } from '@tabler/icons-react';
+import { IconBucket, IconMoon, IconSettings, IconSun } from '@tabler/icons-react';
 
 import { ProfileService, SystemService, type ProfileView } from './api';
 import { Explorer } from './components/Explorer';
 import { ProfileModal } from './components/ProfileModal';
+import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { TransferPanel } from './components/TransferPanel';
 import { errorMessage } from './lib/errors';
 import { useAppStore } from './stores/app';
+import { useSettings } from './stores/settings';
+import { startTransferSync } from './stores/transfers';
 
 function ColorSchemeToggle() {
   const { setColorScheme } = useMantineColorScheme();
@@ -37,12 +41,18 @@ export default function App() {
   const navigate = useAppStore((s) => s.navigate);
 
   const [version, setVersion] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [modal, setModal] = useState<{ opened: boolean; editing: ProfileView | null }>({
     opened: false,
     editing: null,
   });
 
   useEffect(() => {
+    startTransferSync();
+    useSettings
+      .getState()
+      .load()
+      .catch(() => {});
     loadProfiles().catch((err) =>
       notifications.show({ color: 'red', title: '연결 목록을 불러오지 못했습니다', message: errorMessage(err) }),
     );
@@ -83,7 +93,14 @@ export default function App() {
               </Text>
             )}
           </Group>
-          <ColorSchemeToggle />
+          <Group gap="xs">
+            <Tooltip label="설정">
+              <ActionIcon variant="default" size="lg" aria-label="설정" onClick={() => setSettingsOpen(true)}>
+                <IconSettings size={18} />
+              </ActionIcon>
+            </Tooltip>
+            <ColorSchemeToggle />
+          </Group>
         </Group>
       </AppShell.Header>
 
@@ -98,8 +115,10 @@ export default function App() {
         <div style={{ flex: 1, minHeight: 0 }}>
           <Explorer />
         </div>
+        <TransferPanel />
       </AppShell.Main>
 
+      <SettingsModal opened={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <ProfileModal
         opened={modal.opened}
         editing={modal.editing}

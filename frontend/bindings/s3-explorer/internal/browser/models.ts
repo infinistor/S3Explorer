@@ -42,6 +42,19 @@ export interface Entry {
 }
 
 /**
+ * MultipartUpload는 완료되지 않은 멀티파트 업로드 하나다.
+ */
+export interface MultipartUpload {
+    "key": string;
+    "uploadId": string;
+
+    /**
+     * RFC3339
+     */
+    "initiated": string;
+}
+
+/**
  * ObjectDetail은 HeadObject 결과다.
  */
 export interface ObjectDetail {

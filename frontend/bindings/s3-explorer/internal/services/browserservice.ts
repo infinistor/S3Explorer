@@ -15,6 +15,17 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as browser$0 from "../browser/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
+/**
+ * AbortMultipartUpload는 미완료 멀티파트 업로드를 취소한다.
+ */
+export function AbortMultipartUpload(profileID: string, bucket: string, key: string, uploadID: string): $CancellablePromise<void> {
+    return $Call.ByID(3295859282, profileID, bucket, key, uploadID);
+}
+
 /**
  * HeadObject는 객체 메타데이터를 반환한다.
  */
@@ -27,6 +38,13 @@ export function HeadObject(profileID: string, bucket: string, key: string): $Can
  */
 export function ListBuckets(profileID: string): $CancellablePromise<browser$0.Bucket[] | null> {
     return $Call.ByID(4048943808, profileID);
+}
+
+/**
+ * ListMultipartUploads는 버킷의 미완료 멀티파트 업로드 목록을 반환한다.
+ */
+export function ListMultipartUploads(profileID: string, bucket: string): $CancellablePromise<$models.MultipartList> {
+    return $Call.ByID(4232578539, profileID, bucket);
 }
 
 /**

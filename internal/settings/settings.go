@@ -1,0 +1,150 @@
+// Package settings는 앱 설정(전송 병렬 수, 파트 크기 등)을 JSON 파일에 저장한다.
+package settings
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+// Conflict는 대상에 같은 이름이 이미 있을 때의 처리 방식이다.
+type Conflict string
+
+const (
+	ConflictOverwrite Conflict = "overwrite" // 덮어쓰기
+	ConflictSkip      Conflict = "skip"      // 건너뛰기
+	ConflictRename    Conflict = "rename"    // "이름 (1).ext" 형식으로 새 이름 사용
+)
+
+// Settings는 사용자 설정이다.
+type Settings struct {
+	FileConcurrency int      `json:"fileConcurrency"` // 동시에 전송할 파일 수
+	PartConcurrency int      `json:"partConcurrency"` // 파일 하나당 동시 파트 수
+	PartSizeMiB     int      `json:"partSizeMiB"`     // 멀티파트 파트 크기(MiB). 이보다 큰 파일은 멀티파트로 전송
+	DefaultConflict Conflict `json:"defaultConflict"` // 전송 시작 대화상자의 기본 선택
+	LastDownloadDir string   `json:"lastDownloadDir"` // 마지막으로 고른 다운로드 폴더
+}
+
+// 범위 제한
+const (
+	MinConcurrency = 1
+	MaxConcurrency = 16
+	MinPartSizeMiB = 5 // S3 멀티파트 최소 파트 크기
+	MaxPartSizeMiB = 512
+)
+
+// Default는 기본 설정이다.
+func Default() Settings {
+	return Settings{
+		FileConcurrency: 8,
+		PartConcurrency: 4,
+		PartSizeMiB:     16,
+		DefaultConflict: ConflictOverwrite,
+	}
+}
+
+// Normalize는 비어 있거나 범위를 벗어난 값을 보정한다.
+func (s *Settings) Normalize() {
+	d := Default()
+	clamp := func(v, lo, hi, def int) int {
+		if v == 0 {
+			return def
+		}
+		return max(lo, min(hi, v))
+	}
+	s.FileConcurrency = clamp(s.FileConcurrency, MinConcurrency, MaxConcurrency, d.FileConcurrency)
+	s.PartConcurrency = clamp(s.PartConcurrency, MinConcurrency, MaxConcurrency, d.PartConcurrency)
+	s.PartSizeMiB = clamp(s.PartSizeMiB, MinPartSizeMiB, MaxPartSizeMiB, d.PartSizeMiB)
+	switch s.DefaultConflict {
+	case ConflictOverwrite, ConflictSkip, ConflictRename:
+	default:
+		s.DefaultConflict = d.DefaultConflict
+	}
+}
+
+// PartSize는 파트 크기를 바이트로 반환한다.
+func (s Settings) PartSize() int64 { return int64(s.PartSizeMiB) << 20 }
+
+// Store는 settings.json 파일 저장소다.
+type Store struct {
+	mu   sync.Mutex
+	path string
+	cur  Settings
+}
+
+// DefaultPath는 사용자 설정 디렉터리 아래 settings.json 경로다.
+func DefaultPath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "S3Explorer", "settings.json"), nil
+}
+
+// Open은 파일을 읽는다. 없거나 깨졌으면 기본값으로 시작한다.
+func Open(path string) *Store {
+	s := &Store{path: path, cur: Default()}
+	if data, err := os.ReadFile(path); err == nil {
+		var loaded Settings
+		if json.Unmarshal(data, &loaded) == nil {
+			loaded.Normalize()
+			s.cur = loaded
+		}
+	}
+	return s
+}
+
+// Get은 현재 설정을 반환한다.
+func (s *Store) Get() Settings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cur
+}
+
+// Save는 설정을 보정해 저장하고 저장된 값을 반환한다.
+func (s *Store) Save(v Settings) (Settings, error) {
+	v.Normalize()
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return Settings{}, err
+	}
+	data = append(data, '\n')
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return Settings{}, fmt.Errorf("설정 디렉터리 생성 실패: %w", err)
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return Settings{}, fmt.Errorf("설정 저장 실패: %w", err)
+	}
+	if err := os.Rename(tmp, s.path); err != nil {
+		_ = os.Remove(tmp)
+		return Settings{}, fmt.Errorf("설정 저장 실패: %w", err)
+	}
+	s.cur = v
+	return v, nil
+}
+
+// Update는 현재 설정에 fn을 적용해 저장한다.
+func (s *Store) Update(fn func(*Settings)) (Settings, error) {
+	v := s.Get()
+	fn(&v)
+	return s.Save(v)
+}
+
+// ErrInvalidConflict는 알 수 없는 충돌 처리 방식이다.
+var ErrInvalidConflict = errors.New("알 수 없는 충돌 처리 방식")
+
+// ValidConflict는 충돌 처리 방식 값을 검사한다.
+func ValidConflict(c Conflict) error {
+	switch c {
+	case ConflictOverwrite, ConflictSkip, ConflictRename:
+		return nil
+	}
+	return fmt.Errorf("%w: %q", ErrInvalidConflict, c)
+}

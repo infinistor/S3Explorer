@@ -32,6 +32,7 @@ func main() {
 	bucket := flag.String("bucket", "dev-bucket", "버킷 이름")
 	count := flag.Int("count", 100000, "large/ 아래에 만들 객체 수")
 	workers := flag.Int("workers", 64, "동시 업로드 수")
+	incomplete := flag.Int("incomplete", 0, "0보다 크면 이 수만큼 미완료 멀티파트 업로드만 만들고 끝낸다")
 	flag.Parse()
 
 	p := profile.Profile{Name: "seed", Kind: profile.KindCompatible, Endpoint: *endpoint, PathStyle: true, AccessKeyID: *ak}
@@ -40,6 +41,24 @@ func main() {
 	c, err := s3client.New(ctx, p, *sk)
 	if err != nil {
 		log.Fatal(err)
+	}
+
+	if *incomplete > 0 {
+		// "미완료 업로드" 화면 확인용: 파트 하나만 올리고 완료하지 않은 업로드를 만든다
+		for i := 0; i < *incomplete; i++ {
+			key := fmt.Sprintf("incomplete/upload-%03d.bin", i)
+			up, err := c.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{Bucket: aws.String(*bucket), Key: aws.String(key)})
+			if err != nil {
+				log.Fatalf("미완료 업로드 생성 실패: %v", err)
+			}
+			_, err = c.UploadPart(ctx, &s3.UploadPartInput{Bucket: aws.String(*bucket), Key: aws.String(key), UploadId: up.UploadId,
+				PartNumber: aws.Int32(1), Body: strings.NewReader(strings.Repeat("p", 1024))})
+			if err != nil {
+				log.Fatalf("파트 업로드 실패: %v", err)
+			}
+		}
+		log.Printf("버킷 %s에 미완료 멀티파트 업로드 %d개를 만들었습니다", *bucket, *incomplete)
+		return
 	}
 
 	for _, b := range []string{*bucket, "empty-bucket", "logs-2026"} {
