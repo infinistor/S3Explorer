@@ -46,6 +46,12 @@ tasks:
     cmds:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
 
+  build:rocky10:
+    summary: Rocky Linux 10용 바이너리를 Docker 컨테이너에서 빌드한다 (결과물 bin/linux/s3-explorer)
+    cmds:
+      - docker build -t s3-explorer-rocky10 build/rocky10
+      - docker run --rm -v "{{.ROOT_DIR}}:/src:ro" -v "{{.ROOT_DIR}}/bin/linux:/out" -v s3x-gomod:/root/go/pkg/mod -v s3x-npm:/root/.npm s3-explorer-rocky10
+
   install:msix:tools:
     summary: Installs tools required for Windows MSIX packaging
     cmds:

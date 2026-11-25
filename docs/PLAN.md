@@ -29,7 +29,6 @@
 
 ### Wails v3에서 활용할 기능
 
-- Linux RPM 패키징 내장 (M5에서 필요 여부 결정)
 - Go↔JS 스트림: 목록 페이지 스트리밍, 진행률 전송
 - 정적 분석 기반 바인딩: Go 구조체가 TypeScript 타입으로 생성됨
 
@@ -41,7 +40,7 @@
 | WebKitGTK 6.0 | `webkitgtk6.0` (2.54) | **EPEL 10** (기본 저장소에 없음) |
 
 - RHEL/Rocky 10은 기본 저장소에서 WebKitGTK를 뺐다. **사용자 PC에 EPEL 저장소가 활성화되어 있어야** 앱이 실행된다.
-- 설치 절차: `dnf install epel-release` → `dnf install s3-explorer-*.rpm` (RPM의 `Requires`로 `webkitgtk6.0` 자동 설치)
+- 설치 절차: `dnf install epel-release` → `dnf install gtk4 webkitgtk6.0` → 실행 파일 복사 (RPM은 만들지 않음, 수동 배포)
 - EPEL은 커뮤니티 저장소라 Red Hat 공식 지원 대상이 아니다. 사내 보안 정책상 EPEL 사용이 가능한지 확인이 필요하다.
 - Wails v3 기본(GTK4 + WebKitGTK 6.0) 경로를 사용한다. 레거시 GTK3 경로(`-tags gtk3`)는 제거 예정이라 쓰지 않는다.
 
@@ -122,7 +121,7 @@ s3-explorer/
 | 산출물 | 빌드 환경 | 비고 |
 |---|---|---|
 | Windows `.exe` 단일 파일 | Windows (CGO 불필요) | 1차 목표. 화면 리소스가 exe에 포함됨 |
-| Rocky 10 RPM | Docker `rockylinux:10` 컨테이너 + EPEL | `gtk4-devel`, `webkitgtk6.0-devel`, `gcc` 필요. 2차 목표 |
+| Rocky 10 실행 파일 | Docker `rockylinux/rockylinux:10` 컨테이너 + EPEL (`build/rocky10`) | `gtk4-devel`, `webkitgtk6.0-devel`, `gcc` 필요. `wails3 task build:rocky10` |
 
 - 이 Windows PC에서도 Docker로 Linux 빌드가 가능하다. 실제 화면 확인은 Rocky 10 데스크톱 VM에서 한다.
 - 사내 배포라 공개 코드 서명은 생략한다. Windows SmartScreen 경고가 문제가 되면 사내 인증서 서명을 검토한다.
@@ -223,9 +222,20 @@ s3-explorer/
 
 ### M5. Rocky Linux 10 지원
 
-- [ ] `rockylinux:10` + EPEL 빌드 컨테이너
-- [ ] Rocky 10 VM에서 기능 확인 (GNOME, Wayland/X11, NVIDIA 환경 포함)
-- [ ] RPM 패키징과 설치 안내 문서 (EPEL 활성화 절차 포함)
+- [x] `rockylinux/rockylinux:10` + EPEL 빌드 컨테이너 (`build/rocky10`, `wails3 task build:rocky10`)
+- [x] 배포 형태: Windows와 같이 실행 파일 하나를 수동 배포. RPM은 만들지 않음
+- [x] 설치 안내 문서 (EPEL 활성화와 의존 패키지 설치, README)
+- [ ] Rocky 10 데스크톱(VM 또는 실제 PC)에서 기능 확인 (GNOME, Wayland/X11, NVIDIA 환경 포함)
+
+확인 결과 (2026-11-25, Docker 컨테이너):
+
+- Rocky 10.3 + EPEL 컨테이너에서 빌드 성공 (실행 파일 약 21MB, 버전 `v1.0.0-5-3d712462`)
+- 실행에 필요한 패키지는 `gtk4`(AppStream)와 `webkitgtk6.0`(EPEL)뿐. 나머지 라이브러리는 이 둘의 의존성으로 함께 설치됨
+- 헤드리스 Wayland(weston) 화면에서 앱 실행: 화면·한글 글꼴·버전 표시 정상, 키체인(Secret Service)이 없을 때 안내 표시 확인
+- 컨테이너에서 S3 통합 테스트(목록·전송·복사·삭제·프로필) 통과
+- 컨테이너 안에서는 WebKit 샌드박스(bubblewrap)가 네임스페이스를 만들지 못해 `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`로 확인함. 실제 데스크톱에서는 필요 없음
+- NVIDIA GPU에서 빈 창 문제는 Wails가 NVIDIA를 감지하면 `WEBKIT_DISABLE_DMABUF_RENDERER=1`을 자동 설정해 처리함
+- **미확인**: 실제 Rocky 10 데스크톱(GNOME, X11/Wayland, NVIDIA)에서의 조작, 파일 드롭, GNOME 키링 저장
 
 ### M6. 고급 기능 (우선순위는 추후 결정)
 
@@ -275,7 +285,7 @@ UI 라이브러리는 버튼, 대화상자, 메뉴, 트리, 테이블 같은 화
 |---|---|
 | Wails v3가 출시 직후라 버그 가능성 있음 | v3.1.x 고정, 업그레이드 시 릴리스 노트 확인 |
 | Rocky 10에서 WebKitGTK가 EPEL에만 있음 | 사내 EPEL 사용 가능 여부를 먼저 확인. 불가하면 사내 미러에 해당 패키지만 반입하는 방안 검토 |
-| Linux NVIDIA 독점 드라이버에서 빈 창 문제 (WebKitGTK DMA-BUF 버그) | 실행 스크립트나 데스크톱 엔트리에 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 적용 |
+| Linux NVIDIA 독점 드라이버에서 빈 창 문제 (WebKitGTK DMA-BUF 버그) | Wails v3가 NVIDIA를 감지하면 `WEBKIT_DISABLE_DMABUF_RENDERER=1`을 자동 설정. 그래도 문제가 있으면 직접 설정해 실행 |
 | S3 호환 서버별 동작 차이 (체크섬, ListObjectsV2 미지원 등) | 프로필별 호환 옵션 제공, ListObjects v1 폴백 |
 | 사내 CA 인증서 | 프로필에 CA 파일 지정 옵션, 최후 수단으로 TLS 검증 건너뛰기 |
 | Linux에 키체인(Secret Service)이 없는 환경 | 키 저장을 생략하고 세션 동안만 메모리에 보관 |
