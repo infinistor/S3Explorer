@@ -129,6 +129,13 @@ export function SetBucketEncryption(profileID: string, bucket: string, r: object
 }
 
 /**
+ * SetBucketLogging은 서버 액세스 로그를 켜거나(대상 버킷 지정) 끈다(대상 버킷 비움).
+ */
+export function SetBucketLogging(profileID: string, bucket: string, l: objects$0.BucketLogging): $CancellablePromise<void> {
+    return $Call.ByID(1949950457, profileID, bucket, l);
+}
+
+/**
  * SetBucketObjectLock은 객체 잠금을 켜고 기본 보존 기간을 저장한다 (한 번 켜면 끌 수 없음).
  */
 export function SetBucketObjectLock(profileID: string, bucket: string, v: objects$0.ObjectLockSetting): $CancellablePromise<void> {

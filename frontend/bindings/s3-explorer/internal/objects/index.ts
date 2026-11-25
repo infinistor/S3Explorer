@@ -7,12 +7,14 @@ export {
 
 export type {
     BucketInfo,
+    BucketLogging,
     CORSRule,
     Checksum,
     DeletedList,
     DeletedObject,
     EncryptionRule,
     Grant,
+    InventoryRule,
     LifecycleRule,
     Metadata,
     ObjectInfo,
@@ -20,6 +22,7 @@ export type {
     ObjectLockState,
     ObjectVersion,
     PublicAccessBlock,
+    ReplicationRule,
     SectionStatus,
     Tag,
     VersionList

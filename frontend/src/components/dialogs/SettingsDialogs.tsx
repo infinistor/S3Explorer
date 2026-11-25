@@ -548,3 +548,57 @@ export function ObjectAclModal({ target, onClose, onSaved }: { target: ObjectTar
     </SettingModal>
   );
 }
+
+// ---- 서버 액세스 로그 ----
+
+export function BucketLoggingModal({
+  target,
+  info,
+  onClose,
+  onSaved,
+}: {
+  target: BucketTarget;
+  info: BucketInfo;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [targetBucket, setTargetBucket] = useState(info.logging?.targetBucket ?? '');
+  const [prefix, setPrefix] = useState(info.logging?.targetPrefix || `logs/${target.bucket}/`);
+  const enabled = !!info.logging?.targetBucket;
+  return (
+    <SettingModal
+      title={`서버 액세스 로그 · ${target.bucket}`}
+      onClose={onClose}
+      saveDisabled={!targetBucket.trim()}
+      onSave={async () => {
+        await ObjectService.SetBucketLogging(target.profileId, target.bucket, { targetBucket: targetBucket.trim(), targetPrefix: prefix });
+        onSaved();
+        return '서버 액세스 로그 설정을 저장했습니다';
+      }}
+      extra={(run, busy) =>
+        enabled && (
+          <Button
+            variant="subtle"
+            color="red"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await ObjectService.SetBucketLogging(target.profileId, target.bucket, { targetBucket: '', targetPrefix: '' });
+                onSaved();
+                return '서버 액세스 로그를 껐습니다';
+              })
+            }
+          >
+            로그 끄기
+          </Button>
+        )
+      }
+    >
+      <Text size="xs" c="dimmed">
+        이 버킷에 대한 요청 기록을 대상 버킷에 파일로 남깁니다. 대상 버킷은 같은 리전에 있어야 하고, 로그 전달 권한(버킷 정책)이 필요합니다.
+      </Text>
+      <TextInput label="대상 버킷" placeholder="access-log-bucket" value={targetBucket} onChange={(e) => setTargetBucket(e.currentTarget.value)} data-autofocus />
+      <TextInput label="접두어" description="로그 파일 키 앞에 붙습니다." value={prefix} onChange={(e) => setPrefix(e.currentTarget.value)} />
+    </SettingModal>
+  );
+}

@@ -663,3 +663,73 @@ func objectLockOnLockedBucket(t *testing.T, c *s3.Client, bucket string, opt fun
 	}
 	t.Log("객체 보존·법적 보존: 확인")
 }
+
+// 서버 액세스 로그·복제·인벤토리. 서버마다 지원 범위가 달라 결과를 기록하고, 저장되면 조회 결과를 확인한다.
+func TestBucketLoggingReplicationInventory(t *testing.T) {
+	c, bucket, opt := setup(t)
+	ctx := context.Background()
+	info := func() BucketInfo { return GetBucketInfo(ctx, c, opt, bucket, func(err error) error { return err }) }
+	t.Logf("처음 상태: 로그 %+v, 복제 %+v, 인벤토리 %+v", info().Sections[SecLogging], info().Sections[SecReplication], info().Sections[SecInventory])
+
+	// 서버 액세스 로그
+	if err := PutBucketLogging(ctx, c, opt, bucket, BucketLogging{TargetBucket: bucket, TargetPrefix: "access-logs/"}); err != nil {
+		t.Logf("로그 켜기 실패: %v", err)
+	} else if got := info(); got.Logging.TargetBucket != bucket || got.Logging.TargetPrefix != "access-logs/" {
+		t.Errorf("로그 조회: %+v %+v", got.Logging, got.Sections[SecLogging])
+	} else if err := PutBucketLogging(ctx, c, opt, bucket, BucketLogging{}); err != nil || info().Logging.TargetBucket != "" {
+		t.Errorf("로그 끄기: %v", err)
+	} else {
+		t.Log("서버 액세스 로그: OK")
+	}
+
+	// 복제 (원본·대상 모두 버전 관리 필요)
+	dst := bucket + "-dst"
+	if err := CreateBucket(ctx, c, dst, "us-east-1"); err != nil {
+		t.Fatal(err)
+	}
+	defer c.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String(dst)})
+	_ = SetVersioning(ctx, c, opt, bucket, true)
+	_ = SetVersioning(ctx, c, opt, dst, true)
+	repl := fmt.Sprintf(`{"Role": "arn:aws:iam::123456789012:role/replication", "Rules": [{"ID": "to-dst", "Status": "Enabled", "Filter": {"Prefix": "docs/"}, "Destination": {"Bucket": "arn:aws:s3:::%s"}}]}`, dst)
+	if err := PutBucketConfig(ctx, c, opt, bucket, ConfigReplication, repl); err != nil {
+		t.Logf("복제 저장 실패: %v", err)
+	} else if got := info(); len(got.Replication) != 1 || got.Replication[0].Prefix != "docs/" {
+		t.Errorf("복제 조회: %+v %+v", got.Replication, got.Sections[SecReplication])
+	} else {
+		text, _ := GetBucketConfig(ctx, c, opt, bucket, ConfigReplication)
+		t.Logf("복제 편집용 JSON:\n%s", text)
+		if err := PutBucketConfig(ctx, c, opt, bucket, ConfigReplication, ""); err != nil || len(info().Replication) != 0 {
+			t.Errorf("복제 삭제: %v", err)
+		} else {
+			t.Log("복제: OK")
+		}
+	}
+
+	// 인벤토리: 2개 저장 → 1개로 줄이면 빠진 ID가 지워져야 함
+	inv := func(ids ...string) string {
+		var parts []string
+		for _, id := range ids {
+			parts = append(parts, fmt.Sprintf(`{"Id": %q, "Destination": {"S3BucketDestination": {"Bucket": "arn:aws:s3:::%s", "Format": "CSV"}}}`, id, dst))
+		}
+		return `{"InventoryConfigurations": [` + strings.Join(parts, ",") + `]}`
+	}
+	if err := PutBucketConfig(ctx, c, opt, bucket, ConfigInventory, inv("daily-a", "daily-b")); err != nil {
+		t.Logf("인벤토리 저장 실패: %v", err)
+	} else if got := info(); len(got.Inventory) != 2 || !got.Inventory[0].Enabled || got.Inventory[0].Frequency != "Daily" {
+		t.Errorf("인벤토리 조회: %+v %+v", got.Inventory, got.Sections[SecInventory])
+	} else if err := PutBucketConfig(ctx, c, opt, bucket, ConfigInventory, inv("daily-b")); err != nil || len(info().Inventory) != 1 {
+		t.Errorf("인벤토리 줄이기: %v %+v", err, info().Inventory)
+	} else if err := PutBucketConfig(ctx, c, opt, bucket, ConfigInventory, ""); err != nil || len(info().Inventory) != 0 {
+		t.Errorf("인벤토리 모두 삭제: %v", err)
+	} else {
+		t.Log("인벤토리: OK")
+	}
+
+	// 서버에 보내기 전에 막아야 하는 값
+	if err := PutBucketConfig(ctx, c, opt, bucket, ConfigInventory, inv("x", "x")); err == nil {
+		t.Error("중복 Id가 허용됨")
+	}
+	if err := PutBucketConfig(ctx, c, opt, bucket, ConfigReplication, `{"Rules": [{"Status": "Enabled"}]}`); err == nil {
+		t.Error("대상 없는 복제 규칙이 허용됨")
+	}
+}

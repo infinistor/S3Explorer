@@ -16,6 +16,8 @@ const TITLES: Record<string, string> = {
   [ConfigKind.ConfigPolicy]: '버킷 정책',
   [ConfigKind.ConfigCORS]: 'CORS 규칙',
   [ConfigKind.ConfigLifecycle]: '수명 주기 규칙',
+  [ConfigKind.ConfigReplication]: '복제 규칙',
+  [ConfigKind.ConfigInventory]: '인벤토리 설정',
 };
 
 const HELP: Record<string, string> = {
@@ -24,6 +26,10 @@ const HELP: Record<string, string> = {
     'AWS CLI(get-bucket-cors)와 같은 형식입니다. 규칙마다 AllowedOrigins·AllowedMethods(GET, PUT, POST, DELETE, HEAD)가 필요합니다.',
   [ConfigKind.ConfigLifecycle]:
     'AWS CLI(get-bucket-lifecycle-configuration)와 같은 형식입니다. Filter를 비우면 버킷 전체에 적용됩니다.',
+  [ConfigKind.ConfigReplication]:
+    'AWS CLI(get-bucket-replication)와 같은 형식입니다. 원본·대상 버킷 모두 버전 관리가 켜져 있어야 합니다. Role(IAM 역할 ARN)이 필요하고, Filter·DeleteMarkerReplication·Priority를 비우면 기본값(전체 대상, 삭제 표시 복제 안 함, 순서대로)으로 채웁니다.',
+  [ConfigKind.ConfigInventory]:
+    '버킷의 인벤토리 설정 전체를 목록으로 편집합니다(설정마다 AWS CLI get-bucket-inventory-configuration 형식). 저장하면 목록의 설정은 저장되고 목록에서 뺀 Id는 삭제됩니다. IsEnabled·IncludedObjectVersions·Schedule을 비우면 사용·현재 버전·매일로 채웁니다.',
 };
 
 function example(kind: ConfigKind, bucket: string): string {
@@ -55,6 +61,43 @@ function example(kind: ConfigKind, bucket: string): string {
               AllowedHeaders: ['*'],
               ExposeHeaders: ['ETag'],
               MaxAgeSeconds: 3000,
+            },
+          ],
+        },
+        null,
+        2,
+      );
+    case ConfigKind.ConfigReplication:
+      return JSON.stringify(
+        {
+          Role: 'arn:aws:iam::123456789012:role/s3-replication',
+          Rules: [
+            {
+              ID: 'replicate-all',
+              Status: 'Enabled',
+              Priority: 1,
+              Filter: { Prefix: '' },
+              DeleteMarkerReplication: { Status: 'Disabled' },
+              Destination: { Bucket: 'arn:aws:s3:::destination-bucket', StorageClass: 'STANDARD' },
+            },
+          ],
+        },
+        null,
+        2,
+      );
+    case ConfigKind.ConfigInventory:
+      return JSON.stringify(
+        {
+          InventoryConfigurations: [
+            {
+              Id: 'daily-inventory',
+              IsEnabled: true,
+              IncludedObjectVersions: 'Current',
+              Schedule: { Frequency: 'Daily' },
+              Destination: {
+                S3BucketDestination: { Bucket: 'arn:aws:s3:::inventory-bucket', Format: 'CSV', Prefix: `inventory/${bucket}` },
+              },
+              OptionalFields: ['Size', 'LastModifiedDate', 'StorageClass', 'ETag'],
             },
           ],
         },

@@ -21,6 +21,10 @@ const (
 	ConfigPolicy    ConfigKind = "policy"
 	ConfigCORS      ConfigKind = "cors"
 	ConfigLifecycle ConfigKind = "lifecycle"
+	// 복제 규칙 (GetBucketReplication 형식)
+	ConfigReplication ConfigKind = "replication"
+	// 인벤토리 설정 전체 ({"InventoryConfigurations": [...]}). 저장 시 바뀐 설정은 저장, 빠진 ID는 삭제
+	ConfigInventory ConfigKind = "inventory"
 )
 
 // 편집 형식은 AWS CLI(`aws s3api get-bucket-cors` 등)의 출력과 같다.
@@ -31,6 +35,10 @@ type corsDocument struct {
 
 type lifecycleDocument struct {
 	Rules []types.LifecycleRule
+}
+
+type inventoryDocument struct {
+	InventoryConfigurations []types.InventoryConfiguration
 }
 
 // GetBucketConfig는 버킷 설정을 편집용 JSON으로 반환한다. 설정이 없으면 빈 문자열이다.
@@ -61,6 +69,24 @@ func GetBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options), b
 			return "", nil
 		}
 		v = lifecycleDocument{Rules: res.Rules}
+	case ConfigReplication:
+		res, err := c.GetBucketReplication(ctx, &s3.GetBucketReplicationInput{Bucket: aws.String(bucket)}, opt)
+		if err != nil {
+			return notConfigured(err)
+		}
+		if res.ReplicationConfiguration == nil || len(res.ReplicationConfiguration.Rules) == 0 {
+			return "", nil
+		}
+		v = res.ReplicationConfiguration
+	case ConfigInventory:
+		cfgs, err := listInventory(ctx, c, opt, bucket)
+		if err != nil {
+			return notConfigured(err)
+		}
+		if len(cfgs) == 0 {
+			return "", nil
+		}
+		v = inventoryDocument{InventoryConfigurations: cfgs}
 	default:
 		return "", fmt.Errorf("알 수 없는 설정 종류: %s", kind)
 	}
@@ -114,6 +140,25 @@ func PutBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options), b
 		_, err := c.PutBucketLifecycleConfiguration(ctx, &s3.PutBucketLifecycleConfigurationInput{Bucket: aws.String(bucket),
 			LifecycleConfiguration: &types.BucketLifecycleConfiguration{Rules: doc.Rules}}, opt)
 		return err
+	case ConfigReplication:
+		var doc types.ReplicationConfiguration
+		if err := decodeStrict(text, &doc, true); err != nil {
+			return err
+		}
+		if err := normalizeReplication(&doc); err != nil {
+			return err
+		}
+		_, err := c.PutBucketReplication(ctx, &s3.PutBucketReplicationInput{Bucket: aws.String(bucket), ReplicationConfiguration: &doc}, opt)
+		return err
+	case ConfigInventory:
+		var doc inventoryDocument
+		if err := decodeStrict(text, &doc, true); err != nil {
+			return err
+		}
+		if err := normalizeInventory(doc.InventoryConfigurations); err != nil {
+			return err
+		}
+		return saveInventory(ctx, c, opt, bucket, doc.InventoryConfigurations)
 	}
 	return fmt.Errorf("알 수 없는 설정 종류: %s", kind)
 }
@@ -128,6 +173,10 @@ func DeleteBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options)
 		_, err = c.DeleteBucketCors(ctx, &s3.DeleteBucketCorsInput{Bucket: aws.String(bucket)}, opt)
 	case ConfigLifecycle:
 		_, err = c.DeleteBucketLifecycle(ctx, &s3.DeleteBucketLifecycleInput{Bucket: aws.String(bucket)}, opt)
+	case ConfigReplication:
+		_, err = c.DeleteBucketReplication(ctx, &s3.DeleteBucketReplicationInput{Bucket: aws.String(bucket)}, opt)
+	case ConfigInventory:
+		err = saveInventory(ctx, c, opt, bucket, nil)
 	default:
 		return fmt.Errorf("알 수 없는 설정 종류: %s", kind)
 	}

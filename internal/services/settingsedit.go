@@ -81,3 +81,12 @@ func (s *ObjectService) SetObjectACL(ctx context.Context, profileID, bucket, key
 	}
 	return browser.Describe(objects.SetObjectACL(ctx, br.Client(), opt, bucket, key, acl))
 }
+
+// SetBucketLogging은 서버 액세스 로그를 켜거나(대상 버킷 지정) 끈다(대상 버킷 비움).
+func (s *ObjectService) SetBucketLogging(ctx context.Context, profileID, bucket string, l objects.BucketLogging) error {
+	br, opt, err := s.clientFor(ctx, profileID, bucket)
+	if err != nil {
+		return err
+	}
+	return browser.Describe(objects.PutBucketLogging(ctx, br.Client(), opt, bucket, l))
+}

@@ -7,7 +7,13 @@ import { ConfigKind, ObjectService, type BucketInfo } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatDate } from '../lib/format';
 import { BucketConfigModal, type BucketConfigTarget } from './dialogs/BucketConfigModal';
-import { BucketEncryptionModal, BucketObjectLockModal, BucketTagsModal, PublicAccessModal } from './dialogs/SettingsDialogs';
+import {
+  BucketEncryptionModal,
+  BucketLoggingModal,
+  BucketObjectLockModal,
+  BucketTagsModal,
+  PublicAccessModal,
+} from './dialogs/SettingsDialogs';
 import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, StatusNote, type Row } from './InfoParts';
 
 export interface BucketRef {
@@ -55,7 +61,7 @@ export function BucketInfoView({ target, refreshKey }: Props) {
   const [changing, setChanging] = useState(false);
   const [editing, setEditing] = useState<BucketConfigTarget | null>(null);
   // 입력 창으로 편집하는 항목
-  const [form, setForm] = useState<'encryption' | 'objectLock' | 'publicAccess' | 'tags' | null>(null);
+  const [form, setForm] = useState<'encryption' | 'objectLock' | 'publicAccess' | 'tags' | 'logging' | null>(null);
 
   useEffect(() => {
     setInfo(null);
@@ -252,6 +258,77 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             </Table>
           </Section>
 
+          <Section title="서버 액세스 로그" status={sec('logging')} action={formButton('logging', 'logging')}>
+            <KV
+              rows={[
+                ['대상 버킷', info.logging.targetBucket],
+                ['접두어', info.logging.targetPrefix || '(없음)'],
+              ]}
+            />
+          </Section>
+
+          <Section
+            title={`복제 규칙${info.replication?.length ? ` (${info.replication.length})` : ''}`}
+            status={sec('replication')}
+            action={editButton('replication', ConfigKind.ConfigReplication)}
+          >
+            <Stack gap={4}>
+              {info.replicationRole && <KV rows={[['역할', info.replicationRole]]} />}
+              <Table withTableBorder verticalSpacing={4} layout="fixed">
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>ID</Table.Th>
+                    <Table.Th w={70}>상태</Table.Th>
+                    <Table.Th>Prefix</Table.Th>
+                    <Table.Th>대상</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {(info.replication ?? []).map((r, i) => (
+                    <Table.Tr key={`${r.id}-${i}`}>
+                      <Table.Td style={{ wordBreak: 'break-all' }}>{r.id || '-'}</Table.Td>
+                      <Table.Td>{r.status === 'Enabled' ? '사용' : '사용 안 함'}</Table.Td>
+                      <Table.Td style={{ wordBreak: 'break-all' }}>{r.prefix || '(전체)'}</Table.Td>
+                      <Table.Td style={{ wordBreak: 'break-all' }}>
+                        {r.destination.replace(/^arn:aws:s3:::/, '')}
+                        {r.storageClass && ` (${r.storageClass})`}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Stack>
+          </Section>
+
+          <Section
+            title={`인벤토리${info.inventory?.length ? ` (${info.inventory.length})` : ''}`}
+            status={sec('inventory')}
+            action={editButton('inventory', ConfigKind.ConfigInventory)}
+          >
+            <Table withTableBorder verticalSpacing={4} layout="fixed">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>ID</Table.Th>
+                  <Table.Th w={70}>상태</Table.Th>
+                  <Table.Th>대상</Table.Th>
+                  <Table.Th w={110}>형식·주기</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {(info.inventory ?? []).map((r, i) => (
+                  <Table.Tr key={`${r.id}-${i}`}>
+                    <Table.Td style={{ wordBreak: 'break-all' }}>{r.id}</Table.Td>
+                    <Table.Td>{r.enabled ? '사용' : '사용 안 함'}</Table.Td>
+                    <Table.Td style={{ wordBreak: 'break-all' }}>{r.destination.replace(/^arn:aws:s3:::/, '')}</Table.Td>
+                    <Table.Td>
+                      {r.format} · {r.frequency === 'Weekly' ? '매주' : '매일'}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Section>
+
           <Section
             title={`CORS 규칙${info.cors?.length ? ` (${info.cors.length})` : ''}`}
             status={sec('cors')}
@@ -297,6 +374,9 @@ export function BucketInfoView({ target, refreshKey }: Props) {
       )}
       {info && form === 'encryption' && (
         <BucketEncryptionModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />
+      )}
+      {info && form === 'logging' && (
+        <BucketLoggingModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />
       )}
       {info && form === 'objectLock' && (
         <BucketObjectLockModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />

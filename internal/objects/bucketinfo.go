@@ -38,6 +38,9 @@ const (
 	SecPolicy       = "policy"
 	SecCORS         = "cors"
 	SecLifecycle    = "lifecycle"
+	SecLogging      = "logging"
+	SecReplication  = "replication"
+	SecInventory    = "inventory"
 )
 
 // SectionStatus는 설정 항목 하나의 조회 결과 상태다.
@@ -76,6 +79,33 @@ type CORSRule struct {
 	AllowedMethods []string `json:"allowedMethods"`
 }
 
+// BucketLogging은 서버 액세스 로그 설정이다.
+type BucketLogging struct {
+	TargetBucket string `json:"targetBucket"`
+	TargetPrefix string `json:"targetPrefix"`
+}
+
+// ReplicationRule은 복제 규칙의 요약이다.
+type ReplicationRule struct {
+	ID           string `json:"id"`
+	Status       string `json:"status"`
+	Priority     int32  `json:"priority"`
+	Prefix       string `json:"prefix"`
+	Destination  string `json:"destination"` // 대상 버킷 ARN 또는 이름
+	StorageClass string `json:"storageClass"`
+}
+
+// InventoryRule은 인벤토리 설정의 요약이다.
+type InventoryRule struct {
+	ID          string `json:"id"`
+	Enabled     bool   `json:"enabled"`
+	Destination string `json:"destination"` // 대상 버킷 ARN
+	Format      string `json:"format"`      // CSV / ORC / Parquet
+	Frequency   string `json:"frequency"`   // Daily / Weekly
+	Prefix      string `json:"prefix"`
+	Versions    string `json:"versions"` // All / Current
+}
+
 // BucketInfo는 버킷의 기본 설정 정보다.
 // 스토리지마다 지원하는 기능이 달라 항목별 조회 상태를 Sections에 따로 담는다.
 type BucketInfo struct {
@@ -100,6 +130,11 @@ type BucketInfo struct {
 	CORS         []CORSRule        `json:"cors"`
 	Lifecycle    []LifecycleRule   `json:"lifecycle"`
 
+	Logging         BucketLogging     `json:"logging"`
+	ReplicationRole string            `json:"replicationRole"`
+	Replication     []ReplicationRule `json:"replication"`
+	Inventory       []InventoryRule   `json:"inventory"`
+
 	Sections map[string]SectionStatus `json:"sections"`
 }
 
@@ -113,6 +148,7 @@ var notConfiguredCodes = map[string]bool{
 	"ServerSideEncryptionConfigurationNotFoundError": true,
 	"ObjectLockConfigurationNotFoundError":           true,
 	"NoSuchPublicAccessBlockConfiguration":           true,
+	"ReplicationConfigurationNotFoundError":          true,
 	// S3 호환 스토리지가 쓰는 코드
 	"NoSuchConfiguration":       true,
 	"NoSuchPolicyConfiguration": true,
@@ -148,12 +184,14 @@ var unsupportedCodes = map[string]bool{
 // 버킷 자체에 접근할 수 없는 경우(모든 항목 실패)도 오류 대신 Sections로 알린다.
 func GetBucketInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket string, describe func(error) error) BucketInfo {
 	info := BucketInfo{
-		Name:       bucket,
-		Encryption: []EncryptionRule{},
-		Tags:       []Tag{},
-		CORS:       []CORSRule{},
-		Lifecycle:  []LifecycleRule{},
-		Sections:   map[string]SectionStatus{},
+		Name:        bucket,
+		Encryption:  []EncryptionRule{},
+		Tags:        []Tag{},
+		CORS:        []CORSRule{},
+		Lifecycle:   []LifecycleRule{},
+		Replication: []ReplicationRule{},
+		Inventory:   []InventoryRule{},
+		Sections:    map[string]SectionStatus{},
 	}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -331,6 +369,70 @@ func GetBucketInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 		}, nil
 	})
 
+	run(SecLogging, func() (func() bool, error) {
+		res, err := c.GetBucketLogging(ctx, &s3.GetBucketLoggingInput{Bucket: aws.String(bucket)}, opt)
+		if err != nil {
+			return nil, err
+		}
+		return func() bool {
+			if res.LoggingEnabled == nil || aws.ToString(res.LoggingEnabled.TargetBucket) == "" {
+				return false
+			}
+			info.Logging = BucketLogging{
+				TargetBucket: aws.ToString(res.LoggingEnabled.TargetBucket),
+				TargetPrefix: aws.ToString(res.LoggingEnabled.TargetPrefix),
+			}
+			return true
+		}, nil
+	})
+
+	run(SecReplication, func() (func() bool, error) {
+		res, err := c.GetBucketReplication(ctx, &s3.GetBucketReplicationInput{Bucket: aws.String(bucket)}, opt)
+		if err != nil {
+			return nil, err
+		}
+		return func() bool {
+			cfg := res.ReplicationConfiguration
+			if cfg == nil || len(cfg.Rules) == 0 {
+				return false
+			}
+			info.ReplicationRole = aws.ToString(cfg.Role)
+			for _, r := range cfg.Rules {
+				rr := ReplicationRule{ID: aws.ToString(r.ID), Status: string(r.Status), Priority: aws.ToInt32(r.Priority), Prefix: replicationPrefix(r)}
+				if r.Destination != nil {
+					rr.Destination = aws.ToString(r.Destination.Bucket)
+					rr.StorageClass = string(r.Destination.StorageClass)
+				}
+				info.Replication = append(info.Replication, rr)
+			}
+			return true
+		}, nil
+	})
+
+	run(SecInventory, func() (func() bool, error) {
+		cfgs, err := listInventory(ctx, c, opt, bucket)
+		if err != nil {
+			return nil, err
+		}
+		return func() bool {
+			for _, ic := range cfgs {
+				ir := InventoryRule{ID: aws.ToString(ic.Id), Enabled: aws.ToBool(ic.IsEnabled), Versions: string(ic.IncludedObjectVersions)}
+				if d := ic.Destination; d != nil && d.S3BucketDestination != nil {
+					ir.Destination = aws.ToString(d.S3BucketDestination.Bucket)
+					ir.Format = string(d.S3BucketDestination.Format)
+				}
+				if ic.Schedule != nil {
+					ir.Frequency = string(ic.Schedule.Frequency)
+				}
+				if ic.Filter != nil {
+					ir.Prefix = aws.ToString(ic.Filter.Prefix)
+				}
+				info.Inventory = append(info.Inventory, ir)
+			}
+			return len(info.Inventory) > 0
+		}, nil
+	})
+
 	run(SecLifecycle, func() (func() bool, error) {
 		res, err := c.GetBucketLifecycleConfiguration(ctx, &s3.GetBucketLifecycleConfigurationInput{Bucket: aws.String(bucket)}, opt)
 		if err != nil {
@@ -368,6 +470,35 @@ func classify(err error, describe func(error) error) SectionStatus {
 		}
 	}
 	return SectionStatus{State: SectionError, Message: describe(err).Error()}
+}
+
+func replicationPrefix(r types.ReplicationRule) string {
+	if r.Filter != nil {
+		if r.Filter.Prefix != nil {
+			return aws.ToString(r.Filter.Prefix)
+		}
+		if r.Filter.And != nil {
+			return aws.ToString(r.Filter.And.Prefix)
+		}
+	}
+	return aws.ToString(r.Prefix)
+}
+
+// listInventory는 버킷의 인벤토리 설정을 모두 읽는다 (페이지를 이어서).
+func listInventory(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket string) ([]types.InventoryConfiguration, error) {
+	var out []types.InventoryConfiguration
+	var token *string
+	for {
+		res, err := c.ListBucketInventoryConfigurations(ctx, &s3.ListBucketInventoryConfigurationsInput{Bucket: aws.String(bucket), ContinuationToken: token}, opt)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, res.InventoryConfigurationList...)
+		if !aws.ToBool(res.IsTruncated) || res.NextContinuationToken == nil {
+			return out, nil
+		}
+		token = res.NextContinuationToken
+	}
 }
 
 func lifecyclePrefix(r types.LifecycleRule) string {

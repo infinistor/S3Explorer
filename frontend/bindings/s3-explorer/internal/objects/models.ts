@@ -42,7 +42,19 @@ export interface BucketInfo {
     "policy": string;
     "cors": CORSRule[] | null;
     "lifecycle": LifecycleRule[] | null;
+    "logging": BucketLogging;
+    "replicationRole": string;
+    "replication": ReplicationRule[] | null;
+    "inventory": InventoryRule[] | null;
     "sections": { [_ in string]?: SectionStatus } | null;
+}
+
+/**
+ * BucketLogging은 서버 액세스 로그 설정이다.
+ */
+export interface BucketLogging {
+    "targetBucket": string;
+    "targetPrefix": string;
 }
 
 /**
@@ -73,6 +85,16 @@ export enum ConfigKind {
     ConfigPolicy = "policy",
     ConfigCORS = "cors",
     ConfigLifecycle = "lifecycle",
+
+    /**
+     * 복제 규칙 (GetBucketReplication 형식)
+     */
+    ConfigReplication = "replication",
+
+    /**
+     * 인벤토리 설정 전체 ({"InventoryConfigurations": [...]}). 저장 시 바뀐 설정은 저장, 빠진 ID는 삭제
+     */
+    ConfigInventory = "inventory",
 };
 
 /**
@@ -116,6 +138,35 @@ export interface EncryptionRule {
 export interface Grant {
     "grantee": string;
     "permission": string;
+}
+
+/**
+ * InventoryRule은 인벤토리 설정의 요약이다.
+ */
+export interface InventoryRule {
+    "id": string;
+    "enabled": boolean;
+
+    /**
+     * 대상 버킷 ARN
+     */
+    "destination": string;
+
+    /**
+     * CSV / ORC / Parquet
+     */
+    "format": string;
+
+    /**
+     * Daily / Weekly
+     */
+    "frequency": string;
+    "prefix": string;
+
+    /**
+     * All / Current
+     */
+    "versions": string;
 }
 
 /**
@@ -265,6 +316,22 @@ export interface PublicAccessBlock {
     "ignorePublicAcls": boolean;
     "blockPublicPolicy": boolean;
     "restrictPublicBuckets": boolean;
+}
+
+/**
+ * ReplicationRule은 복제 규칙의 요약이다.
+ */
+export interface ReplicationRule {
+    "id": string;
+    "status": string;
+    "priority": number;
+    "prefix": string;
+
+    /**
+     * 대상 버킷 ARN 또는 이름
+     */
+    "destination": string;
+    "storageClass": string;
 }
 
 /**
