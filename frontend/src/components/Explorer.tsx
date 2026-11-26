@@ -165,6 +165,26 @@ function ExplorerView({ location }: { location: Location }) {
     ['F5', reload],
   ]);
 
+  // 마우스 뒤로(button 3)·앞으로(button 4) 버튼. WebView 자체 기록 이동은 막는다.
+  useEffect(() => {
+    const isNav = (e: MouseEvent) => e.button === 3 || e.button === 4;
+    const block = (e: MouseEvent) => {
+      if (isNav(e)) e.preventDefault();
+    };
+    const onUp = (e: MouseEvent) => {
+      if (!isNav(e)) return;
+      e.preventDefault();
+      if (e.button === 3) goBack();
+      else goForward();
+    };
+    window.addEventListener('mousedown', block);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousedown', block);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [goBack, goForward]);
+
   const profile = profiles.find((p) => p.id === location.profileId);
   const isBucketList = !location.bucket;
 
@@ -278,12 +298,12 @@ function ExplorerView({ location }: { location: Location }) {
   return (
     <Stack h="100%" gap="xs">
       <Group gap="xs" wrap="nowrap">
-        <Tooltip label="뒤로 (Alt+←)">
+        <Tooltip label="뒤로 (Alt+← · 마우스 뒤로 버튼)">
           <ActionIcon variant="default" size="lg" onClick={goBack} disabled={back.length === 0} aria-label="뒤로">
             <IconArrowLeft size={18} />
           </ActionIcon>
         </Tooltip>
-        <Tooltip label="앞으로 (Alt+→)">
+        <Tooltip label="앞으로 (Alt+→ · 마우스 앞으로 버튼)">
           <ActionIcon
             variant="default"
             size="lg"
