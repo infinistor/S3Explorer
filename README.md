@@ -1,106 +1,129 @@
 # S3 Explorer
 
-AWS S3와 S3 호환 스토리지를 탐색·관리하는 데스크톱 앱입니다.
-Go + [Wails v3](https://v3.wails.io/) + React + [Mantine](https://mantine.dev/)으로 만듭니다.
+AWS S3와 S3 호환 스토리지의 버킷·파일을 탐색하고 관리하는 데스크톱 앱입니다.
+Windows 탐색기처럼 폴더를 오가며 파일을 올리고 내려받고, 버킷 설정까지 한 화면에서 다룹니다.
 
-- 대상 OS: Windows 10/11, Rocky Linux 10 이상
-- 개발 계획: [docs/PLAN.md](docs/PLAN.md)
+- 지원 OS: Windows 10/11, Rocky Linux 10 이상
+- 개발 안내는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를 참고하세요.
 
-## 개발 환경
+## 설치와 실행
 
-| 도구 | 버전 |
-|---|---|
-| Go | 1.26.10 이상 (현재 1.27.4로 개발) |
-| Wails CLI | v3.1.0 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`) |
-| Node.js / npm | 22 이상 |
-| Docker | Linux(Rocky 10) 빌드 |
+설치 과정이 없습니다. 실행 파일 하나를 원하는 곳에 두고 실행합니다.
+업데이트할 때는 새 파일로 바꾸기만 하면 되고, 연결 정보와 설정은 그대로 유지됩니다.
+앱 버전은 창 위쪽에 표시됩니다(예: `v1.0.0-23-24ed2925`).
 
-설치 후 `wails3 doctor`로 환경을 점검합니다.
+### Windows
 
-## 자주 쓰는 명령
+- 받은 `S3Explorer-<버전>.exe`를 실행합니다.
+- WebView2 런타임이 필요합니다. Windows 11과 업데이트된 Windows 10에는 기본으로 들어 있습니다.
+- 처음 실행할 때 SmartScreen 경고가 뜨면 [추가 정보] → [실행]을 누릅니다.
 
-```sh
-wails3 dev        # 개발 모드 (프론트·Go 핫 리로드)
-wails3 build      # 릴리스 빌드 → bin/s3-explorer.exe (버전은 git에서 자동 계산)
-wails3 generate bindings -clean=true -ts -i   # Go 서비스 변경 후 TS 바인딩만 다시 생성
-```
+### Rocky Linux 10
 
-## 릴리스 빌드와 배포
-
-배포는 수동으로 합니다. 설치 파일 없이 exe 하나를 나눠 줍니다.
-
-1. 커밋되지 않은 변경이 없는지 확인합니다. 버전은 현재 커밋을 기준으로 계산되므로, 커밋하지 않은 변경은 버전에 드러나지 않습니다.
-2. `wails3 build`를 실행합니다. 결과물은 `bin/s3-explorer.exe`입니다.
-3. 받는 사람이 구분하기 쉽게 버전을 붙여 이름을 바꿉니다(예: `S3Explorer-v1.0.0-4-141b59c5.exe`). 그런 다음 사내 공유 폴더 등에 올립니다.
-
-- 버전 형식: `v<기준 버전>-<커밋 수>-<커밋 해시 8자리>`. 앱 상단에 표시됩니다.
-- 기준 버전을 올릴 때는 `Taskfile.yml`의 `VERSION_BASE`와 `build/config.yml`의 `info.version`을 함께 바꿉니다. `build/windows/info.json`에도 반영해야 exe 파일 속성에 나타납니다.
-- 사용자는 exe를 실행하기만 하면 됩니다. 업데이트할 때는 새 exe로 덮어씁니다. 설정과 연결 정보는 다른 폴더에 있어서 유지됩니다.
-- 실행하려면 WebView2 런타임이 있어야 합니다(Windows 11, 업데이트된 Windows 10에는 기본 포함).
-- 인터넷에서 받은 서명 없는 exe는 처음 실행할 때 SmartScreen 경고가 뜰 수 있습니다. [추가 정보] → [실행]을 누르면 됩니다.
-
-## Linux(Rocky 10) 빌드와 배포
-
-Linux용 실행 파일은 Docker 컨테이너(Rocky 10 + EPEL)에서 빌드합니다. Windows PC에서도 Docker만 있으면 됩니다.
-
-```sh
-wails3 task build:rocky10    # 결과물: bin/linux/s3-explorer
-```
-
-- 빌드 이미지는 [build/rocky10/Dockerfile](build/rocky10/Dockerfile)에 있습니다. 처음 빌드할 때 이미지를 만드느라 몇 분 걸립니다.
-- 원본 폴더를 읽기 전용으로 컨테이너에 연결하고, 컨테이너 안에서 복사해 빌드합니다. Windows에서 설치한 `node_modules`는 쓰지 않고 새로 설치합니다.
-- 버전은 Windows 빌드와 같은 방식(`v1.0.0-<커밋 수>-<해시>`)으로 붙습니다.
-
-### 사용자 PC 설치 (Rocky Linux 10 데스크톱)
-
-화면 엔진(WebKitGTK 6.0)이 EPEL 저장소에만 있어서, 처음 한 번 EPEL을 켜고 필요한 패키지를 설치해야 합니다.
+화면 엔진(WebKitGTK 6.0)이 EPEL 저장소에 있어서, 처음 한 번 EPEL을 켜고 필요한 패키지를 설치합니다.
 
 ```sh
 sudo dnf install epel-release
 sudo dnf install gtk4 webkitgtk6.0
 
-chmod +x s3-explorer-v1.0.0-5-3d712462
-./s3-explorer-v1.0.0-5-3d712462
+chmod +x s3-explorer-<버전>
+./s3-explorer-<버전>
 ```
 
-- 실행 파일은 원하는 위치(예: `~/bin`)에 두고 실행합니다. 업데이트할 때는 새 파일로 바꿉니다.
-- 설정과 연결 정보는 `~/.config/S3Explorer/`에 저장됩니다.
-- Secret Key는 GNOME 키링(Secret Service)에 저장됩니다. 키링이 없으면 앱을 실행하는 동안만 메모리에 보관하며, 앱이 이를 안내합니다.
-- NVIDIA 그래픽 카드에서 창이 비어 보이면 `WEBKIT_DISABLE_DMABUF_RENDERER=1 ./s3-explorer-...`로 실행합니다. 보통은 앱이 자동으로 처리합니다.
+- Secret Key는 GNOME 키링에 저장됩니다. 키링을 쓸 수 없으면 앱을 실행하는 동안만 기억하며, 앱이 이를 알려 줍니다.
+- NVIDIA 그래픽 카드에서 창이 비어 보이면 `WEBKIT_DISABLE_DMABUF_RENDERER=1 ./s3-explorer-<버전>`으로 실행합니다. 보통은 앱이 자동으로 처리합니다.
 
-## 테스트
+## 연결 추가
 
-`go test ./...`는 단위 테스트만 실행합니다. 실제 S3 호환 서버(path-style)를 대상으로 하는 통합 테스트는
-아래 세 환경 변수를 모두 줄 때만 실행됩니다. 테스트는 이름이 `it-`로 시작하는 버킷을 만들고 끝나면 지웁니다.
+왼쪽 사이드바의 [새 연결]을 눌러 접속 정보를 입력하고 [연결 테스트]로 확인한 뒤 저장합니다.
+연결을 누르면 오른쪽에 버킷 목록이 나옵니다. 연결 이름 옆 메뉴(⋯)에서 [편집]·[삭제]를 고를 수 있습니다.
 
-```sh
-S3E_TEST_ENDPOINT=http://<서버>:<포트> S3E_TEST_ACCESS_KEY=<키> S3E_TEST_SECRET_KEY=<비밀 키> go test ./...
+| 항목 | 설명 |
+|---|---|
+| 유형 | AWS S3 또는 S3 호환 스토리지 |
+| Endpoint URL | `http://` 또는 `https://`를 포함한 주소. AWS S3는 비워 두면 됩니다 |
+| Region | 호환 스토리지는 보통 `us-east-1` 등 아무 값이나 넣습니다 |
+| Path-style 주소 사용 | `host/버킷/키` 형식으로 요청합니다. 대부분의 호환 스토리지는 켜야 합니다 |
+| 인증 | Access Key·Secret Key 입력, 또는 AWS 프로필(`~/.aws/credentials`) 선택 |
+| 사용자 CA 인증서 | 사내 CA로 서명된 HTTPS 주소에 연결할 때 PEM 파일을 지정합니다 |
+| TLS 인증서 검증 건너뛰기 | 자체 서명 인증서용입니다. 보안상 권장하지 않습니다 |
+| 프록시 | 환경 변수(`HTTPS_PROXY` 등) / 사용 안 함 / 직접 지정 |
+| 요청 체크섬 | 기본값은 "필요할 때만"입니다. 업로드가 실패하는 호환 스토리지는 이 값을 유지하세요 |
 
-# 대용량 단일 파일 왕복 테스트 (오래 걸림, 파일 경로 지정 시에만 실행)
-S3E_TEST_ENDPOINT=... S3E_TEST_ACCESS_KEY=... S3E_TEST_SECRET_KEY=... S3E_LARGE_FILE=D:\big.bin go test -run TestLargeFile -timeout 2h ./internal/transfer/
-```
+## 탐색
 
-## 설정 저장 위치
+- 버킷이나 폴더를 두 번 누르면 들어갑니다. 위쪽 경로를 눌러 상위로 바로 갈 수 있습니다.
+- 목록은 이름·크기·수정일·스토리지 클래스로 정렬하고, 필터 칸으로 현재 폴더 안에서 이름을 찾을 수 있습니다.
+- 파일이 아주 많은 폴더는 1,000개씩 이어서 불러옵니다. 불러오는 도중 [중지]로 멈추고 [이어서 불러오기]로 계속할 수 있습니다.
+- 항목을 고르고 [상세 정보]를 켜면 오른쪽(또는 아래)에 버킷·파일 정보가 나옵니다.
+- **탭**: 여러 위치를 탭으로 열어 둘 수 있습니다. 버킷·폴더 우클릭 → [새 탭에서 열기], 또는 사이드바 연결을 가운데 버튼으로 누릅니다.
 
-앱 설정(전송 병렬 수·파트 크기 등)은 `%AppData%\S3Explorer\settings.json`에,
-연결 프로필은 `%AppData%\S3Explorer\profiles.json`(Linux: `~/.config/S3Explorer/profiles.json`)에,
-Secret Key는 OS 키체인(Windows 자격 증명 관리자, 항목 이름 `S3 Explorer`)에 저장됩니다.
+### 단축키
 
-## 디렉터리 구조
+| 키 | 동작 |
+|---|---|
+| Alt+← / Alt+→ (마우스 뒤로/앞으로 버튼) | 뒤로 / 앞으로 |
+| Alt+↑ | 상위 폴더 |
+| F5 | 새로고침 |
+| Ctrl+클릭 / Shift+클릭 / Ctrl+A | 여러 항목 선택 |
+| Delete | 선택 항목 삭제 |
+| F2 | 이름 바꾸기 |
+| Ctrl+T / Ctrl+W | 새 탭 / 탭 닫기 |
+| Ctrl+Tab / Ctrl+Shift+Tab | 다음 탭 / 이전 탭 |
 
-```
-main.go                 앱 생성, 서비스 등록, 창 생성
-internal/services/      프론트에 노출되는 Wails 서비스 (Wails 의존은 여기까지만)
-internal/profile/       연결 프로필 저장(JSON) + Secret Key(OS 키체인)
-internal/s3client/      프로필 → aws-sdk-go-v2 S3 클라이언트 (endpoint, path-style, TLS, 프록시, 체크섬)
-internal/browser/       버킷·객체 목록, HeadObject, 미완료 멀티파트, 오류 메시지 변환
-internal/transfer/      업로드·다운로드·복사·이동·삭제 작업 큐 (폴더 펼치기, 멀티파트, 충돌 처리, 취소·재시도, 진행률)
-internal/objects/       서버 측 복사(5GB 초과 멀티파트), 메타데이터·태그, Presigned URL, 폴더·버킷 생성/삭제, 버킷·객체 정보, 버전 관리
-internal/reqlog/        S3 요청 로그 (SDK 미들웨어, 최근 2,000건 메모리 보관)
-internal/settings/      앱 설정 저장 (settings.json)
-internal/buildinfo/     앱 이름·버전
-frontend/               React + TypeScript + Mantine
-frontend/bindings/      Go 서비스에서 자동 생성된 TS 바인딩 (직접 수정 금지)
-build/                  Taskfile, 아이콘, 플랫폼별 빌드 설정 (rocky10/: Linux 빌드 컨테이너)
-docs/                   계획·설계 문서
-```
+## 파일 올리기·내려받기
+
+- **업로드**: [업로드] → [파일 업로드…]·[폴더 업로드…], 또는 파일·폴더를 창에 끌어다 놓습니다. 확인 창 없이 바로 시작합니다.
+- **다운로드**: 항목을 고르고 [다운로드]를 누른 뒤 저장할 폴더를 고릅니다. 폴더는 안의 파일까지 모두 받습니다.
+- 진행 상황은 아래쪽 전송 패널에 나옵니다. 속도·남은 시간을 보여 주고, 취소하거나 실패한 항목을 다시 시도할 수 있습니다.
+- 큰 파일은 여러 조각으로 나눠 동시에 보냅니다. 받는 중인 파일은 `.s3x-partial` 임시 파일로 받았다가 끝나면 원래 이름으로 바꿉니다.
+- 전송 중에 창을 닫으면 한 번 더 확인합니다.
+
+## 파일·폴더 관리
+
+도구 모음의 [작업] 메뉴나 항목 우클릭 메뉴에서 씁니다.
+
+- 새 폴더, 이름 바꾸기, 복사·이동(같은 연결 안의 다른 버킷으로도 가능), 삭제(폴더는 안의 파일까지)
+- 객체 정보: 메타데이터·태그·스토리지 클래스·암호화·객체 잠금·ACL을 보고 칸마다 [편집]으로 바꿉니다.
+- 공유 URL 만들기: 15분~7일 동안 쓸 수 있는 다운로드 주소(Presigned URL)를 만들어 복사합니다.
+- 스토리지 클래스 변경: 파일이나 폴더 전체의 클래스를 바꿉니다. GLACIER·DEEP_ARCHIVE는 나중에 복원해야 읽을 수 있다는 점에 주의하세요.
+- S3 URI 복사
+
+### 버전 관리
+
+버전 관리가 켜진 버킷에서 쓸 수 있습니다.
+
+- **버전 기록…**: 파일의 이전 버전을 보고, 특정 버전을 내려받거나 그 버전으로 되돌리거나 영구 삭제합니다.
+- **삭제된 항목…**: 현재 위치 아래에서 지워진 파일을 찾아 골라서 되살립니다.
+
+## 버킷 관리
+
+- 버킷 목록에서 [버킷 만들기]로 만들고, 우클릭 → [버킷 삭제…]로 지웁니다. 비어 있지 않은 버킷은 먼저 비우라고 안내합니다.
+- 버킷을 고르고 상세 정보를 열면 설정을 보고 바꿀 수 있습니다.
+  - 버전 관리 켜기·일시 중지, 기본 암호화, 객체 잠금, 퍼블릭 액세스 차단, 태그
+  - 수명 주기·복제·인벤토리·CORS 규칙: 목록 창에서 규칙을 추가·수정·삭제합니다.
+  - 버킷 정책: JSON으로 편집합니다(AWS CLI 출력과 같은 형식, 저장 전에 형식을 검사).
+  - 서버 액세스 로그
+- [미완료 업로드]: 중간에 멈춘 멀티파트 업로드를 찾아 정리합니다. 남겨 두면 저장 공간을 차지합니다.
+- 스토리지가 지원하지 않는 설정은 "설정 안 됨"으로 보이거나, 저장할 때 지원하지 않는다고 알려 줍니다.
+
+## 설정과 요청 로그
+
+창 오른쪽 위의 [설정]에서 다음을 고릅니다.
+
+- 동시에 전송할 파일 수, 파일당 동시 파트 수, 파트 크기
+- 같은 이름이 이미 있을 때: 덮어쓰기 / 건너뛰기 / 이름 바꿔 저장(`파일 (1).txt`). 업로드는 이 방식으로 바로 올리고, 다운로드·복사·이동 창에서는 처음 선택된 값이 됩니다.
+- 상세 정보 위치: 오른쪽 / 아래
+
+[요청 로그]는 앱이 보낸 S3 요청과 응답(상태·오류 코드·헤더)을 최근 2,000건까지 보여 줍니다. 연결 문제를 확인할 때 씁니다.
+서명·키 같은 민감한 값은 가려서 표시하고, 앱을 닫으면 지워집니다.
+
+## 저장 위치
+
+| 내용 | Windows | Linux |
+|---|---|---|
+| 연결 정보 | `%AppData%\S3Explorer\profiles.json` | `~/.config/S3Explorer/profiles.json` |
+| 앱 설정 | `%AppData%\S3Explorer\settings.json` | `~/.config/S3Explorer/settings.json` |
+| Secret Key | 자격 증명 관리자 (항목 이름 `S3 Explorer:…`) | GNOME 키링 |
+
+다른 PC로 옮길 때는 두 파일을 복사한 뒤 각 연결의 Secret Key를 다시 입력합니다.
