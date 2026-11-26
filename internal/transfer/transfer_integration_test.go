@@ -22,9 +22,7 @@ import (
 	"s3-explorer/internal/settings"
 )
 
-// 로컬 S3 호환 서버가 필요하다.
-//
-//	S3E_TEST_ENDPOINT=http://localhost:8333 go test ./internal/transfer/
+// S3 호환 서버가 필요하다. 접속 정보는 testTarget 참고.
 type env struct {
 	t       *testing.T
 	client  *s3.Client
@@ -36,14 +34,10 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	endpoint := os.Getenv("S3E_TEST_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("S3E_TEST_ENDPOINT가 없어 통합 테스트를 건너뜀")
-	}
-	p := profile.Profile{Name: "it", Kind: profile.KindCompatible, Endpoint: endpoint, PathStyle: true,
-		AccessKeyID: envOr("S3E_TEST_ACCESS_KEY", "s3explorer-dev")}
+	endpoint, ak, sk := testTarget(t)
+	p := profile.Profile{Name: "it", Kind: profile.KindCompatible, Endpoint: endpoint, PathStyle: true, AccessKeyID: ak}
 	p.Normalize()
-	c, err := s3client.New(context.Background(), p, envOr("S3E_TEST_SECRET_KEY", "s3explorer-dev-secret"))
+	c, err := s3client.New(context.Background(), p, sk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,11 +62,23 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-func envOr(k, def string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
+// testTarget은 통합 테스트 대상 S3 호환 서버(path-style)의 주소와 키다.
+// 세 환경 변수가 모두 있을 때만 실행한다.
+//
+//	S3E_TEST_ENDPOINT    예: http://192.168.0.10:8080
+//	S3E_TEST_ACCESS_KEY
+//	S3E_TEST_SECRET_KEY
+//
+// 테스트는 이름이 it-로 시작하는 버킷을 만들고 끝나면 지운다.
+func testTarget(t *testing.T) (endpoint, accessKey, secretKey string) {
+	t.Helper()
+	endpoint = os.Getenv("S3E_TEST_ENDPOINT")
+	accessKey = os.Getenv("S3E_TEST_ACCESS_KEY")
+	secretKey = os.Getenv("S3E_TEST_SECRET_KEY")
+	if endpoint == "" || accessKey == "" || secretKey == "" {
+		t.Skip("S3E_TEST_ENDPOINT·S3E_TEST_ACCESS_KEY·S3E_TEST_SECRET_KEY가 없어 통합 테스트를 건너뜀")
 	}
-	return def
+	return endpoint, accessKey, secretKey
 }
 
 func (e *env) emptyBucket() {

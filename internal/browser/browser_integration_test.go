@@ -15,20 +15,28 @@ import (
 	"s3-explorer/internal/s3client"
 )
 
-// 로컬 S3 호환 서버가 필요하다. 예:
+// testTarget은 통합 테스트 대상 S3 호환 서버(path-style)의 주소와 키다.
+// 세 환경 변수가 모두 있을 때만 실행한다.
 //
-//	docker compose -f dev/s3/compose.yaml up -d
-//	S3E_TEST_ENDPOINT=http://localhost:8333 go test ./internal/browser/
+//	S3E_TEST_ENDPOINT    예: http://192.168.0.10:8080
+//	S3E_TEST_ACCESS_KEY
+//	S3E_TEST_SECRET_KEY
 //
-// 접속 키는 dev/s3/s3.json의 테스트 값을 기본으로 쓴다.
+// 테스트는 이름이 it-로 시작하는 버킷을 만들고 끝나면 지운다.
+func testTarget(t *testing.T) (endpoint, accessKey, secretKey string) {
+	t.Helper()
+	endpoint = os.Getenv("S3E_TEST_ENDPOINT")
+	accessKey = os.Getenv("S3E_TEST_ACCESS_KEY")
+	secretKey = os.Getenv("S3E_TEST_SECRET_KEY")
+	if endpoint == "" || accessKey == "" || secretKey == "" {
+		t.Skip("S3E_TEST_ENDPOINT·S3E_TEST_ACCESS_KEY·S3E_TEST_SECRET_KEY가 없어 통합 테스트를 건너뜀")
+	}
+	return endpoint, accessKey, secretKey
+}
+
 func testClient(t *testing.T) *s3.Client {
 	t.Helper()
-	endpoint := os.Getenv("S3E_TEST_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("S3E_TEST_ENDPOINT가 없어 통합 테스트를 건너뜀")
-	}
-	ak := envOr("S3E_TEST_ACCESS_KEY", "s3explorer-dev")
-	sk := envOr("S3E_TEST_SECRET_KEY", "s3explorer-dev-secret")
+	endpoint, ak, sk := testTarget(t)
 	p := profile.Profile{Name: "it", Kind: profile.KindCompatible, Endpoint: endpoint, PathStyle: true, AccessKeyID: ak}
 	p.Normalize()
 	c, err := s3client.New(context.Background(), p, sk)
@@ -36,13 +44,6 @@ func testClient(t *testing.T) *s3.Client {
 		t.Fatal(err)
 	}
 	return c
-}
-
-func envOr(k, def string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
-	}
-	return def
 }
 
 func TestBrowserIntegration(t *testing.T) {

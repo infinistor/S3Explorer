@@ -25,7 +25,7 @@
 | 목록 가상 스크롤 | TanStack Virtual | 10만 행 이상 |
 | 상태 관리 | Zustand | |
 | 자격 증명 저장 | `zalando/go-keyring` | Windows 자격 증명 관리자 / Linux Secret Service |
-| 테스트용 S3 | SeaweedFS (Docker) | 통합 테스트·로컬 개발. MinIO는 공식 Docker 이미지 배포가 중단됨 |
+| 테스트용 S3 | SeaweedFS (Docker) | 개발 중 통합 테스트·로컬 확인에 사용. MinIO는 공식 Docker 이미지 배포가 중단됨. M6 이후 저장소에서 제거(`dev/s3`, `dev/seed`) — 통합 테스트는 `S3E_TEST_*` 환경 변수로 지정한 서버를 대상으로 실행 |
 
 ### Wails v3에서 활용할 기능
 
@@ -139,7 +139,7 @@ s3-explorer/
 - [x] `wails3 init`으로 React(TS) 템플릿 생성, 모바일(Android/iOS) 빌드 파일 제거
 - [x] React 19.2 이상으로 업그레이드, Mantine 9 설치·테마(라이트/다크) 설정
 - [x] git 저장소 초기화, `.gitignore`, `.gitattributes`(LF 고정)
-- [x] 로컬 테스트용 S3 서버 `docker compose` (MinIO 공식 이미지 배포 중단으로 SeaweedFS 사용)
+- [x] 로컬 테스트용 S3 서버 `docker compose` (MinIO 공식 이미지 배포 중단으로 SeaweedFS 사용, M6 이후 제거)
 
 완료 기준: Windows에서 빈 창이 뜨고, Go 서비스 메서드 하나를 프론트에서 호출할 수 있다. → **완료 (2026-11-24)**
 
@@ -166,7 +166,7 @@ s3-explorer/
 
 테스트 도구:
 
-- `go run ./dev/seed`: 로컬 S3에 테스트 데이터(10만 개 포함) 생성
+- `go run ./dev/seed`: 로컬 S3에 테스트 데이터(10만 개 포함) 생성 (M6 이후 제거)
 - `S3EXPLORER_WEBVIEW_DEBUG_PORT=9229`: 이 환경 변수를 주고 실행하면 WebView2 원격 디버깅 포트가 열려 화면 자동 테스트(CDP)가 가능
 
 ### M2. 전송
@@ -349,7 +349,7 @@ UI 라이브러리는 버튼, 대화상자, 메뉴, 트리, 테이블 같은 화
 ## 7. 테스트 전략
 
 - **Go 단위 테스트**: 전송 큐, 경로/키 변환, 프로필 저장 (Wails 없이 실행)
-- **Go 통합 테스트**: SeaweedFS 컨테이너(testcontainers-go)를 대상으로 목록·업로드·다운로드·삭제. HTTP와 path-style 조합 포함
+- **Go 통합 테스트**: `S3E_TEST_ENDPOINT`·`S3E_TEST_ACCESS_KEY`·`S3E_TEST_SECRET_KEY`로 지정한 S3 호환 서버(path-style)를 대상으로 목록·업로드·다운로드·삭제 등. 환경 변수가 없으면 건너뜀
 - **호환성 테스트**: AWS S3 실계정, 사내 S3 호환 스토리지(HTTP/HTTPS)
 - **프론트 테스트**: Vitest (스토어, 유틸)
 - **수동 확인 매트릭스**: Windows 10, Windows 11, Rocky 10

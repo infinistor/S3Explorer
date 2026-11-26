@@ -13,7 +13,7 @@ Go + [Wails v3](https://v3.wails.io/) + React + [Mantine](https://mantine.dev/)�
 | Go | 1.26.10 이상 (현재 1.27.4로 개발) |
 | Wails CLI | v3.1.0 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`) |
 | Node.js / npm | 22 이상 |
-| Docker | 로컬 테스트용 S3 서버 실행 |
+| Docker | Linux(Rocky 10) 빌드 |
 
 설치 후 `wails3 doctor`로 환경을 점검합니다.
 
@@ -68,24 +68,21 @@ chmod +x s3-explorer-v1.0.0-5-3d712462
 - Secret Key는 GNOME 키링(Secret Service)에 저장됩니다. 키링이 없으면 앱을 실행하는 동안만 메모리에 보관하며, 앱이 이를 안내합니다.
 - NVIDIA 그래픽 카드에서 창이 비어 보이면 `WEBKIT_DISABLE_DMABUF_RENDERER=1 ./s3-explorer-...`로 실행합니다. 보통은 앱이 자동으로 처리합니다.
 
-## 로컬 테스트용 S3 서버
+## 테스트
 
-SeaweedFS를 Docker로 띄웁니다. 접속 정보는 [dev/s3/compose.yaml](dev/s3/compose.yaml) 상단 주석을 참고하세요.
+`go test ./...`는 단위 테스트만 실행합니다. 실제 S3 호환 서버(path-style)를 대상으로 하는 통합 테스트는
+아래 세 환경 변수를 모두 줄 때만 실행됩니다. 테스트는 이름이 `it-`로 시작하는 버킷을 만들고 끝나면 지웁니다.
 
 ```sh
-docker compose -f dev/s3/compose.yaml up -d
-docker compose -f dev/s3/compose.yaml down
-go run ./dev/seed                                  # 테스트 데이터 생성 (large/ 아래 10만 개 포함)
-go run ./dev/seed -bucket empty-bucket -incomplete 3   # 미완료 멀티파트 업로드 3개 생성 (정리 화면 확인용)
-S3E_TEST_ENDPOINT=http://localhost:8333 go test ./...   # 통합 테스트 포함 실행
+S3E_TEST_ENDPOINT=http://<서버>:<포트> S3E_TEST_ACCESS_KEY=<키> S3E_TEST_SECRET_KEY=<비밀 키> go test ./...
 
 # 대용량 단일 파일 왕복 테스트 (오래 걸림, 파일 경로 지정 시에만 실행)
-S3E_TEST_ENDPOINT=http://localhost:8333 S3E_LARGE_FILE=D:\big.bin go test -run TestLargeFile -timeout 2h ./internal/transfer/
+S3E_TEST_ENDPOINT=... S3E_TEST_ACCESS_KEY=... S3E_TEST_SECRET_KEY=... S3E_LARGE_FILE=D:\big.bin go test -run TestLargeFile -timeout 2h ./internal/transfer/
 ```
 
-C 드라이브 여유가 적으면 Docker 볼륨 대신 다른 드라이브를 데이터 경로로 지정한 서버를 따로 띄워 대용량 테스트를 합니다.
+## 설정 저장 위치
 
-앱 설정(전송 병렬 수·파트 크기 등)은 같은 폴더의 `settings.json`에,
+앱 설정(전송 병렬 수·파트 크기 등)은 `%AppData%\S3Explorer\settings.json`에,
 연결 프로필은 `%AppData%\S3Explorer\profiles.json`(Linux: `~/.config/S3Explorer/profiles.json`)에,
 Secret Key는 OS 키체인(Windows 자격 증명 관리자, 항목 이름 `S3 Explorer`)에 저장됩니다.
 
@@ -102,10 +99,8 @@ internal/objects/       서버 측 복사(5GB 초과 멀티파트), 메타데이
 internal/reqlog/        S3 요청 로그 (SDK 미들웨어, 최근 2,000건 메모리 보관)
 internal/settings/      앱 설정 저장 (settings.json)
 internal/buildinfo/     앱 이름·버전
-dev/seed/               로컬 S3 테스트 데이터 생성 (go run ./dev/seed)
 frontend/               React + TypeScript + Mantine
 frontend/bindings/      Go 서비스에서 자동 생성된 TS 바인딩 (직접 수정 금지)
 build/                  Taskfile, 아이콘, 플랫폼별 빌드 설정 (rocky10/: Linux 빌드 컨테이너)
-dev/s3/                 로컬 테스트용 S3 서버
 docs/                   계획·설계 문서
 ```
