@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Button,
-  Code,
   Group,
   List,
   Modal,
@@ -20,10 +19,22 @@ import { errorMessage } from '../lib/errors';
 import { useSettings } from '../stores/settings';
 import { useTransfers } from '../stores/transfers';
 
-// 업로드·다운로드 시작 전 확인 대화상자에 넘기는 요청
-export type PendingTransfer =
-  | { kind: 'upload'; profileId: string; bucket: string; prefix: string; paths: string[] }
-  | { kind: 'download'; profileId: string; bucket: string; basePrefix: string; keys: string[]; versionId?: string };
+// 다운로드 시작 전 확인 대화상자에 넘기는 요청 (업로드는 묻지 않고 startUpload로 바로 시작)
+export type PendingTransfer = {
+  kind: 'download';
+  profileId: string;
+  bucket: string;
+  basePrefix: string;
+  keys: string[];
+  versionId?: string;
+};
+
+export const CONFLICT_LABELS: Record<Conflict, string> = {
+  [Conflict.$zero]: '덮어쓰기',
+  [Conflict.ConflictOverwrite]: '덮어쓰기',
+  [Conflict.ConflictSkip]: '건너뛰기',
+  [Conflict.ConflictRename]: '이름 바꿔 저장',
+};
 
 const MAX_LISTED = 8;
 
@@ -41,6 +52,28 @@ export async function pickDirectory(title: string): Promise<string> {
     CanCreateDirectories: true,
   });
   return typeof dir === 'string' ? dir : '';
+}
+
+export interface UploadRequest {
+  profileId: string;
+  bucket: string;
+  prefix: string;
+  paths: string[];
+}
+
+/** 확인 창 없이 업로드를 시작한다. 같은 이름 처리는 설정의 값을 쓴다. */
+export async function startUpload(req: UploadRequest): Promise<void> {
+  const conflict = useSettings.getState().settings.defaultConflict || Conflict.ConflictOverwrite;
+  try {
+    await TransferService.StartUpload({ ...req, conflict });
+    useTransfers.getState().setPanelOpen(true);
+    const what = req.paths.length === 1 ? baseName(req.paths[0]) : `${req.paths.length}개 항목`;
+    notifications.show({
+      message: `${what} 업로드를 시작했습니다 (같은 이름이 있으면 ${CONFLICT_LABELS[conflict]})`,
+    });
+  } catch (err) {
+    notifications.show({ color: 'red', title: '업로드를 시작하지 못했습니다', message: errorMessage(err) });
+  }
 }
 
 interface Props {
@@ -64,10 +97,7 @@ export function TransferStartModal({ pending, onClose }: Props) {
 
   if (!pending) return null;
 
-  const names =
-    pending.kind === 'upload' ? pending.paths.map(baseName) : pending.keys.map((k) => baseName(k) + (k.endsWith('/') ? '/' : ''));
-  const target =
-    pending.kind === 'upload' ? `${pending.bucket}/${pending.prefix}` : destDir || '(저장할 폴더를 선택하세요)';
+  const names = pending.keys.map((k) => baseName(k) + (k.endsWith('/') ? '/' : ''));
 
   const chooseDest = async () => {
     try {
@@ -81,26 +111,16 @@ export function TransferStartModal({ pending, onClose }: Props) {
   const start = async () => {
     setStarting(true);
     try {
-      if (pending.kind === 'upload') {
-        await TransferService.StartUpload({
-          profileId: pending.profileId,
-          bucket: pending.bucket,
-          prefix: pending.prefix,
-          paths: pending.paths,
-          conflict,
-        });
-      } else {
-        await TransferService.StartDownload({
-          profileId: pending.profileId,
-          bucket: pending.bucket,
-          basePrefix: pending.basePrefix,
-          keys: pending.keys,
-          destDir,
-          conflict,
-          versionId: pending.versionId,
-        });
-        useSettings.setState((s) => ({ settings: { ...s.settings, lastDownloadDir: destDir } }));
-      }
+      await TransferService.StartDownload({
+        profileId: pending.profileId,
+        bucket: pending.bucket,
+        basePrefix: pending.basePrefix,
+        keys: pending.keys,
+        destDir,
+        conflict,
+        versionId: pending.versionId,
+      });
+      useSettings.setState((s) => ({ settings: { ...s.settings, lastDownloadDir: destDir } }));
       setPanelOpen(true);
       onClose();
     } catch (err) {
@@ -110,16 +130,15 @@ export function TransferStartModal({ pending, onClose }: Props) {
     }
   };
 
-  const isUpload = pending.kind === 'upload';
   return (
-    <Modal opened onClose={onClose} title={<Text fw={600}>{isUpload ? '업로드' : '다운로드'}</Text>} size="lg">
+    <Modal opened onClose={onClose} title={<Text fw={600}>다운로드</Text>} size="lg">
       <Stack gap="md">
         <div>
           <Text size="sm" fw={500} mb={4}>
-            {isUpload ? `올릴 항목 ${names.length}개` : `받을 항목 ${names.length}개`}
+            {`받을 항목 ${names.length}개`}
             <Text span size="xs" c="dimmed">
               {' '}
-              {!isUpload && pending.versionId ? `(버전 ${pending.versionId})` : '(폴더는 하위 항목까지 모두 전송)'}
+              {pending.versionId ? `(버전 ${pending.versionId})` : '(폴더는 하위 항목까지 모두 전송)'}
             </Text>
           </Text>
           <ScrollArea.Autosize mah={150}>
@@ -136,27 +155,18 @@ export function TransferStartModal({ pending, onClose }: Props) {
           </ScrollArea.Autosize>
         </div>
 
-        {isUpload ? (
-          <div>
-            <Text size="sm" fw={500} mb={4}>
-              업로드 위치
-            </Text>
-            <Code block>{target}</Code>
-          </div>
-        ) : (
-          <Group align="flex-end" gap="xs">
-            <TextInput
-              style={{ flex: 1 }}
-              label="저장할 폴더"
-              value={destDir}
-              onChange={(e) => setDestDir(e.currentTarget.value)}
-              placeholder="C:\Users\...\Downloads"
-            />
-            <Button variant="default" leftSection={<IconFolderOpen size={16} />} onClick={chooseDest}>
-              찾기
-            </Button>
-          </Group>
-        )}
+        <Group align="flex-end" gap="xs">
+          <TextInput
+            style={{ flex: 1 }}
+            label="저장할 폴더"
+            value={destDir}
+            onChange={(e) => setDestDir(e.currentTarget.value)}
+            placeholder="C:\Users\...\Downloads"
+          />
+          <Button variant="default" leftSection={<IconFolderOpen size={16} />} onClick={chooseDest}>
+            찾기
+          </Button>
+        </Group>
 
         <Radio.Group
           label="같은 이름이 이미 있으면"
@@ -169,18 +179,13 @@ export function TransferStartModal({ pending, onClose }: Props) {
             <Radio value={Conflict.ConflictRename} label="이름 바꿔 저장 (예: 파일 (1).txt)" />
           </Group>
         </Radio.Group>
-        {isUpload && conflict !== Conflict.ConflictOverwrite && (
-          <Text size="xs" c="dimmed">
-            파일마다 존재 여부를 확인하므로 파일이 많으면 시작이 조금 느려질 수 있습니다.
-          </Text>
-        )}
 
         <Group justify="flex-end" gap="xs">
           <Button variant="subtle" onClick={onClose}>
             취소
           </Button>
-          <Button onClick={start} loading={starting} disabled={!isUpload && !destDir.trim()}>
-            {isUpload ? '업로드 시작' : '다운로드 시작'}
+          <Button onClick={start} loading={starting} disabled={!destDir.trim()}>
+            다운로드 시작
           </Button>
         </Group>
       </Stack>

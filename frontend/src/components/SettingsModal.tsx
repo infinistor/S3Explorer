@@ -63,13 +63,22 @@ export function SettingsModal({ opened, onClose }: Props) {
             clampBehavior="strict"
             {...form.getInputProps('partSizeMiB')}
           />
-          <Radio.Group label="같은 이름이 있을 때 기본 선택" {...form.getInputProps('defaultConflict')}>
+          <Radio.Group
+            label="같은 이름이 이미 있으면"
+            description="업로드는 묻지 않고 이 방식으로 바로 올립니다. 다운로드·복사·이동 창에서는 처음 선택된 값입니다."
+            {...form.getInputProps('defaultConflict')}
+          >
             <Group mt={6}>
               <Radio value={Conflict.ConflictOverwrite} label="덮어쓰기" />
               <Radio value={Conflict.ConflictSkip} label="건너뛰기" />
-              <Radio value={Conflict.ConflictRename} label="이름 바꾸기" />
+              <Radio value={Conflict.ConflictRename} label="이름 바꿔 저장 (예: 파일 (1).txt)" />
             </Group>
           </Radio.Group>
+          {form.values.defaultConflict !== Conflict.ConflictOverwrite && (
+            <Text size="xs" c="dimmed">
+              업로드할 때 파일마다 같은 이름이 있는지 확인하므로 파일이 많으면 시작이 조금 느려질 수 있습니다.
+            </Text>
+          )}
           <Text size="xs" c="dimmed">
             변경한 값은 다음에 시작하는 파일부터 적용됩니다.
           </Text>

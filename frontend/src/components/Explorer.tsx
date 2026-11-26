@@ -60,7 +60,7 @@ import { useSettings } from '../stores/settings';
 import { MultipartModal } from './MultipartModal';
 import { ObjectTable, type Sort } from './ObjectTable';
 import { DetailPanel, type DetailTarget } from './DetailPanel';
-import { TransferStartModal, type PendingTransfer } from './TransferStartModal';
+import { TransferStartModal, startUpload, type PendingTransfer } from './TransferStartModal';
 import { useExplorerActions } from './useExplorerActions';
 import classes from './Explorer.module.css';
 
@@ -134,7 +134,7 @@ function ExplorerView({ location }: { location: Location }) {
           notifications.show({ color: 'yellow', message: '업로드하려면 먼저 버킷이나 폴더를 여세요.' });
           return;
         }
-        setPending({ kind: 'upload', profileId: loc.profileId, bucket: loc.bucket, prefix: loc.prefix, paths });
+        void startUpload({ profileId: loc.profileId, bucket: loc.bucket, prefix: loc.prefix, paths });
       }),
     [],
   );
@@ -225,7 +225,7 @@ function ExplorerView({ location }: { location: Location }) {
       });
       const paths = (Array.isArray(picked) ? picked : picked ? [picked] : []).filter(Boolean);
       if (paths.length === 0) return;
-      setPending({ kind: 'upload', profileId: location.profileId, bucket: location.bucket, prefix: location.prefix, paths });
+      await startUpload({ profileId: location.profileId, bucket: location.bucket, prefix: location.prefix, paths });
     } catch (err) {
       notifications.show({ color: 'red', message: errorMessage(err) });
     }
