@@ -22,6 +22,11 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// appIcon은 앱 아이콘이다. Linux에서 창·작업 표시줄 아이콘으로 쓰인다(Windows는 exe 리소스의 icon.ico).
+//
+//go:embed build/appicon.png
+var appIcon []byte
+
 func init() {
 	// 바인딩 생성기가 이벤트 데이터 타입을 TS로 만들도록 등록한다.
 	application.RegisterEvent[transfer.Snapshot](services.TransferUpdateEvent)
@@ -50,6 +55,7 @@ func main() {
 	app = application.New(application.Options{
 		Name:        buildinfo.AppName,
 		Description: "S3 and S3-compatible storage explorer",
+		Icon:        appIcon,
 		Services: []application.Service{
 			application.NewService(&services.SystemService{}),
 			application.NewService(services.NewProfileService(backend)),
