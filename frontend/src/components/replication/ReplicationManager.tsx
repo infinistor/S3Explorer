@@ -213,7 +213,7 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
 
           {rules && (
             <ScrollArea.Autosize mah={440}>
-              <Table striped highlightOnHover verticalSpacing={6} layout="fixed">
+              <Table striped highlightOnHover stickyHeader verticalSpacing={6} layout="fixed">
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>복제 규칙 이름</Table.Th>

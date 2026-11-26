@@ -171,7 +171,7 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
 
         {versions.length > 0 && (
           <ScrollArea.Autosize mah={420}>
-            <Table striped highlightOnHover verticalSpacing={6} layout="fixed">
+            <Table striped highlightOnHover stickyHeader verticalSpacing={6} layout="fixed">
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th w={110}>상태</Table.Th>
@@ -368,7 +368,7 @@ export function DeletedModal({ target, onClose, onChanged, onShowVersions }: Del
               onChange={(e) => setFilter(e.currentTarget.value)}
             />
             <ScrollArea.Autosize mah={380}>
-              <Table striped highlightOnHover verticalSpacing={5} layout="fixed">
+              <Table striped highlightOnHover stickyHeader verticalSpacing={5} layout="fixed">
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th w={36}>

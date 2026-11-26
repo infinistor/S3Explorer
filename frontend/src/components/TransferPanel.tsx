@@ -215,7 +215,7 @@ function FailuresModal({ batch, onClose }: { batch: Batch | null; onClose: () =>
       title={<Text fw={600}>실패 항목 · {batch?.title}</Text>}
     >
       <ScrollArea.Autosize mah={420}>
-        <Table verticalSpacing={4} fz="sm" layout="fixed">
+        <Table stickyHeader verticalSpacing={4} fz="sm" layout="fixed">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>항목</Table.Th>

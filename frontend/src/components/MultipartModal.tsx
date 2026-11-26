@@ -98,7 +98,7 @@ export function MultipartModal({ opened, onClose, profileId, bucket }: Props) {
         )}
         {list.length > 0 && (
           <ScrollArea.Autosize mah={360}>
-            <Table striped highlightOnHover verticalSpacing={4} fz="sm">
+            <Table striped highlightOnHover stickyHeader verticalSpacing={4} fz="sm">
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th w={36}>

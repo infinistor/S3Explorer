@@ -167,7 +167,7 @@ export function LifecycleManager({ target, onClose, onChanged, onEditJson }: Pro
 
           {rules && (
             <ScrollArea.Autosize mah={480}>
-              <Table striped highlightOnHover verticalSpacing={6} layout="fixed">
+              <Table striped highlightOnHover stickyHeader verticalSpacing={6} layout="fixed">
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>수명 주기 규칙 이름</Table.Th>

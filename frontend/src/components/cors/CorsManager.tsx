@@ -162,7 +162,7 @@ export function CorsManager({ target, onClose, onChanged, onEditJson }: Props) {
 
           {rules && (
             <ScrollArea.Autosize mah={480}>
-              <Table striped highlightOnHover verticalSpacing={6} layout="fixed">
+              <Table striped highlightOnHover stickyHeader verticalSpacing={6} layout="fixed">
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th w={50}>순서</Table.Th>
