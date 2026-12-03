@@ -38,6 +38,12 @@ chmod +x s3-explorer-<버전>
 왼쪽 사이드바의 [새 연결]을 눌러 접속 정보를 입력하고 [연결 테스트]로 확인한 뒤 저장합니다.
 연결을 누르면 오른쪽에 버킷 목록이 나옵니다. 연결 이름 옆 메뉴(⋯)에서 [편집]·[삭제]를 고를 수 있습니다.
 
+연결이 많으면 폴더로 묶을 수 있습니다.
+
+- [연결] 옆 폴더 단추로 폴더를 만들고, 연결을 끌어서 폴더 위에 놓으면 그 폴더로 들어갑니다. 연결 메뉴(⋯) → [폴더로 이동]이나 연결 편집 창의 [폴더] 칸으로도 옮길 수 있습니다.
+- 연결과 폴더는 끌어서 순서를 바꿉니다. 연결을 목록 아래 빈 곳에 놓으면 폴더 밖으로 나옵니다. 끄는 도중 Esc를 누르면 취소됩니다.
+- 폴더를 누르면 접히고 펼쳐집니다. 폴더 메뉴(⋯)에서 이름을 바꾸거나 삭제합니다. 폴더를 삭제해도 안의 연결은 지워지지 않고 폴더 밖으로 옮겨집니다.
+
 | 항목 | 설명 |
 |---|---|
 | 유형 | AWS S3 또는 S3 호환 스토리지 |
@@ -130,7 +136,7 @@ chmod +x s3-explorer-<버전>
 
 | 내용 | Windows | Linux |
 |---|---|---|
-| 연결 정보 | `%AppData%\S3Explorer\profiles.json` | `~/.config/S3Explorer/profiles.json` |
+| 연결 정보(폴더·순서 포함) | `%AppData%\S3Explorer\profiles.json` | `~/.config/S3Explorer/profiles.json` |
 | 앱 설정 | `%AppData%\S3Explorer\settings.json` | `~/.config/S3Explorer/settings.json` |
 | Secret Key | 자격 증명 관리자 (항목 이름 `S3 Explorer:…`) | GNOME 키링 |
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Accordion,
   Alert,
+  Autocomplete,
   Button,
   Checkbox,
   Group,
@@ -29,6 +30,7 @@ import {
   type ProfileView,
 } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
+import { useAppStore } from '../stores/app';
 
 interface FormValues {
   name: string;
@@ -45,6 +47,7 @@ interface FormValues {
   checksumMode: ChecksumMode;
   proxyMode: ProxyMode;
   proxyUrl: string;
+  folder: string;
 }
 
 const EMPTY: FormValues = {
@@ -62,6 +65,7 @@ const EMPTY: FormValues = {
   checksumMode: ChecksumMode.ChecksumWhenRequired,
   proxyMode: ProxyMode.ProxySystem,
   proxyUrl: '',
+  folder: '',
 };
 
 function fromProfile(p: ProfileView): FormValues {
@@ -80,6 +84,7 @@ function fromProfile(p: ProfileView): FormValues {
     checksumMode: p.checksumMode,
     proxyMode: p.proxyMode,
     proxyUrl: p.proxyUrl,
+    folder: p.folder,
   };
 }
 
@@ -96,11 +101,13 @@ function toInput(v: FormValues, editing: ProfileView | null): ProfileInput {
 interface Props {
   opened: boolean;
   editing: ProfileView | null; // null이면 새 프로필
+  initialFolder?: string; // 새 프로필을 넣을 폴더
   onClose: () => void;
   onSaved: (p: ProfileView) => void;
 }
 
-export function ProfileModal({ opened, editing, onClose, onSaved }: Props) {
+export function ProfileModal({ opened, editing, initialFolder = '', onClose, onSaved }: Props) {
+  const folders = useAppStore((s) => s.folders);
   const [awsProfiles, setAwsProfiles] = useState<string[]>([]);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -130,7 +137,7 @@ export function ProfileModal({ opened, editing, onClose, onSaved }: Props) {
 
   useEffect(() => {
     if (!opened) return;
-    form.setValues(editing ? fromProfile(editing) : EMPTY);
+    form.setValues(editing ? fromProfile(editing) : { ...EMPTY, folder: initialFolder });
     form.resetDirty();
     form.clearErrors();
     setTestResult(null);
@@ -138,7 +145,7 @@ export function ProfileModal({ opened, editing, onClose, onSaved }: Props) {
       .then((names) => setAwsProfiles(names ?? []))
       .catch(() => setAwsProfiles([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened, editing]);
+  }, [opened, editing, initialFolder]);
 
   const v = form.getValues();
   const isAWS = v.kind === Kind.KindAWS;
@@ -206,6 +213,15 @@ export function ProfileModal({ opened, editing, onClose, onSaved }: Props) {
               {...form.getInputProps('kind')}
             />
           </Group>
+
+          <Autocomplete
+            label="폴더"
+            description="사이드바에서 이 연결을 묶을 폴더입니다. 없는 이름을 쓰면 새 폴더를 만듭니다."
+            placeholder="폴더 없음"
+            data={folders.map((f) => f.name)}
+            clearable
+            {...form.getInputProps('folder')}
+          />
 
           <TextInput
             label="Endpoint URL"

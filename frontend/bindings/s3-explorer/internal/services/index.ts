@@ -19,6 +19,7 @@ export {
 };
 
 export type {
+    LayoutInput,
     MultipartList,
     ProfileInput,
     ProfileView,

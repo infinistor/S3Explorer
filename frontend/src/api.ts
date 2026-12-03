@@ -18,6 +18,7 @@ export type {
   TestResult,
 } from '../bindings/s3-explorer/internal/services';
 export { AuthMode, ChecksumMode, Kind, ProxyMode } from '../bindings/s3-explorer/internal/profile';
+export type { Folder, Placement } from '../bindings/s3-explorer/internal/profile';
 export type {
   Bucket,
   Entry,

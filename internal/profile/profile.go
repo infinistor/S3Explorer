@@ -65,6 +65,8 @@ type Profile struct {
 	ChecksumMode       ChecksumMode `json:"checksumMode"`
 	ProxyMode          ProxyMode    `json:"proxyMode"`
 	ProxyURL           string       `json:"proxyUrl"`
+	// Folder는 사이드바에서 이 연결을 묶는 폴더 이름이다. 비어 있으면 폴더 밖에 둔다.
+	Folder string `json:"folder"`
 }
 
 // ErrNotFound는 해당 ID의 프로필이 없을 때 반환된다.
@@ -79,6 +81,7 @@ func (p *Profile) Normalize() {
 	p.AWSProfile = strings.TrimSpace(p.AWSProfile)
 	p.CACertPath = strings.TrimSpace(p.CACertPath)
 	p.ProxyURL = strings.TrimSpace(p.ProxyURL)
+	p.Folder = strings.TrimSpace(p.Folder)
 
 	if p.Kind == "" {
 		p.Kind = KindCompatible

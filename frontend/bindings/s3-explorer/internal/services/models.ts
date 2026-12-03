@@ -9,6 +9,18 @@ import * as browser$0 from "../browser/models.js";
 import * as profile$0 from "../profile/models.js";
 
 /**
+ * LayoutInput은 사이드바의 폴더 목록과 연결 순서·소속이다.
+ */
+export interface LayoutInput {
+    "folders": profile$0.Folder[] | null;
+
+    /**
+     * 모든 연결을 원하는 순서로
+     */
+    "items": profile$0.Placement[] | null;
+}
+
+/**
  * MultipartList는 미완료 멀티파트 업로드 목록이다.
  */
 export interface MultipartList {
@@ -35,6 +47,11 @@ export interface ProfileInput {
     "checksumMode": profile$0.ChecksumMode;
     "proxyMode": profile$0.ProxyMode;
     "proxyUrl": string;
+
+    /**
+     * Folder는 사이드바에서 이 연결을 묶는 폴더 이름이다. 비어 있으면 폴더 밖에 둔다.
+     */
+    "folder": string;
     "secretKey": string | null;
 }
 
@@ -56,6 +73,11 @@ export interface ProfileView {
     "checksumMode": profile$0.ChecksumMode;
     "proxyMode": profile$0.ProxyMode;
     "proxyUrl": string;
+
+    /**
+     * Folder는 사이드바에서 이 연결을 묶는 폴더 이름이다. 비어 있으면 폴더 밖에 둔다.
+     */
+    "folder": string;
     "hasSecret": boolean;
 }
 

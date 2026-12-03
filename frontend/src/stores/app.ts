@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { ProfileService, type ProfileView } from '../api';
+import { ProfileService, type Folder, type ProfileView } from '../api';
 
 // 탐색 위치. bucket이 비어 있으면 버킷 목록 화면이다.
 export interface Location {
@@ -32,8 +32,18 @@ export interface Tab {
 let tabSeq = 0;
 const newTabId = () => `tab-${++tabSeq}`;
 
+// 사이드바 표시 순서: 폴더 순서대로 각 폴더의 연결, 그다음 폴더 밖 연결 (Go의 Store.List와 같은 규칙)
+export function displayOrder(profiles: ProfileView[], folders: Folder[]): ProfileView[] {
+  const known = new Set(folders.map((f) => f.name));
+  return [
+    ...folders.flatMap((f) => profiles.filter((p) => p.folder === f.name)),
+    ...profiles.filter((p) => !p.folder || !known.has(p.folder)),
+  ];
+}
+
 interface AppState {
-  profiles: ProfileView[];
+  profiles: ProfileView[]; // 표시 순서
+  folders: Folder[];
   profilesLoaded: boolean;
   // 현재 탭의 위치와 기록. 화면은 이 값만 본다.
   location: Location | null;
@@ -46,6 +56,8 @@ interface AppState {
   reloadKey: number;
 
   loadProfiles: () => Promise<void>;
+  /** 폴더 목록과 연결 순서·소속을 바꾼다. 화면에 먼저 반영하고, 실패하면 다시 불러온 뒤 오류를 던진다. */
+  setLayout: (folders: Folder[], profiles: ProfileView[]) => Promise<void>;
   navigate: (loc: Location) => void;
   goBack: () => void;
   goForward: () => void;
@@ -66,6 +78,7 @@ const firstTab: Tab = { id: newTabId(), location: null, back: [], forward: [] };
 
 export const useAppStore = create<AppState>((set, get) => ({
   profiles: [],
+  folders: [],
   profilesLoaded: false,
   location: null,
   back: [],
@@ -75,8 +88,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   reloadKey: 0,
 
   loadProfiles: async () => {
-    const profiles = await ProfileService.List();
-    set({ profiles: profiles ?? [], profilesLoaded: true });
+    const [profiles, folders] = await Promise.all([ProfileService.List(), ProfileService.Folders()]);
+    set({ profiles: profiles ?? [], folders: folders ?? [], profilesLoaded: true });
+  },
+
+  setLayout: async (folders, profiles) => {
+    set({ folders, profiles: displayOrder(profiles, folders) });
+    try {
+      await ProfileService.SetLayout({ folders, items: profiles.map((p) => ({ id: p.id, folder: p.folder })) });
+    } catch (err) {
+      await get().loadProfiles().catch(() => {});
+      throw err;
+    }
   },
 
   navigate: (loc) => {

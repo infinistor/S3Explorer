@@ -42,6 +42,18 @@ export enum ChecksumMode {
 };
 
 /**
+ * Folder는 사이드바에서 연결을 묶는 폴더다. 한 단계만 있다.
+ */
+export interface Folder {
+    "name": string;
+
+    /**
+     * 사이드바에서 접어 둔 상태
+     */
+    "collapsed": boolean;
+}
+
+/**
  * Kind는 연결 대상 종류다.
  */
 export enum Kind {
@@ -60,6 +72,14 @@ export enum Kind {
      */
     KindCompatible = "compatible",
 };
+
+/**
+ * Placement는 연결 하나의 위치(속한 폴더)다. SetLayout에서 순서대로 넘긴다.
+ */
+export interface Placement {
+    "id": string;
+    "folder": string;
+}
 
 /**
  * ProxyMode는 HTTP 프록시 사용 방식이다.

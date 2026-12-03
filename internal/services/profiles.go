@@ -41,7 +41,13 @@ type ProfileService struct {
 
 func NewProfileService(b *Backend) *ProfileService { return &ProfileService{b: b} }
 
-// List는 저장된 프로필 목록을 이름순으로 반환한다.
+// LayoutInput은 사이드바의 폴더 목록과 연결 순서·소속이다.
+type LayoutInput struct {
+	Folders []profile.Folder    `json:"folders"`
+	Items   []profile.Placement `json:"items"` // 모든 연결을 원하는 순서로
+}
+
+// List는 저장된 프로필 목록을 사이드바 표시 순서로 반환한다.
 func (s *ProfileService) List() ([]ProfileView, error) {
 	list := s.b.store.List()
 	out := make([]ProfileView, 0, len(list))
@@ -53,6 +59,16 @@ func (s *ProfileService) List() ([]ProfileView, error) {
 		out = append(out, v)
 	}
 	return out, nil
+}
+
+// Folders는 사이드바 폴더 목록을 표시 순서로 반환한다.
+func (s *ProfileService) Folders() []profile.Folder {
+	return s.b.store.Folders()
+}
+
+// SetLayout은 폴더 목록과 연결 순서·소속을 바꾼다(끌어서 옮기기, 폴더 만들기·이름 바꾸기·삭제).
+func (s *ProfileService) SetLayout(in LayoutInput) error {
+	return s.b.store.SetLayout(in.Folders, in.Items)
 }
 
 // Save는 프로필을 추가하거나 갱신하고, 저장된 결과를 반환한다.

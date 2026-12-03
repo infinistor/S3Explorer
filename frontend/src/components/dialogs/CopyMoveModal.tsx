@@ -32,6 +32,7 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
   const defaultConflict = useSettings((s) => s.settings.defaultConflict);
   const setPanelOpen = useTransfers((s) => s.setPanelOpen);
   const profiles = useAppStore((s) => s.profiles);
+  const folders = useAppStore((s) => s.folders);
   const [dstProfile, setDstProfile] = useState('');
   const [buckets, setBuckets] = useState<string[]>([]);
   const [bucketsLoading, setBucketsLoading] = useState(false);
@@ -81,6 +82,21 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
   }, [target, dstProfile]);
 
   if (!target) return null;
+
+  // 사이드바와 같은 순서로, 폴더가 있으면 폴더별로 묶어 보여 준다
+  const option = (p: (typeof profiles)[number]) => ({
+    value: p.id,
+    label: p.id === target.profileId ? `${p.name} (현재 연결)` : p.name,
+  });
+  const loose = profiles.filter((p) => !folders.some((f) => f.name === p.folder));
+  const profileOptions = folders.length
+    ? [
+        ...folders
+          .map((f) => ({ group: f.name, items: profiles.filter((p) => p.folder === f.name).map(option) }))
+          .filter((g) => g.items.length > 0),
+        ...(loose.length ? [{ group: '폴더 없음', items: loose.map(option) }] : []),
+      ]
+    : profiles.map(option);
   const verb = target.move ? '이동' : '복사';
   const dstPrefix = normalizeFolder(folder);
   const crossProfile = dstProfile !== '' && dstProfile !== target.profileId;
@@ -133,7 +149,7 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
 
         <Select
           label="대상 연결"
-          data={profiles.map((p) => ({ value: p.id, label: p.id === target.profileId ? `${p.name} (현재 연결)` : p.name }))}
+          data={profileOptions}
           value={dstProfile}
           onChange={(v) => v && setDstProfile(v)}
           allowDeselect={false}

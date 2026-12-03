@@ -46,7 +46,7 @@ export default function App() {
   const [version, setVersion] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
-  const [modal, setModal] = useState<{ opened: boolean; editing: ProfileView | null }>({
+  const [modal, setModal] = useState<{ opened: boolean; editing: ProfileView | null; folder?: string }>({
     opened: false,
     editing: null,
   });
@@ -115,7 +115,7 @@ export default function App() {
 
       <AppShell.Navbar p="xs">
         <Sidebar
-          onCreate={() => setModal({ opened: true, editing: null })}
+          onCreate={(folder) => setModal({ opened: true, editing: null, folder })}
           onEdit={(p) => setModal({ opened: true, editing: p })}
         />
       </AppShell.Navbar>
@@ -133,6 +133,7 @@ export default function App() {
       <ProfileModal
         opened={modal.opened}
         editing={modal.editing}
+        initialFolder={modal.folder}
         onClose={() => setModal({ opened: false, editing: null })}
         onSaved={onSaved}
       />

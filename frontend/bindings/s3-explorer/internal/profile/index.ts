@@ -7,3 +7,8 @@ export {
     Kind,
     ProxyMode
 } from "./models.js";
+
+export type {
+    Folder,
+    Placement
+} from "./models.js";

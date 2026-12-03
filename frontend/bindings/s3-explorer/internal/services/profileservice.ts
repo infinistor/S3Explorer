@@ -12,6 +12,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as profile$0 from "../profile/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -29,7 +33,14 @@ export function Delete(id: string): $CancellablePromise<void> {
 }
 
 /**
- * List는 저장된 프로필 목록을 이름순으로 반환한다.
+ * Folders는 사이드바 폴더 목록을 표시 순서로 반환한다.
+ */
+export function Folders(): $CancellablePromise<profile$0.Folder[] | null> {
+    return $Call.ByID(4123324405);
+}
+
+/**
+ * List는 저장된 프로필 목록을 사이드바 표시 순서로 반환한다.
  */
 export function List(): $CancellablePromise<$models.ProfileView[] | null> {
     return $Call.ByID(530368104);
@@ -47,6 +58,13 @@ export function Save($in: $models.ProfileInput): $CancellablePromise<$models.Pro
  */
 export function SecretStorage(): $CancellablePromise<$models.SecretStorageInfo> {
     return $Call.ByID(3455181989);
+}
+
+/**
+ * SetLayout은 폴더 목록과 연결 순서·소속을 바꾼다(끌어서 옮기기, 폴더 만들기·이름 바꾸기·삭제).
+ */
+export function SetLayout($in: $models.LayoutInput): $CancellablePromise<void> {
+    return $Call.ByID(887400310, $in);
 }
 
 /**
