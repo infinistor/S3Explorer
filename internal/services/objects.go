@@ -159,3 +159,14 @@ func (s *TransferService) StartDelete(req transfer.DeleteRequest) (string, error
 func (s *TransferService) StartStorageClass(req transfer.StorageClassRequest) (string, error) {
 	return s.m.StartStorageClass(req)
 }
+
+// GetPreview는 미리보기용으로 객체 내용을 limitBytes까지 받는다.
+// whole이면 전체가 있어야 보이는 형식(이미지·PDF)이라 한도를 넘으면 받지 않고, 아니면 앞부분만 받는다.
+func (s *ObjectService) GetPreview(ctx context.Context, profileID, bucket, key string, limitBytes int64, whole bool) (objects.Preview, error) {
+	br, opt, err := s.clientFor(ctx, profileID, bucket)
+	if err != nil {
+		return objects.Preview{}, err
+	}
+	p, err := objects.GetPreview(ctx, br.Client(), opt, bucket, key, limitBytes, whole)
+	return p, browser.Describe(err)
+}

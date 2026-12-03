@@ -25,7 +25,7 @@ export type {
   ObjectDetail,
   Page,
 } from '../bindings/s3-explorer/internal/browser';
-export { Conflict, DetailPosition } from '../bindings/s3-explorer/internal/settings';
+export { Conflict, DetailPosition, PreviewMode } from '../bindings/s3-explorer/internal/settings';
 export type { Settings } from '../bindings/s3-explorer/internal/settings';
 export {
   Kind as TransferKind,
@@ -43,6 +43,7 @@ export type {
   NotificationRule,
   ObjectInfo,
   ObjectVersion,
+  Preview,
   SectionStatus,
   Tag,
   VersionList,

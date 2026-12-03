@@ -27,6 +27,14 @@ const (
 	DetailBottom DetailPosition = "bottom" // 목록 아래
 )
 
+// PreviewMode는 상세 정보 패널의 미리보기 방식이다.
+type PreviewMode string
+
+const (
+	PreviewAuto   PreviewMode = "auto"   // 파일을 고르면 바로 받아 보여 줌
+	PreviewManual PreviewMode = "manual" // [미리보기]를 눌러야 받음
+)
+
 // Settings는 사용자 설정이다.
 type Settings struct {
 	FileConcurrency int      `json:"fileConcurrency"` // 동시에 전송할 파일 수
@@ -35,7 +43,9 @@ type Settings struct {
 	DefaultConflict Conflict `json:"defaultConflict"` // 전송 시작 대화상자의 기본 선택
 	LastDownloadDir string   `json:"lastDownloadDir"` // 마지막으로 고른 다운로드 폴더
 
-	DetailPosition DetailPosition `json:"detailPosition"` // 상세 정보 패널 위치
+	DetailPosition  DetailPosition `json:"detailPosition"`  // 상세 정보 패널 위치
+	PreviewMode     PreviewMode    `json:"previewMode"`     // 미리보기 방식
+	PreviewLimitMiB int            `json:"previewLimitMiB"` // 이미지·PDF를 바로 받을 최대 크기(MiB)
 }
 
 // 범위 제한
@@ -44,6 +54,9 @@ const (
 	MaxConcurrency = 16
 	MinPartSizeMiB = 5 // S3 멀티파트 최소 파트 크기
 	MaxPartSizeMiB = 512
+
+	MinPreviewLimitMiB = 1
+	MaxPreviewLimitMiB = 200
 )
 
 // Default는 기본 설정이다.
@@ -54,6 +67,8 @@ func Default() Settings {
 		PartSizeMiB:     16,
 		DefaultConflict: ConflictOverwrite,
 		DetailPosition:  DetailRight,
+		PreviewMode:     PreviewAuto,
+		PreviewLimitMiB: 20,
 	}
 }
 
@@ -79,6 +94,12 @@ func (s *Settings) Normalize() {
 	default:
 		s.DetailPosition = d.DetailPosition
 	}
+	switch s.PreviewMode {
+	case PreviewAuto, PreviewManual:
+	default:
+		s.PreviewMode = d.PreviewMode
+	}
+	s.PreviewLimitMiB = clamp(s.PreviewLimitMiB, MinPreviewLimitMiB, MaxPreviewLimitMiB, d.PreviewLimitMiB)
 }
 
 // PartSize는 파트 크기를 바이트로 반환한다.

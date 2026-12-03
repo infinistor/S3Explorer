@@ -3,7 +3,8 @@
 
 export {
     Conflict,
-    DetailPosition
+    DetailPosition,
+    PreviewMode
 } from "./models.js";
 
 export type {

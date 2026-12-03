@@ -9,7 +9,7 @@ import { ObjectEncryptionModal, ObjectLockModal } from './dialogs/SettingsDialog
 import { AclModal } from './dialogs/AclModal';
 import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, type Row } from './InfoParts';
 
-export type PropertyAction = 'meta' | 'tags' | 'presign' | 'versions' | 'class';
+export type PropertyAction = 'meta' | 'tags' | 'presign' | 'versions' | 'class' | 'preview';
 
 export interface ObjectTarget {
   profileId: string;

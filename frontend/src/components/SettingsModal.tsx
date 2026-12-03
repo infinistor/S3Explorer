@@ -3,7 +3,7 @@ import { Button, Group, Modal, NumberInput, Radio, Stack, Text } from '@mantine/
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 
-import { Conflict, DetailPosition, type Settings } from '../api';
+import { Conflict, DetailPosition, PreviewMode, type Settings } from '../api';
 import { errorMessage } from '../lib/errors';
 import { useSettings } from '../stores/settings';
 
@@ -95,6 +95,24 @@ export function SettingsModal({ opened, onClose }: Props) {
               <Radio value={DetailPosition.DetailBottom} label="아래" />
             </Group>
           </Radio.Group>
+          <Radio.Group
+            label="미리보기"
+            description="상세 정보 패널이 열려 있을 때 파일 내용을 보여 주는 방식. AWS는 받은 데이터 양만큼 전송 요금이 붙습니다."
+            {...form.getInputProps('previewMode')}
+          >
+            <Group mt={6}>
+              <Radio value={PreviewMode.PreviewAuto} label="파일을 고르면 바로 보기" />
+              <Radio value={PreviewMode.PreviewManual} label="[미리보기]를 눌러야 보기" />
+            </Group>
+          </Radio.Group>
+          <NumberInput
+            label="이미지·PDF 자동 미리보기 한도 (MiB)"
+            description="이보다 큰 파일은 바로 받지 않고 [그래도 보기]를 보여 줍니다. 텍스트는 앞부분 1MiB만 먼저 받습니다. (1 ~ 200)"
+            min={1}
+            max={200}
+            clampBehavior="strict"
+            {...form.getInputProps('previewLimitMiB')}
+          />
           <Group justify="flex-end" gap="xs">
             <Button variant="subtle" onClick={onClose}>
               취소

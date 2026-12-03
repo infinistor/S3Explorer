@@ -8,6 +8,7 @@ import {
   IconCopy,
   IconDownload,
   IconEdit,
+  IconEye,
   IconFileInfo,
   IconFolderOpen,
   IconFolderPlus,
@@ -35,6 +36,7 @@ import { NameModal, validateBucketName, validateObjectName, type NamePrompt } fr
 import { MetadataModal, PresignModal, TagsModal, type ObjectRef } from './dialogs/ObjectDialogs';
 import { StorageClassModal, type StorageClassTarget } from './dialogs/StorageClassModal';
 import { DeletedModal, VersionsModal, type PrefixRef } from './dialogs/VersionDialogs';
+import { PreviewModal } from './preview/PreviewPane';
 
 interface Params {
   location: Location;
@@ -75,6 +77,7 @@ export function useExplorerActions({
   const [versionsTarget, setVersionsTarget] = useState<ObjectRef | null>(null);
   const [deletedTarget, setDeletedTarget] = useState<PrefixRef | null>(null);
   const [classTarget, setClassTarget] = useState<StorageClassTarget | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<ObjectRef | null>(null);
   // 메타데이터·태그를 저장하면 올려서 열린 객체 정보를 다시 조회하게 한다.
   const [infoVersion, setInfoVersion] = useState(0);
   const bumpInfo = () => setInfoVersion((v) => v + 1);
@@ -294,6 +297,7 @@ export function useExplorerActions({
     items.push({ key: 'delete', icon: <IconTrash size={ICON} />, title: '삭제… (Del)', color: 'red', onClick: () => confirmDelete(targets) });
     if (single && !single.isFolder) {
       items.push({ key: 'd2' });
+      items.push({ key: 'preview', icon: <IconEye size={ICON} />, title: '미리보기 (Space)', onClick: () => setPreviewTarget(ref(single)) });
       items.push({ key: 'presign', icon: <IconLink size={ICON} />, title: '공유 URL 만들기…', onClick: () => setPresignTarget(ref(single)) });
       items.push({ key: 'meta', icon: <IconEdit size={ICON} />, title: '메타데이터 편집…', onClick: () => setMetaTarget(ref(single)) });
       items.push({ key: 'tags', icon: <IconTag size={ICON} />, title: '태그 편집…', onClick: () => setTagsTarget(ref(single)) });
@@ -313,6 +317,7 @@ export function useExplorerActions({
       <TagsModal target={tagsTarget} onClose={() => setTagsTarget(null)} onSaved={bumpInfo} />
       <PresignModal target={presignTarget} onClose={() => setPresignTarget(null)} />
       <StorageClassModal target={classTarget} onClose={() => setClassTarget(null)} />
+      <PreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
       <DeletedModal
         target={deletedTarget}
         onClose={() => setDeletedTarget(null)}
@@ -340,6 +345,7 @@ export function useExplorerActions({
     openMetadata: (e: Entry) => setMetaTarget(ref(e)),
     openTags: (e: Entry) => setTagsTarget(ref(e)),
     openPresign: (e: Entry) => setPresignTarget(ref(e)),
+    openPreview: (e: Entry) => setPreviewTarget(ref(e)),
     openVersions,
     openDeleted,
     changeStorageClass,

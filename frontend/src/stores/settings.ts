@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { Conflict, DetailPosition, SettingsService, type Settings } from '../api';
+import { Conflict, DetailPosition, PreviewMode, SettingsService, type Settings } from '../api';
 
 interface SettingsState {
   settings: Settings;
@@ -15,6 +15,8 @@ const DEFAULTS: Settings = {
   defaultConflict: Conflict.ConflictOverwrite,
   lastDownloadDir: '',
   detailPosition: DetailPosition.DetailRight,
+  previewMode: PreviewMode.PreviewAuto,
+  previewLimitMiB: 20,
 };
 
 export const useSettings = create<SettingsState>((set) => ({

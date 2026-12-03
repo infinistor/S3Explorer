@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ActionIcon, Box, Center, Group, ScrollArea, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Box, Center, Group, ScrollArea, Stack, Text, Tooltip } from '@mantine/core';
 import {
   IconBucket,
   IconFile,
@@ -11,6 +11,7 @@ import {
 
 import { BucketInfoView } from './BucketInfoView';
 import { ObjectInfoView, type PropertyAction } from './ObjectInfoView';
+import { PreviewSection } from './preview/PreviewPane';
 
 export type DetailPosition = 'right' | 'bottom';
 
@@ -161,7 +162,14 @@ export function DetailPanel({ position, target, emptyText, refreshKey, onClose, 
         {target ? (
           <ScrollArea style={{ flex: 1 }} type="auto" offsetScrollbars px="xs" pb="xs">
             {target.kind === 'object' ? (
-              <ObjectInfoView target={target} refreshKey={refresh} onAction={onAction} />
+              <Stack gap="md">
+                <PreviewSection
+                  target={target}
+                  refreshKey={refresh}
+                  onLarge={onAction ? () => onAction('preview', target.key) : undefined}
+                />
+                <ObjectInfoView target={target} refreshKey={refresh} onAction={onAction} />
+              </Stack>
             ) : (
               <BucketInfoView target={target} refreshKey={refresh} />
             )}

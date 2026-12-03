@@ -24,6 +24,7 @@ export type {
     ObjectLockSetting,
     ObjectLockState,
     ObjectVersion,
+    Preview,
     PublicAccessBlock,
     ReplicationRule,
     SectionStatus,

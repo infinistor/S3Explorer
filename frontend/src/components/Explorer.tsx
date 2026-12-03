@@ -559,6 +559,7 @@ function ExplorerView({ location }: { location: Location }) {
             selected={selected}
             onSelectedChange={setSelected}
             onOpen={open}
+            onPreview={isBucketList ? undefined : actions.openPreview}
             onContextMenu={(e, ev) => showContextMenu(actions.menuFor(e))(ev)}
             isBucketList={isBucketList}
             emptyText={emptyText}
@@ -579,6 +580,7 @@ function ExplorerView({ location }: { location: Location }) {
               else if (action === 'class') actions.changeStorageClass([e]);
               else if (action === 'meta') actions.openMetadata(e);
               else if (action === 'tags') actions.openTags(e);
+              else if (action === 'preview') actions.openPreview(e);
               else actions.openPresign(e);
             }}
           />

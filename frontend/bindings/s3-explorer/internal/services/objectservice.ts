@@ -73,6 +73,14 @@ export function GetObjectInfo(profileID: string, bucket: string, key: string): $
 }
 
 /**
+ * GetPreview는 미리보기용으로 객체 내용을 limitBytes까지 받는다.
+ * whole이면 전체가 있어야 보이는 형식(이미지·PDF)이라 한도를 넘으면 받지 않고, 아니면 앞부분만 받는다.
+ */
+export function GetPreview(profileID: string, bucket: string, key: string, limitBytes: number, whole: boolean): $CancellablePromise<objects$0.Preview> {
+    return $Call.ByID(2840180134, profileID, bucket, key, limitBytes, whole);
+}
+
+/**
  * GetTags는 객체 태그를 반환한다.
  */
 export function GetTags(profileID: string, bucket: string, key: string): $CancellablePromise<objects$0.Tag[] | null> {

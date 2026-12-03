@@ -47,6 +47,26 @@ export enum DetailPosition {
 };
 
 /**
+ * PreviewMode는 상세 정보 패널의 미리보기 방식이다.
+ */
+export enum PreviewMode {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * 파일을 고르면 바로 받아 보여 줌
+     */
+    PreviewAuto = "auto",
+
+    /**
+     * [미리보기]를 눌러야 받음
+     */
+    PreviewManual = "manual",
+};
+
+/**
  * Settings는 사용자 설정이다.
  */
 export interface Settings {
@@ -79,4 +99,14 @@ export interface Settings {
      * 상세 정보 패널 위치
      */
     "detailPosition": DetailPosition;
+
+    /**
+     * 미리보기 방식
+     */
+    "previewMode": PreviewMode;
+
+    /**
+     * 이미지·PDF를 바로 받을 최대 크기(MiB)
+     */
+    "previewLimitMiB": number;
 }

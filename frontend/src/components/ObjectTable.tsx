@@ -47,6 +47,8 @@ interface Props {
   selected: Set<string>;
   onSelectedChange: (keys: Set<string>) => void;
   onOpen: (e: Entry) => void;
+  /** Space: 파일 하나를 큰 창으로 미리보기 */
+  onPreview?: (e: Entry) => void;
   onContextMenu?: (e: Entry | null, ev: React.MouseEvent) => void; // null이면 빈 곳
   isBucketList: boolean;
   emptyText: string;
@@ -59,6 +61,7 @@ export function ObjectTable({
   selected,
   onSelectedChange,
   onOpen,
+  onPreview,
   onContextMenu,
   isBucketList,
   emptyText,
@@ -106,6 +109,12 @@ export function ObjectTable({
     } else if (ev.key === 'Enter' && selected.size === 1) {
       const e = rows.find((r) => selected.has(r.key));
       if (e) onOpen(e);
+    } else if (ev.key === ' ' && onPreview && selected.size === 1) {
+      const e = rows.find((r) => selected.has(r.key));
+      if (e && !e.isFolder) {
+        ev.preventDefault();
+        onPreview(e);
+      }
     }
   };
 

@@ -405,6 +405,33 @@ export interface ObjectVersion {
 }
 
 /**
+ * Preview는 미리보기용으로 받은 객체 내용이다.
+ */
+export interface Preview {
+    "contentType": string;
+
+    /**
+     * 객체 전체 크기
+     */
+    "size": number;
+
+    /**
+     * 받은 내용 (JSON에서는 base64)
+     */
+    "data": string | null;
+
+    /**
+     * 앞부분만 받음
+     */
+    "truncated": boolean;
+
+    /**
+     * 전체가 필요한데 한도를 넘어 받지 않음
+     */
+    "tooLarge": boolean;
+}
+
+/**
  * PublicAccessBlock은 퍼블릭 액세스 차단 설정이다.
  */
 export interface PublicAccessBlock {
