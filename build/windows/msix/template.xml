@@ -10,13 +10,13 @@
     <Installer
         Path="s3-explorer.exe"
         Arguments=""
-        InstallLocation="C:\Program Files\My Company\S3 Explorer">
+        InstallLocation="C:\Program Files\pspace\S3 Explorer">
     </Installer>
     <PackageInformation
         PackageName="S3 Explorer"
         PackageDisplayName="S3 Explorer"
-        PublisherName="CN=My Company"
-        PublisherDisplayName="My Company"
+        PublisherName="CN=pspace"
+        PublisherDisplayName="pspace"
         Version="0.1.0.0"
         PackageDescription="S3 and S3-compatible storage explorer">
         <Capabilities>
@@ -25,7 +25,7 @@
         </Capabilities>
         <Applications>
             <Application
-                Id="local.s3explorer"
+                Id="kr.co.pspace.s3explorer"
                 Description="S3 and S3-compatible storage explorer"
                 DisplayName="S3 Explorer"
                 ExecutableName="s3-explorer.exe"
@@ -42,7 +42,7 @@
         <Properties>
             <Framework>false</Framework>
             <DisplayName>S3 Explorer</DisplayName>
-            <PublisherDisplayName>My Company</PublisherDisplayName>
+            <PublisherDisplayName>pspace</PublisherDisplayName>
             <Description>S3 and S3-compatible storage explorer</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>

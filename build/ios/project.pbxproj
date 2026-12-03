@@ -97,7 +97,7 @@
 			isa = PBXProject;
 			attributes = {
 				LastUpgradeCheck = 1500;
-				ORGANIZATIONNAME = "My Company";
+				ORGANIZATIONNAME = "pspace";
 				TargetAttributes = {
 					C0DEBEEF0000000000000040 = {
 						CreatedOnToolsVersion = 15.0;
@@ -180,7 +180,7 @@
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "local.s3explorer";
+				PRODUCT_BUNDLE_IDENTIFIER = "kr.co.pspace.s3explorer";
 				PRODUCT_NAME = "S3 Explorer";
 				CODE_SIGNING_ALLOWED = NO;
 				SDKROOT = iphoneos;
@@ -196,7 +196,7 @@
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "local.s3explorer";
+				PRODUCT_BUNDLE_IDENTIFIER = "kr.co.pspace.s3explorer";
 				PRODUCT_NAME = "S3 Explorer";
 				CODE_SIGNING_ALLOWED = NO;
 				SDKROOT = iphoneos;

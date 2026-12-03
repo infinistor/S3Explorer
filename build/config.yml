@@ -5,11 +5,11 @@ version: '3'
 
 # This information is used to generate the build assets.
 info:
-  companyName: "My Company" # TODO: 사내 배포용 회사명으로 교체
+  companyName: "pspace" # 회사명
   productName: "S3 Explorer" # The name of the application
-  productIdentifier: "local.s3explorer" # TODO: 회사 도메인 기반 식별자로 교체 (예: kr.co.<회사>.s3explorer)
+  productIdentifier: "kr.co.pspace.s3explorer" # 제품 식별자
   description: "S3 and S3-compatible storage explorer" # The application description
-  copyright: "(c) 2026, My Company" # TODO: 회사명으로 교체
+  copyright: "(c) 2026, pspace" # 저작권 표시
   comments: "" # Comments
   version: "1.0.0" # 기준 버전. Taskfile.yml의 VERSION_BASE와 맞춘다
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)

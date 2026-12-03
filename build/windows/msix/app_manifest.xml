@@ -8,14 +8,14 @@
   IgnorableNamespaces="uap3">
   
   <Identity 
-    Name="local.s3explorer"
-    Publisher="CN=My Company"
+    Name="kr.co.pspace.s3explorer"
+    Publisher="CN=pspace"
     Version="0.1.0.0"
     ProcessorArchitecture="x64" />
   
   <Properties>
     <DisplayName>S3 Explorer</DisplayName>
-    <PublisherDisplayName>My Company</PublisherDisplayName>
+    <PublisherDisplayName>pspace</PublisherDisplayName>
     <Description>S3 and S3-compatible storage explorer</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -29,7 +29,7 @@
   </Resources>
   
   <Applications>
-    <Application Id="local.s3explorer" Executable="s3-explorer.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="kr.co.pspace.s3explorer" Executable="s3-explorer.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="S3 Explorer"
         Description="S3 and S3-compatible storage explorer"

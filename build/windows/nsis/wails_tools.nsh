@@ -8,7 +8,7 @@
     !define INFO_PROJECTNAME "s3-explorer"
 !endif
 !ifndef INFO_COMPANYNAME
-    !define INFO_COMPANYNAME "My Company"
+    !define INFO_COMPANYNAME "pspace"
 !endif
 !ifndef INFO_PRODUCTNAME
     !define INFO_PRODUCTNAME "S3 Explorer"
@@ -17,7 +17,7 @@
     !define INFO_PRODUCTVERSION "0.1.0"
 !endif
 !ifndef INFO_COPYRIGHT
-    !define INFO_COPYRIGHT "(c) 2026, My Company"
+    !define INFO_COPYRIGHT "(c) 2026, pspace"
 !endif
 !ifndef PRODUCT_EXECUTABLE
     !define PRODUCT_EXECUTABLE "${INFO_PROJECTNAME}.exe"

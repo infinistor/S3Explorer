@@ -5,7 +5,7 @@
     <key>CFBundleExecutable</key>
     <string>s3-explorer</string>
     <key>CFBundleIdentifier</key>
-    <string>local.s3explorer</string>
+    <string>kr.co.pspace.s3explorer</string>
     <key>CFBundleName</key>
     <string>S3 Explorer</string>
     <key>CFBundleDisplayName</key>
@@ -49,7 +49,7 @@
     
     
     <key>NSHumanReadableCopyright</key>
-    <string>(c) 2026, My Company</string>
+    <string>(c) 2026, pspace</string>
     
     
     <key>CFBundleGetInfoString</key>

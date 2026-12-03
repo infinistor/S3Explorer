@@ -143,7 +143,7 @@ s3-explorer/
 
 완료 기준: Windows에서 빈 창이 뜨고, Go 서비스 메서드 하나를 프론트에서 호출할 수 있다. → **완료 (2026-11-24)**
 
-남은 정리 항목: `build/config.yml`의 회사명·제품 식별자(TODO 표시), 앱 아이콘(현재 Wails 기본 아이콘)
+정리 항목: 앱 아이콘 교체(2026-11-26, 쌓인 저장소 모양), 회사명 `pspace`·제품 식별자 `kr.co.pspace.s3explorer` 적용(2026-12-03)
 
 ### M1. 연결 및 탐색 (MVP)
 
@@ -218,7 +218,7 @@ s3-explorer/
 
 확인 결과 (2026-11-25): 릴리스 빌드 exe(약 21MB)를 실행해 상단에 `v1.0.0-4-141b59c5`가 표시되는 것을 확인
 
-- **남은 일**: 회사명·식별자(`build/config.yml`, `build/windows/info.json`의 `My Company`)는 정해지면 교체
+- 회사명·식별자: `pspace`, `kr.co.pspace.s3explorer`로 교체 (2026-12-03, `build/config.yml`과 각 플랫폼 빌드 설정)
 
 ### M5. Rocky Linux 10 지원
 
