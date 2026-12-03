@@ -41,6 +41,10 @@ const (
 	SecLogging      = "logging"
 	SecReplication  = "replication"
 	SecInventory    = "inventory"
+	SecACL          = "acl"
+	SecOwnership    = "ownership"
+	SecWebsite      = "website"
+	SecNotification = "notification"
 )
 
 // SectionStatus는 설정 항목 하나의 조회 결과 상태다.
@@ -135,6 +139,14 @@ type BucketInfo struct {
 	Replication     []ReplicationRule `json:"replication"`
 	Inventory       []InventoryRule   `json:"inventory"`
 
+	OwnerID   string  `json:"ownerId"`
+	Grants    []Grant `json:"grants"`
+	Ownership string  `json:"ownership"` // BucketOwnerEnforced / BucketOwnerPreferred / ObjectWriter
+
+	Website       BucketWebsite      `json:"website"`
+	Notifications []NotificationRule `json:"notifications"`
+	EventBridge   bool               `json:"eventBridge"`
+
 	Sections map[string]SectionStatus `json:"sections"`
 }
 
@@ -149,6 +161,7 @@ var notConfiguredCodes = map[string]bool{
 	"ObjectLockConfigurationNotFoundError":           true,
 	"NoSuchPublicAccessBlockConfiguration":           true,
 	"ReplicationConfigurationNotFoundError":          true,
+	"OwnershipControlsNotFoundError":                 true,
 	// S3 호환 스토리지가 쓰는 코드
 	"NoSuchConfiguration":       true,
 	"NoSuchPolicyConfiguration": true,
@@ -191,7 +204,10 @@ func GetBucketInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 		Lifecycle:   []LifecycleRule{},
 		Replication: []ReplicationRule{},
 		Inventory:   []InventoryRule{},
+		Grants:      []Grant{},
 		Sections:    map[string]SectionStatus{},
+
+		Notifications: []NotificationRule{},
 	}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -253,7 +269,53 @@ func GetBucketInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 		}
 		return func() bool {
 			info.Owner = ownerName(res.Owner)
+			if res.Owner != nil {
+				info.OwnerID = aws.ToString(res.Owner.ID)
+			}
+			for _, g := range res.Grants {
+				if gr, ok := toGrant(g); ok {
+					info.Grants = append(info.Grants, gr)
+				}
+			}
 			return info.Owner != ""
+		}, nil
+	})
+
+	run(SecOwnership, func() (func() bool, error) {
+		res, err := c.GetBucketOwnershipControls(ctx, &s3.GetBucketOwnershipControlsInput{Bucket: aws.String(bucket)}, opt)
+		if err != nil {
+			return nil, err
+		}
+		return func() bool {
+			if res.OwnershipControls == nil || len(res.OwnershipControls.Rules) == 0 {
+				return false
+			}
+			info.Ownership = string(res.OwnershipControls.Rules[0].ObjectOwnership)
+			return info.Ownership != ""
+		}, nil
+	})
+
+	run(SecWebsite, func() (func() bool, error) {
+		res, err := c.GetBucketWebsite(ctx, &s3.GetBucketWebsiteInput{Bucket: aws.String(bucket)}, opt)
+		if err != nil {
+			return nil, err
+		}
+		return func() bool {
+			w, ok := summarizeWebsite(res)
+			info.Website = w
+			return ok
+		}, nil
+	})
+
+	run(SecNotification, func() (func() bool, error) {
+		res, err := c.GetBucketNotificationConfiguration(ctx, &s3.GetBucketNotificationConfigurationInput{Bucket: aws.String(bucket)}, opt)
+		if err != nil {
+			return nil, err
+		}
+		return func() bool {
+			info.Notifications = summarizeNotifications(res)
+			info.EventBridge = res.EventBridgeConfiguration != nil
+			return len(info.Notifications) > 0 || info.EventBridge
 		}, nil
 	})
 
@@ -451,6 +513,11 @@ func GetBucketInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 	})
 
 	wg.Wait()
+	// 권한(ACL)은 소유자와 같은 GetBucketAcl 응답에서 읽는다.
+	info.Sections[SecACL] = info.Sections[SecOwner]
+	if info.Sections[SecACL].State == SectionNone && len(info.Grants) > 0 {
+		info.Sections[SecACL] = SectionStatus{State: SectionOK}
+	}
 	return info
 }
 

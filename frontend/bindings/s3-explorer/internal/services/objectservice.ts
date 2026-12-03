@@ -122,6 +122,13 @@ export function RestoreVersion(profileID: string, bucket: string, key: string, v
 }
 
 /**
+ * SetBucketACL은 버킷 권한을 미리 정의된 ACL 또는 권한 목록으로 바꾼다.
+ */
+export function SetBucketACL(profileID: string, bucket: string, $in: objects$0.ACLInput): $CancellablePromise<void> {
+    return $Call.ByID(3683246580, profileID, bucket, $in);
+}
+
+/**
  * SetBucketEncryption은 버킷 기본 암호화를 저장한다. Algorithm이 비면 설정을 지운다.
  */
 export function SetBucketEncryption(profileID: string, bucket: string, r: objects$0.EncryptionRule): $CancellablePromise<void> {
@@ -143,6 +150,13 @@ export function SetBucketObjectLock(profileID: string, bucket: string, v: object
 }
 
 /**
+ * SetBucketOwnership은 객체 소유권 설정을 바꾼다. 빈 값이면 설정을 지운다.
+ */
+export function SetBucketOwnership(profileID: string, bucket: string, ownership: string): $CancellablePromise<void> {
+    return $Call.ByID(2199765229, profileID, bucket, ownership);
+}
+
+/**
  * SetBucketTags는 버킷 태그를 통째로 바꾼다. 빈 목록이면 모두 지운다.
  */
 export function SetBucketTags(profileID: string, bucket: string, tags: objects$0.Tag[] | null): $CancellablePromise<void> {
@@ -150,10 +164,10 @@ export function SetBucketTags(profileID: string, bucket: string, tags: objects$0
 }
 
 /**
- * SetObjectACL은 미리 정의된 ACL로 객체 권한을 바꾼다.
+ * SetObjectACL은 객체(현재 버전) 권한을 미리 정의된 ACL 또는 권한 목록으로 바꾼다.
  */
-export function SetObjectACL(profileID: string, bucket: string, key: string, acl: string): $CancellablePromise<void> {
-    return $Call.ByID(3540790787, profileID, bucket, key, acl);
+export function SetObjectACL(profileID: string, bucket: string, key: string, $in: objects$0.ACLInput): $CancellablePromise<void> {
+    return $Call.ByID(3540790787, profileID, bucket, key, $in);
 }
 
 /**

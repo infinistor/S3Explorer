@@ -18,9 +18,15 @@ const TITLES: Record<string, string> = {
   [ConfigKind.ConfigLifecycle]: '수명 주기 규칙',
   [ConfigKind.ConfigReplication]: '복제 규칙',
   [ConfigKind.ConfigInventory]: '인벤토리 설정',
+  [ConfigKind.ConfigWebsite]: '정적 웹 사이트 호스팅',
+  [ConfigKind.ConfigNotification]: '이벤트 알림',
 };
 
 const HELP: Record<string, string> = {
+  [ConfigKind.ConfigWebsite]:
+    'AWS CLI(get-bucket-website)와 같은 형식입니다. IndexDocument(호스팅) 또는 RedirectAllRequestsTo(모든 요청 리디렉션) 중 하나가 필요합니다.',
+  [ConfigKind.ConfigNotification]:
+    'AWS CLI(get-bucket-notification-configuration)와 같은 형식입니다. 대상마다 ARN과 Events가 필요하고, Filter의 이름은 prefix·suffix입니다. EventBridgeConfiguration: {}가 있으면 EventBridge로도 보냅니다.',
   [ConfigKind.ConfigPolicy]: 'IAM 정책 JSON입니다. "Statement"가 있어야 합니다.',
   [ConfigKind.ConfigCORS]:
     'AWS CLI(get-bucket-cors)와 같은 형식입니다. 규칙마다 AllowedOrigins·AllowedMethods(GET, PUT, POST, DELETE, HEAD)가 필요합니다.',
@@ -34,6 +40,23 @@ const HELP: Record<string, string> = {
 
 function example(kind: ConfigKind, bucket: string): string {
   switch (kind) {
+    case ConfigKind.ConfigWebsite:
+      return JSON.stringify({ IndexDocument: { Suffix: 'index.html' }, ErrorDocument: { Key: 'error.html' } }, null, 2);
+    case ConfigKind.ConfigNotification:
+      return JSON.stringify(
+        {
+          QueueConfigurations: [
+            {
+              Id: 'new-images',
+              QueueArn: 'arn:aws:sqs:ap-northeast-2:123456789012:my-queue',
+              Events: ['s3:ObjectCreated:*'],
+              Filter: { Key: { FilterRules: [{ Name: 'prefix', Value: 'images/' }, { Name: 'suffix', Value: '.jpg' }] } },
+            },
+          ],
+        },
+        null,
+        2,
+      );
     case ConfigKind.ConfigPolicy:
       return JSON.stringify(
         {

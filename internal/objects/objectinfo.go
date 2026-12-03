@@ -26,7 +26,11 @@ type Checksum struct {
 
 // Grant는 ACL 권한 부여 하나다.
 type Grant struct {
-	Grantee    string `json:"grantee"`
+	Grantee    string `json:"grantee"` // 표시용 이름
+	Type       string `json:"type"`    // CanonicalUser / Group / AmazonCustomerByEmail
+	ID         string `json:"id"`      // CanonicalUser
+	URI        string `json:"uri"`     // Group
+	Email      string `json:"email"`   // AmazonCustomerByEmail
 	Permission string `json:"permission"`
 }
 
@@ -67,6 +71,7 @@ type ObjectInfo struct {
 	Metadata map[string]string `json:"metadata"`
 	Tags     []Tag             `json:"tags"`
 	Owner    string            `json:"owner"`
+	OwnerID  string            `json:"ownerId"`
 	Grants   []Grant           `json:"grants"`
 
 	Sections map[string]SectionStatus `json:"sections"`
@@ -169,11 +174,13 @@ func GetObjectInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 	info.Sections[SecObjACL] = classify(aclErr, describe)
 	if aclErr == nil {
 		info.Owner = ownerName(aclRes.Owner)
+		if aclRes.Owner != nil {
+			info.OwnerID = aws.ToString(aclRes.Owner.ID)
+		}
 		for _, g := range aclRes.Grants {
-			if g.Grantee == nil {
-				continue
+			if gr, ok := toGrant(g); ok {
+				info.Grants = append(info.Grants, gr)
 			}
-			info.Grants = append(info.Grants, Grant{Grantee: granteeName(g.Grantee), Permission: string(g.Permission)})
 		}
 	}
 	return info, nil
@@ -203,6 +210,8 @@ func granteeName(g *types.Grantee) string {
 			return "모든 사용자 (AllUsers)"
 		case strings.HasSuffix(uri, "/AuthenticatedUsers"):
 			return "인증된 사용자 (AuthenticatedUsers)"
+		case strings.HasSuffix(uri, "/LogDelivery"):
+			return "로그 전달 그룹 (LogDelivery)"
 		}
 		return uri
 	case aws.ToString(g.EmailAddress) != "":

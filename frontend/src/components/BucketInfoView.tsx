@@ -3,7 +3,8 @@ import { Alert, Badge, Button, Code, Group, Loader, Stack, Table, Text } from '@
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { IconEdit } from '@tabler/icons-react';
-import { ConfigKind, ObjectService, type BucketInfo } from '../api';
+import { ConfigKind, Kind, ObjectService, type BucketInfo } from '../api';
+import { useAppStore } from '../stores/app';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatDate } from '../lib/format';
 import { BucketConfigModal, type BucketConfigTarget } from './dialogs/BucketConfigModal';
@@ -11,6 +12,10 @@ import { LifecycleManager } from './lifecycle/LifecycleManager';
 import { ReplicationManager } from './replication/ReplicationManager';
 import { InventoryManager } from './inventory/InventoryManager';
 import { CorsManager } from './cors/CorsManager';
+import { NotificationManager } from './notification/NotificationManager';
+import { KIND_LABELS, eventsText } from './notification/model';
+import { WebsiteModal } from './website/WebsiteModal';
+import { AclModal, OWNERSHIP_LABELS } from './dialogs/AclModal';
 import {
   BucketEncryptionModal,
   BucketLoggingModal,
@@ -51,6 +56,44 @@ function versioningLabel(v: string): ReactNode {
   );
 }
 
+/** AWS 웹 사이트 엔드포인트. 예전 리전은 s3-website-리전, 그 밖은 s3-website.리전 형식이다. */
+const DASH_REGIONS = ['us-east-1', 'us-west-1', 'us-west-2', 'ap-southeast-1', 'ap-southeast-2', 'ap-northeast-1', 'eu-west-1', 'sa-east-1', 'us-gov-west-1'];
+function websiteEndpoint(bucket: string, region: string): string {
+  const r = region || 'us-east-1';
+  return `http://${bucket}.s3-website${DASH_REGIONS.includes(r) ? '-' : '.'}${r}.amazonaws.com`;
+}
+
+function GrantTable({ grants }: { grants: BucketInfo['grants'] }) {
+  if (!grants?.length)
+    return (
+      <Text size="sm" c="dimmed">
+        권한 없음
+      </Text>
+    );
+  return (
+    <Table withTableBorder verticalSpacing={4} layout="fixed">
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>대상</Table.Th>
+          <Table.Th w={130}>권한</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {grants.map((g, i) => (
+          <Table.Tr key={i}>
+            <Table.Td style={{ wordBreak: 'break-all' }}>{g.grantee || '-'}</Table.Td>
+            <Table.Td>
+              <Badge size="sm" variant="light" color={/AllUsers/.test(g.grantee) ? 'orange' : 'gray'}>
+                {g.permission}
+              </Badge>
+            </Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  );
+}
+
 function retentionLabel(info: BucketInfo): string {
   if (!info.objectLockMode) return '기본 보존 없음';
   const period = info.objectLockYears ? `${info.objectLockYears}년` : info.objectLockDays ? `${info.objectLockDays}일` : '';
@@ -66,8 +109,21 @@ export function BucketInfoView({ target, refreshKey }: Props) {
   const [editing, setEditing] = useState<BucketConfigTarget | null>(null);
   // 입력 창으로 편집하는 항목
   const [form, setForm] = useState<
-    'encryption' | 'objectLock' | 'publicAccess' | 'tags' | 'logging' | 'lifecycle' | 'replication' | 'inventory' | 'cors' | null
+    | 'encryption'
+    | 'objectLock'
+    | 'publicAccess'
+    | 'tags'
+    | 'logging'
+    | 'lifecycle'
+    | 'replication'
+    | 'inventory'
+    | 'cors'
+    | 'acl'
+    | 'website'
+    | 'notification'
+    | null
   >(null);
+  const profileKind = useAppStore((s) => s.profiles.find((p) => p.id === target.profileId)?.kind);
 
   useEffect(() => {
     setInfo(null);
@@ -229,6 +285,30 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             />
           </Section>
 
+          <Section title="권한 (ACL)" status={sec('acl')} action={formButton('acl', 'acl')}>
+            <Stack gap={4}>
+              <KV
+                rows={[
+                  [
+                    '객체 소유권',
+                    sec('ownership')?.state === 'ok' ? (
+                      (OWNERSHIP_LABELS[info.ownership]?.label ?? info.ownership)
+                    ) : (
+                      <StatusNote status={sec('ownership')} />
+                    ),
+                  ],
+                ]}
+              />
+              {info.ownership === 'BucketOwnerEnforced' ? (
+                <Text size="xs" c="dimmed">
+                  ACL을 쓰지 않으므로 권한은 버킷 정책으로 정해집니다.
+                </Text>
+              ) : (
+                <GrantTable grants={info.grants} />
+              )}
+            </Stack>
+          </Section>
+
           <Section
             title={`태그${info.tags?.length ? ` (${info.tags.length})` : ''}`}
             status={sec('tags')}
@@ -358,6 +438,65 @@ export function BucketInfoView({ target, refreshKey }: Props) {
             </Table>
           </Section>
 
+          <Section
+            title={`이벤트 알림${info.notifications?.length ? ` (${info.notifications.length})` : ''}`}
+            status={sec('notification')}
+            action={formButton('notification', 'notification')}
+          >
+            <Stack gap={4}>
+              {info.eventBridge && <KV rows={[['EventBridge', <OnOff key="eb" on />]]} />}
+              {(info.notifications ?? []).length > 0 && (
+                <Table withTableBorder verticalSpacing={4} layout="fixed">
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>대상</Table.Th>
+                      <Table.Th>이벤트</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {(info.notifications ?? []).map((n, i) => (
+                      <Table.Tr key={`${n.id}-${i}`}>
+                        <Table.Td style={{ wordBreak: 'break-all' }}>
+                          <Text size="xs" c="dimmed">
+                            {KIND_LABELS[n.kind as keyof typeof KIND_LABELS] ?? n.kind}
+                            {n.prefix || n.suffix ? ` · ${n.prefix}*${n.suffix}` : ''}
+                          </Text>
+                          {n.arn.replace(/^arn:aws:[a-z]+:/, '')}
+                        </Table.Td>
+                        <Table.Td style={{ wordBreak: 'break-all' }}>{eventsText(n.events ?? [])}</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              )}
+            </Stack>
+          </Section>
+
+          <Section title="정적 웹 사이트 호스팅" status={sec('website')} action={formButton('website', 'website')}>
+            {info.website.redirectHost ? (
+              <KV
+                rows={[
+                  ['상태', '모든 요청 리디렉션'],
+                  ['대상', `${info.website.redirectProtocol ? `${info.website.redirectProtocol}://` : ''}${info.website.redirectHost}`],
+                ]}
+              />
+            ) : (
+              <KV
+                rows={[
+                  ['인덱스 문서', info.website.indexDocument],
+                  ['오류 문서', info.website.errorDocument || '(없음)'],
+                  ...(info.website.routingRules ? ([['리디렉션 규칙', `${info.website.routingRules}개`]] as Row[]) : []),
+                ]}
+              />
+            )}
+            {profileKind === Kind.KindAWS && (
+              <Group gap={4} wrap="nowrap" mt={4}>
+                <Code style={{ wordBreak: 'break-all' }}>{websiteEndpoint(info.name, info.region)}</Code>
+                <Copyable value={websiteEndpoint(info.name, info.region)} label="주소 복사" />
+              </Group>
+            )}
+          </Section>
+
           <Section title="버킷 정책" status={sec('policy')} action={editButton('policy', ConfigKind.ConfigPolicy)}>
             <Code block style={{ maxHeight: 320, overflow: 'auto', whiteSpace: 'pre' }}>
               {info.policy}
@@ -408,6 +547,25 @@ export function BucketInfoView({ target, refreshKey }: Props) {
       {info && form === 'logging' && (
         <BucketLoggingModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />
       )}
+      {info && form === 'acl' && (
+        <AclModal
+          target={target}
+          ownerId={info.ownerId}
+          grants={info.grants ?? []}
+          ownership={
+            sec('ownership')?.state === 'ok' ? info.ownership : sec('ownership')?.state === 'none' ? '' : undefined
+          }
+          onClose={() => setForm(null)}
+          onSaved={refreshInfo}
+        />
+      )}
+      {form === 'website' && <WebsiteModal target={target} onClose={() => setForm(null)} onSaved={refreshInfo} />}
+      <NotificationManager
+        target={form === 'notification' ? target : null}
+        onClose={() => setForm(null)}
+        onChanged={refreshInfo}
+        onEditJson={() => setEditing({ profileId: target.profileId, bucket: target.bucket, kind: ConfigKind.ConfigNotification })}
+      />
       {info && form === 'objectLock' && (
         <BucketObjectLockModal target={target} info={info} onClose={() => setForm(null)} onSaved={refreshInfo} />
       )}

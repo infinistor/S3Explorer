@@ -5,7 +5,8 @@ import { ObjectService, type ObjectInfo } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatBytes, formatDate } from '../lib/format';
 import { useAppStore } from '../stores/app';
-import { ObjectAclModal, ObjectEncryptionModal, ObjectLockModal } from './dialogs/SettingsDialogs';
+import { ObjectEncryptionModal, ObjectLockModal } from './dialogs/SettingsDialogs';
+import { AclModal } from './dialogs/AclModal';
 import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, type Row } from './InfoParts';
 
 export type PropertyAction = 'meta' | 'tags' | 'presign' | 'versions' | 'class';
@@ -247,7 +248,15 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
         <ObjectEncryptionModal target={target} info={info} onClose={() => setForm(null)} onSaved={() => saved(true)} />
       )}
       {info && form === 'lock' && <ObjectLockModal target={target} info={info} onClose={() => setForm(null)} onSaved={() => saved(false)} />}
-      {form === 'acl' && <ObjectAclModal target={target} onClose={() => setForm(null)} onSaved={() => saved(false)} />}
+      {form === 'acl' && info && (
+        <AclModal
+          target={target}
+          ownerId={info.ownerId}
+          grants={info.grants ?? []}
+          onClose={() => setForm(null)}
+          onSaved={() => saved(false)}
+        />
+      )}
     </Stack>
   );
 }

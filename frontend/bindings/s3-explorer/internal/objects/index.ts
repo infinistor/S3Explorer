@@ -6,8 +6,10 @@ export {
 } from "./models.js";
 
 export type {
+    ACLInput,
     BucketInfo,
     BucketLogging,
+    BucketWebsite,
     CORSRule,
     Checksum,
     DeletedList,
@@ -17,6 +19,7 @@ export type {
     InventoryRule,
     LifecycleRule,
     Metadata,
+    NotificationRule,
     ObjectInfo,
     ObjectLockSetting,
     ObjectLockState,

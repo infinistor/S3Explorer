@@ -1,5 +1,5 @@
-// 버킷·객체 정보 화면의 [편집] 입력 창 (태그·퍼블릭 액세스 차단·암호화·객체 잠금·ACL)
-import { useEffect, useState, type ReactNode } from 'react';
+// 버킷·객체 정보 화면의 [편집] 입력 창 (태그·퍼블릭 액세스 차단·암호화·객체 잠금·로그). ACL은 AclModal.tsx
+import { useState, type ReactNode } from 'react';
 import {
   Alert,
   Button,
@@ -31,7 +31,7 @@ export interface ObjectTarget extends BucketTarget {
 
 // ---- 공용 틀 ----
 
-function SettingModal({
+export function SettingModal({
   title,
   children,
   onClose,
@@ -39,8 +39,10 @@ function SettingModal({
   saveLabel = '저장',
   saveDisabled,
   extra,
+  size = 'lg',
 }: {
   title: string;
+  size?: string;
   children: ReactNode;
   onClose: () => void;
   /** 성공하면 알림 문구를 돌려준다 */
@@ -68,7 +70,7 @@ function SettingModal({
   };
 
   return (
-    <Modal opened onClose={onClose} size="lg" title={<Text fw={600}>{title}</Text>}>
+    <Modal opened onClose={onClose} size={size} title={<Text fw={600}>{title}</Text>}>
       <Stack gap="sm">
         {children}
         {error && (
@@ -505,46 +507,6 @@ export function ObjectLockModal({
         checked={legalHold}
         onChange={(e) => setLegalHold(e.currentTarget.checked)}
       />
-    </SettingModal>
-  );
-}
-
-// ---- 객체 ACL ----
-
-const CANNED_ACLS: { value: string; note: string }[] = [
-  { value: 'private', note: '소유자만 모든 권한 (기본)' },
-  { value: 'public-read', note: '모든 사람이 읽기 가능' },
-  { value: 'public-read-write', note: '모든 사람이 읽기·쓰기 가능 (권장하지 않음)' },
-  { value: 'authenticated-read', note: '인증된 모든 AWS 사용자가 읽기 가능' },
-  { value: 'aws-exec-read', note: 'EC2가 AMI 번들을 읽을 수 있음' },
-  { value: 'bucket-owner-read', note: '버킷 소유자가 읽기 가능' },
-  { value: 'bucket-owner-full-control', note: '버킷 소유자도 모든 권한' },
-];
-
-export function ObjectAclModal({ target, onClose, onSaved }: { target: ObjectTarget; onClose: () => void; onSaved: () => void }) {
-  const [acl, setAcl] = useState('private');
-  useEffect(() => setAcl('private'), [target]);
-  return (
-    <SettingModal
-      title={`객체 권한 (ACL) · ${target.key.slice(target.key.lastIndexOf('/') + 1)}`}
-      onClose={onClose}
-      saveLabel="적용"
-      onSave={async () => {
-        await ObjectService.SetObjectACL(target.profileId, target.bucket, target.key, acl);
-        onSaved();
-        return `ACL을 ${acl}(으)로 바꿨습니다`;
-      }}
-    >
-      <Text size="xs" c="dimmed">
-        미리 정의된 ACL로 권한을 통째로 바꿉니다. 버킷의 객체 소유권 설정이 "버킷 소유자 적용"이면 ACL을 바꿀 수 없습니다.
-      </Text>
-      <Radio.Group value={acl} onChange={setAcl}>
-        <Stack gap={6}>
-          {CANNED_ACLS.map((a) => (
-            <Radio key={a.value} value={a.value} label={a.value} description={a.note} />
-          ))}
-        </Stack>
-      </Radio.Group>
     </SettingModal>
   );
 }

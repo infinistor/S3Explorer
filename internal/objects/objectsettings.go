@@ -89,18 +89,3 @@ func SetObjectLegalHold(ctx context.Context, c *s3.Client, opt func(*s3.Options)
 	}, opt)
 	return err
 }
-
-// SetObjectACL은 미리 정의된 ACL(canned ACL)로 객체 권한을 바꾼다.
-func SetObjectACL(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, key, acl string) error {
-	valid := false
-	for _, v := range types.ObjectCannedACL("").Values() {
-		if string(v) == acl {
-			valid = true
-		}
-	}
-	if !valid {
-		return fmt.Errorf("알 수 없는 ACL: %s", acl)
-	}
-	_, err := c.PutObjectAcl(ctx, &s3.PutObjectAclInput{Bucket: aws.String(bucket), Key: aws.String(key), ACL: types.ObjectCannedACL(acl)}, opt)
-	return err
-}

@@ -33,10 +33,14 @@ export {
 } from '../bindings/s3-explorer/internal/transfer';
 export { ConfigKind } from '../bindings/s3-explorer/internal/objects';
 export type {
+  ACLInput,
   BucketInfo,
+  BucketWebsite,
   DeletedList,
   DeletedObject,
+  Grant,
   Metadata,
+  NotificationRule,
   ObjectInfo,
   ObjectVersion,
   SectionStatus,

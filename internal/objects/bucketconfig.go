@@ -25,6 +25,10 @@ const (
 	ConfigReplication ConfigKind = "replication"
 	// 인벤토리 설정 전체 ({"InventoryConfigurations": [...]}). 저장 시 바뀐 설정은 저장, 빠진 ID는 삭제
 	ConfigInventory ConfigKind = "inventory"
+	// 정적 웹 사이트 호스팅 (get-bucket-website 형식)
+	ConfigWebsite ConfigKind = "website"
+	// 이벤트 알림 (get-bucket-notification-configuration 형식). 지우면 빈 설정을 저장해 알림을 모두 끈다
+	ConfigNotification ConfigKind = "notification"
 )
 
 // 편집 형식은 AWS CLI(`aws s3api get-bucket-cors` 등)의 출력과 같다.
@@ -87,6 +91,10 @@ func GetBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options), b
 			return "", nil
 		}
 		v = inventoryDocument{InventoryConfigurations: cfgs}
+	case ConfigWebsite:
+		return getWebsiteConfig(ctx, c, opt, bucket)
+	case ConfigNotification:
+		return getNotificationConfig(ctx, c, opt, bucket)
 	default:
 		return "", fmt.Errorf("알 수 없는 설정 종류: %s", kind)
 	}
@@ -159,6 +167,10 @@ func PutBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options), b
 			return err
 		}
 		return saveInventory(ctx, c, opt, bucket, doc.InventoryConfigurations)
+	case ConfigWebsite:
+		return putWebsiteConfig(ctx, c, opt, bucket, text)
+	case ConfigNotification:
+		return putNotificationConfig(ctx, c, opt, bucket, text)
 	}
 	return fmt.Errorf("알 수 없는 설정 종류: %s", kind)
 }
@@ -177,6 +189,10 @@ func DeleteBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options)
 		_, err = c.DeleteBucketReplication(ctx, &s3.DeleteBucketReplicationInput{Bucket: aws.String(bucket)}, opt)
 	case ConfigInventory:
 		err = saveInventory(ctx, c, opt, bucket, nil)
+	case ConfigWebsite:
+		_, err = c.DeleteBucketWebsite(ctx, &s3.DeleteBucketWebsiteInput{Bucket: aws.String(bucket)}, opt)
+	case ConfigNotification:
+		err = saveNotification(ctx, c, opt, bucket, &types.NotificationConfiguration{})
 	default:
 		return fmt.Errorf("알 수 없는 설정 종류: %s", kind)
 	}

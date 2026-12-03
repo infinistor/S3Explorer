@@ -612,13 +612,13 @@ func TestObjectSettings(t *testing.T) {
 	}
 
 	// ACL
-	if err := SetObjectACL(ctx, c, opt, bucket, "o.txt", "public-read"); err != nil {
+	if err := PutObjectACL(ctx, c, opt, bucket, "o.txt", ACLInput{Canned: "public-read"}); err != nil {
 		t.Logf("ACL 변경 실패: %v", err)
 	} else {
 		t.Logf("ACL 변경 후 권한: %+v", info().Grants)
-		_ = SetObjectACL(ctx, c, opt, bucket, "o.txt", "private")
+		_ = PutObjectACL(ctx, c, opt, bucket, "o.txt", ACLInput{Canned: "private"})
 	}
-	if err := SetObjectACL(ctx, c, opt, bucket, "o.txt", "everyone"); err == nil {
+	if err := PutObjectACL(ctx, c, opt, bucket, "o.txt", ACLInput{Canned: "everyone"}); err == nil {
 		t.Error("알 수 없는 ACL이 허용됨")
 	}
 
