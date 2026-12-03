@@ -59,7 +59,8 @@ type DownloadRequest struct {
 	VersionID string `json:"versionId,omitempty"`
 }
 
-// CopyRequest는 같은 연결 안에서의 서버 측 복사·이동 요청이다.
+// CopyRequest는 복사·이동 요청이다. 같은 연결 안에서는 서버 측 복사를 하고,
+// DstProfileID가 다른 연결이면 원본에서 받아 대상에 올린다(데이터가 이 PC를 거쳐 감).
 // 대상 키 = DstPrefix + (원본 키에서 SrcBase를 뺀 나머지).
 //
 //   - 폴더 "a/photos/"를 "backup/"으로 복사: Keys=["a/photos/"], SrcBase="a/", DstPrefix="backup/" → "backup/photos/..."
@@ -73,6 +74,8 @@ type CopyRequest struct {
 	DstPrefix string            `json:"dstPrefix"`
 	Move      bool              `json:"move"`
 	Conflict  settings.Conflict `json:"conflict"`
+	// DstProfileID는 대상 연결이다. 비어 있으면 원본과 같은 연결.
+	DstProfileID string `json:"dstProfileId,omitempty"`
 }
 
 // StorageClassRequest는 객체·폴더(prefix 재귀)의 스토리지 클래스를 바꾸는 요청이다.
@@ -99,28 +102,30 @@ type FileProgress struct {
 
 // Batch는 화면에 보여 줄 전송 묶음 요약이다.
 type Batch struct {
-	ID          string         `json:"id"`
-	Kind        Kind           `json:"kind"`
-	ProfileID   string         `json:"profileId"`
-	Bucket      string         `json:"bucket"`    // 업로드·다운로드·삭제 대상 또는 복사·이동 원본 버킷
-	DstBucket   string         `json:"dstBucket"` // 복사·이동 대상 버킷
-	Prefix      string         `json:"prefix"`    // 업로드 대상 prefix 또는 다운로드 기준 prefix
-	Title       string         `json:"title"`     // 예: "photos 외 2개"
-	Target      string         `json:"target"`    // 예: "dev-bucket/photos/" 또는 "C:\Downloads"
-	State       State          `json:"state"`
-	Total       int            `json:"total"`
-	Completed   int            `json:"completed"`
-	Failed      int            `json:"failed"`
-	Skipped     int            `json:"skipped"`
-	Canceled    int            `json:"canceled"`
-	TotalBytes  int64          `json:"totalBytes"`
-	DoneBytes   int64          `json:"doneBytes"`
-	BytesPerSec float64        `json:"bytesPerSec"`
-	FilesPerSec float64        `json:"filesPerSec"`
-	CreatedAt   string         `json:"createdAt"`
-	FinishedAt  string         `json:"finishedAt"`
-	Error       string         `json:"error"` // 펼치기 단계 오류 등
-	Current     []FileProgress `json:"current"`
+	ID        string `json:"id"`
+	Kind      Kind   `json:"kind"`
+	ProfileID string `json:"profileId"`
+	Bucket    string `json:"bucket"`    // 업로드·다운로드·삭제 대상 또는 복사·이동 원본 버킷
+	DstBucket string `json:"dstBucket"` // 복사·이동 대상 버킷
+	// DstProfileID는 다른 연결로 복사·이동할 때의 대상 연결이다(같은 연결이면 비어 있음).
+	DstProfileID string         `json:"dstProfileId"`
+	Prefix       string         `json:"prefix"` // 업로드 대상 prefix 또는 다운로드 기준 prefix
+	Title        string         `json:"title"`  // 예: "photos 외 2개"
+	Target       string         `json:"target"` // 예: "dev-bucket/photos/" 또는 "C:\Downloads"
+	State        State          `json:"state"`
+	Total        int            `json:"total"`
+	Completed    int            `json:"completed"`
+	Failed       int            `json:"failed"`
+	Skipped      int            `json:"skipped"`
+	Canceled     int            `json:"canceled"`
+	TotalBytes   int64          `json:"totalBytes"`
+	DoneBytes    int64          `json:"doneBytes"`
+	BytesPerSec  float64        `json:"bytesPerSec"`
+	FilesPerSec  float64        `json:"filesPerSec"`
+	CreatedAt    string         `json:"createdAt"`
+	FinishedAt   string         `json:"finishedAt"`
+	Error        string         `json:"error"` // 펼치기 단계 오류 등
+	Current      []FileProgress `json:"current"`
 }
 
 // Snapshot은 전체 전송 상태다. 최근 Batch가 앞에 온다.

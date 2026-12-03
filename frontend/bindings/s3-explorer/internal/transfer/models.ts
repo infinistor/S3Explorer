@@ -24,6 +24,11 @@ export interface Batch {
     "dstBucket": string;
 
     /**
+     * DstProfileID는 다른 연결로 복사·이동할 때의 대상 연결이다(같은 연결이면 비어 있음).
+     */
+    "dstProfileId": string;
+
+    /**
      * 업로드 대상 prefix 또는 다운로드 기준 prefix
      */
     "prefix": string;
@@ -58,7 +63,8 @@ export interface Batch {
 }
 
 /**
- * CopyRequest는 같은 연결 안에서의 서버 측 복사·이동 요청이다.
+ * CopyRequest는 복사·이동 요청이다. 같은 연결 안에서는 서버 측 복사를 하고,
+ * DstProfileID가 다른 연결이면 원본에서 받아 대상에 올린다(데이터가 이 PC를 거쳐 감).
  * 대상 키 = DstPrefix + (원본 키에서 SrcBase를 뺀 나머지).
  * 
  *   - 폴더 "a/photos/"를 "backup/"으로 복사: Keys=["a/photos/"], SrcBase="a/", DstPrefix="backup/" → "backup/photos/..."
@@ -77,6 +83,11 @@ export interface CopyRequest {
     "dstPrefix": string;
     "move": boolean;
     "conflict": settings$0.Conflict;
+
+    /**
+     * DstProfileID는 대상 연결이다. 비어 있으면 원본과 같은 연결.
+     */
+    "dstProfileId"?: string;
 }
 
 /**

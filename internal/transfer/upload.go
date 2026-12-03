@@ -182,7 +182,11 @@ func (m *Manager) upload(ctx context.Context, it *item, cfg settings.Settings) (
 		}, opt)
 		return false, err
 	}
-	return false, uploadMultipart(ctx, client, opt, b.Bucket, key, contentType, f, size, partSize, cfg.PartConcurrency, &it.done)
+	create := &s3.CreateMultipartUploadInput{Bucket: aws.String(b.Bucket), Key: aws.String(key), ContentType: aws.String(contentType)}
+	return false, uploadMultipart(ctx, client, opt, create, size, partSize, cfg.PartConcurrency, &it.done,
+		func(_ context.Context, off, n int64, use func(io.ReadSeeker) error) error {
+			return use(io.NewSectionReader(f, off, n))
+		})
 }
 
 // partSizeFor는 파트 수가 10,000개를 넘지 않도록 파트 크기를 키운다.
@@ -196,12 +200,15 @@ func partSizeFor(size, want int64) int64 {
 
 type counter interface{ Add(int64) int64 }
 
-func uploadMultipart(ctx context.Context, client *s3.Client, opt func(*s3.Options), bucket, key, contentType string,
-	f *os.File, size, partSize int64, concurrency int, done counter) (err error) {
+// partSource는 파트 하나(off부터 n바이트)의 내용을 use에 넘긴다. 로컬 파일은 해당 구간을, 다른 연결의 객체는 받은 버퍼를 넘긴다.
+type partSource func(ctx context.Context, off, n int64, use func(io.ReadSeeker) error) error
 
-	created, err := client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
-		Bucket: aws.String(bucket), Key: aws.String(key), ContentType: aws.String(contentType),
-	}, opt)
+// uploadMultipart는 create로 멀티파트 업로드를 시작해 파트를 병렬로 올린다. 실패·취소되면 Abort한다.
+func uploadMultipart(ctx context.Context, client *s3.Client, opt func(*s3.Options), create *s3.CreateMultipartUploadInput,
+	size, partSize int64, concurrency int, done counter, source partSource) (err error) {
+
+	bucket, key := aws.ToString(create.Bucket), aws.ToString(create.Key)
+	created, err := client.CreateMultipartUpload(ctx, create, opt)
 	if err != nil {
 		return err
 	}
@@ -235,10 +242,14 @@ func uploadMultipart(ctx context.Context, client *s3.Client, opt func(*s3.Option
 			for i := range next {
 				off := int64(i) * partSize
 				n := min(partSize, size-off)
-				out, err := client.UploadPart(ctx, &s3.UploadPartInput{
-					Bucket: aws.String(bucket), Key: aws.String(key), UploadId: uploadID,
-					PartNumber: aws.Int32(int32(i + 1)), Body: io.NewSectionReader(f, off, n), ContentLength: aws.Int64(n),
-				}, opt)
+				var out *s3.UploadPartOutput
+				err := source(ctx, off, n, func(body io.ReadSeeker) (e error) {
+					out, e = client.UploadPart(ctx, &s3.UploadPartInput{
+						Bucket: aws.String(bucket), Key: aws.String(key), UploadId: uploadID,
+						PartNumber: aws.Int32(int32(i + 1)), Body: body, ContentLength: aws.Int64(n),
+					}, opt)
+					return e
+				})
 				if err != nil {
 					errOnce.Do(func() { firstErr = err; cancel() })
 					continue

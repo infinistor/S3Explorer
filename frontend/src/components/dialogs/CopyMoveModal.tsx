@@ -4,6 +4,7 @@ import { notifications } from '@mantine/notifications';
 
 import { BrowserService, Conflict, TransferService } from '../../api';
 import { errorMessage, isCancelError } from '../../lib/errors';
+import { useAppStore } from '../../stores/app';
 import { useSettings } from '../../stores/settings';
 import { useTransfers } from '../../stores/transfers';
 
@@ -30,7 +31,11 @@ function normalizeFolder(v: string): string {
 export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | null; onClose: () => void }) {
   const defaultConflict = useSettings((s) => s.settings.defaultConflict);
   const setPanelOpen = useTransfers((s) => s.setPanelOpen);
+  const profiles = useAppStore((s) => s.profiles);
+  const [dstProfile, setDstProfile] = useState('');
   const [buckets, setBuckets] = useState<string[]>([]);
+  const [bucketsLoading, setBucketsLoading] = useState(false);
+  const [bucketsError, setBucketsError] = useState<string | null>(null);
   const [bucket, setBucket] = useState('');
   const [folder, setFolder] = useState('');
   const [conflict, setConflict] = useState<Conflict>(Conflict.ConflictOverwrite);
@@ -39,25 +44,48 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
 
   useEffect(() => {
     if (!target) return;
+    setDstProfile(target.profileId);
     setBucket(target.bucket);
     setFolder(target.prefix);
     setConflict(defaultConflict || Conflict.ConflictOverwrite);
     setError(null);
-    const call = BrowserService.ListBuckets(target.profileId);
+  }, [target, defaultConflict]);
+
+  // 대상 연결의 버킷 목록
+  useEffect(() => {
+    if (!target || !dstProfile) return;
+    const same = dstProfile === target.profileId;
+    setBuckets(same ? [target.bucket] : []);
+    setBucketsError(null);
+    setBucketsLoading(true);
+    const call = BrowserService.ListBuckets(dstProfile);
     call
-      .then((bs) => setBuckets((bs ?? []).map((b) => b.name)))
+      .then((bs) => {
+        const names = (bs ?? []).map((b) => b.name);
+        setBuckets(names);
+        // 연결을 바꿨을 때 고른 버킷이 그 연결에 없으면: 같은 연결은 원본 버킷, 다른 연결은 첫 버킷
+        setBucket((cur) => (names.includes(cur) ? cur : same ? target.bucket : (names[0] ?? '')));
+      })
       .catch((err) => {
-        if (!isCancelError(err)) setBuckets([target.bucket]);
-      });
+        if (isCancelError(err)) return;
+        if (same) setBuckets([target.bucket]);
+        else {
+          setBucket('');
+          setBucketsError(errorMessage(err));
+        }
+      })
+      .finally(() => setBucketsLoading(false));
     return () => {
       void call.cancel();
     };
-  }, [target, defaultConflict]);
+  }, [target, dstProfile]);
 
   if (!target) return null;
   const verb = target.move ? '이동' : '복사';
   const dstPrefix = normalizeFolder(folder);
-  const sameLocation = bucket === target.bucket && dstPrefix === target.prefix;
+  const crossProfile = dstProfile !== '' && dstProfile !== target.profileId;
+  const sameLocation = !crossProfile && bucket === target.bucket && dstPrefix === target.prefix;
+  const dstName = profiles.find((p) => p.id === dstProfile)?.name ?? '';
 
   const start = async () => {
     setBusy(true);
@@ -72,6 +100,7 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
         dstPrefix,
         move: target.move,
         conflict,
+        dstProfileId: crossProfile ? dstProfile : '',
       });
       setPanelOpen(true);
       notifications.show({ message: `${verb}를 시작했습니다. 진행 상황은 아래 전송 패널에서 볼 수 있습니다.` });
@@ -102,14 +131,24 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
           )}
         </div>
 
+        <Select
+          label="대상 연결"
+          data={profiles.map((p) => ({ value: p.id, label: p.id === target.profileId ? `${p.name} (현재 연결)` : p.name }))}
+          value={dstProfile}
+          onChange={(v) => v && setDstProfile(v)}
+          allowDeselect={false}
+        />
         <Group grow align="flex-start">
           <Select
             label="대상 버킷"
-            data={buckets.length ? buckets : [target.bucket]}
-            value={bucket}
+            data={buckets}
+            value={bucket || null}
             onChange={(v) => v && setBucket(v)}
             searchable
             allowDeselect={false}
+            placeholder={bucketsLoading ? '버킷 목록을 불러오는 중…' : '버킷 선택'}
+            nothingFoundMessage="버킷이 없습니다"
+            error={bucketsError}
           />
           <TextInput
             label="대상 폴더"
@@ -120,7 +159,8 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
           />
         </Group>
         <Text size="xs" c="dimmed">
-          결과 위치: {bucket}/{dstPrefix}
+          결과 위치: {crossProfile ? `${dstName}: ` : ''}
+          {bucket}/{dstPrefix}
           {target.keys.length === 1 ? display(target.keys[0], target.prefix) : '…'}
         </Text>
 
@@ -132,9 +172,16 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
           </Group>
         </Radio.Group>
 
+        {crossProfile && (
+          <Alert color="blue" p="xs">
+            다른 연결로는 서버끼리 바로 복사할 수 없어, 원본에서 받은 내용을 이 PC를 거쳐 대상에 올립니다(임시 파일은 남지 않음).
+            속도는 이 PC의 회선에 따라 정해집니다. 콘텐츠 헤더와 사용자 메타데이터는 옮기고, 스토리지 클래스·암호화·태그·ACL은
+            대상 버킷의 기본값을 따릅니다.
+          </Alert>
+        )}
         {target.move && (
           <Text size="xs" c="dimmed">
-            이동은 서버에서 복사한 뒤 원본을 삭제합니다. 복사에 실패한 항목의 원본은 그대로 남습니다.
+            이동은 복사한 뒤 원본을 삭제합니다. 복사에 실패한 항목의 원본은 그대로 남습니다.
           </Text>
         )}
         {sameLocation && <Alert color="yellow">원본과 같은 위치입니다. 다른 버킷이나 폴더를 지정하세요.</Alert>}
@@ -144,7 +191,7 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
           <Button variant="subtle" onClick={onClose}>
             취소
           </Button>
-          <Button onClick={start} loading={busy} disabled={sameLocation}>
+          <Button onClick={start} loading={busy} disabled={sameLocation || !bucket}>
             {verb} 시작
           </Button>
         </Group>

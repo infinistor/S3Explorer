@@ -33,6 +33,7 @@ import {
 import { TransferKind, TransferService, TransferState, type Batch, type Failure } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatBytes, formatCount } from '../lib/format';
+import { useAppStore } from '../stores/app';
 import { isActiveState, useTransfers } from '../stores/transfers';
 
 const KIND: Record<string, { icon: typeof IconUpload; verb: string }> = {
@@ -89,6 +90,9 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
   const eta = formatEta(estimateSeconds(b));
   const { icon: Icon, verb } = KIND[b.kind] ?? KIND[TransferKind.KindUpload];
   const isDelete = b.kind === TransferKind.KindDelete;
+  // 다른 연결로 복사·이동이면 대상 앞에 연결 이름을 붙인다
+  const dstProfile = useAppStore((s) => (b.dstProfileId ? s.profiles.find((p) => p.id === b.dstProfileId)?.name ?? '다른 연결' : ''));
+  const target = dstProfile ? `${dstProfile}: ${b.target}` : b.target;
 
   return (
     <Paper withBorder p="xs" radius="sm">
@@ -99,7 +103,7 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
             {b.title}
           </Text>
           <Text size="xs" c="dimmed" truncate>
-            {isDelete ? `${verb} · ${b.target}` : `${verb} → ${b.target}`}
+            {isDelete ? `${verb} · ${target}` : `${verb} → ${target}`}
           </Text>
         </Group>
         <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>

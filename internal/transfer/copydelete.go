@@ -48,12 +48,16 @@ func (m *Manager) StartCopy(req CopyRequest) (string, error) {
 	if err := settings.ValidConflict(req.Conflict); err != nil {
 		return "", err
 	}
+	if req.DstProfileID == "" {
+		req.DstProfileID = req.ProfileID
+	}
+	sameProfile := req.DstProfileID == req.ProfileID
 	for _, k := range req.Keys {
 		if !strings.HasPrefix(k, req.SrcBase) {
 			return "", fmt.Errorf("잘못된 요청: %s 는 %s 아래에 있지 않습니다", k, req.SrcBase)
 		}
 		dst := req.DstPrefix + strings.TrimPrefix(k, req.SrcBase)
-		if req.SrcBucket == req.DstBucket {
+		if sameProfile && req.SrcBucket == req.DstBucket {
 			if dst == k {
 				return "", errors.New("원본과 같은 위치로는 복사·이동할 수 없습니다")
 			}
@@ -75,6 +79,10 @@ func (m *Manager) StartCopy(req CopyRequest) (string, error) {
 	b.conflict = req.Conflict
 	b.dstBucket = req.DstBucket
 	b.DstBucket = req.DstBucket
+	b.dstProfile = req.DstProfileID
+	if !sameProfile {
+		b.DstProfileID = req.DstProfileID
+	}
 	if req.Move {
 		b.folders = folderKeys(req.Keys)
 	}
@@ -128,6 +136,9 @@ func (m *Manager) expandCopy(b *batch, req CopyRequest) ([]*item, error) {
 // copyItem은 객체 하나를 서버 측 복사하고, 이동이면 원본을 지운다.
 func (m *Manager) copyItem(ctx context.Context, it *item, cfg settings.Settings) (bool, error) {
 	b := it.b
+	if b.dstProfile != b.ProfileID {
+		return m.streamCopyItem(ctx, it, cfg)
+	}
 	c, srcOpt, err := m.resolve(ctx, b.ProfileID, b.Bucket)
 	if err != nil {
 		return false, err

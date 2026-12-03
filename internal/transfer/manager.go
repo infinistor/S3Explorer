@@ -56,6 +56,7 @@ type batch struct {
 	conflict settings.Conflict
 
 	dstBucket    string   // 복사·이동 대상 버킷
+	dstProfile   string   // 복사·이동 대상 연결 (같은 연결이면 ProfileID와 같음)
 	storageClass string   // 스토리지 클래스 변경 대상 클래스
 	folders      []string // 요청에 포함된 폴더 prefix (삭제·이동 후 빈 폴더 정리용)
 	ctx          context.Context
@@ -74,6 +75,7 @@ type batch struct {
 type Manager struct {
 	resolve  ClientResolver
 	settings func() settings.Settings
+	mem      *memBudget // 연결 사이 복사 버퍼 메모리 한도
 	onUpdate func(Snapshot)
 
 	mu      sync.Mutex
@@ -93,6 +95,7 @@ func NewManager(resolve ClientResolver, cfg func() settings.Settings, onUpdate f
 	m := &Manager{
 		resolve:  resolve,
 		settings: cfg,
+		mem:      newMemBudget(streamBudgetMiB),
 		onUpdate: onUpdate,
 		wake:     make(chan struct{}, 1),
 		stop:     make(chan struct{}),
