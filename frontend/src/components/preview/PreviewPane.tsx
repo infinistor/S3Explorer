@@ -23,6 +23,7 @@ import {
   type PreviewKind,
   type PreviewTarget,
 } from './model';
+import { t } from '../../i18n';
 
 interface PaneProps {
   target: PreviewTarget;
@@ -92,10 +93,10 @@ function PreviewPane({ target, large = false, refreshKey = 0, onLarge }: PanePro
     return (
       <Stack gap={6} align="flex-start">
         <Text size="sm" c="dimmed">
-          미리보기를 지원하지 않는 형식입니다.
+          {t('미리보기를 지원하지 않는 형식입니다.')}
         </Text>
         <Button size="compact-xs" variant="light" onClick={() => setAsText(true)}>
-          텍스트로 보기
+          {t('텍스트로 보기')}
         </Button>
       </Stack>
     );
@@ -103,7 +104,7 @@ function PreviewPane({ target, large = false, refreshKey = 0, onLarge }: PanePro
   if (!requested) {
     return (
       <Button size="compact-sm" variant="light" leftSection={<IconEye size={14} />} onClick={() => setRequested(true)}>
-        미리보기
+        {t('미리보기')}
       </Button>
     );
   }
@@ -119,7 +120,7 @@ function PreviewPane({ target, large = false, refreshKey = 0, onLarge }: PanePro
       <Group gap="xs">
         <Loader size="xs" />
         <Text size="sm" c="dimmed">
-          미리보기를 받는 중…
+          {t('미리보기를 받는 중…')}
         </Text>
       </Group>
     );
@@ -132,12 +133,12 @@ function PreviewPane({ target, large = false, refreshKey = 0, onLarge }: PanePro
       <Stack gap={6} align="flex-start">
         <Text size="sm" c="dimmed">
           {tooBig
-            ? `파일이 커서(${formatBytes(p.size)}) 미리볼 수 없습니다. 최대 ${formatBytes(MAX_LIMIT)}까지 볼 수 있습니다.`
-            : `파일이 ${formatBytes(p.size)}라 바로 받지 않았습니다. (자동 미리보기 한도 ${settings.previewLimitMiB} MiB)`}
+            ? t('파일이 커서({size}) 미리볼 수 없습니다. 최대 {max}까지 볼 수 있습니다.', { size: formatBytes(p.size), max: formatBytes(MAX_LIMIT) })
+            : t('파일이 {size}라 바로 받지 않았습니다. (자동 미리보기 한도 {limit} MiB)', { size: formatBytes(p.size), limit: settings.previewLimitMiB })}
         </Text>
         {!tooBig && (
           <Button size="compact-xs" variant="light" onClick={() => setForce(true)}>
-            그래도 보기 ({formatBytes(p.size)} 받음)
+            {t('그래도 보기 ({size} 받음)', { size: formatBytes(p.size) })}
           </Button>
         )}
       </Stack>
@@ -146,7 +147,7 @@ function PreviewPane({ target, large = false, refreshKey = 0, onLarge }: PanePro
   if (loaded.bytes.length === 0) {
     return (
       <Text size="sm" c="dimmed">
-        빈 파일입니다.
+        {t('빈 파일입니다.')}
       </Text>
     );
   }
@@ -177,7 +178,7 @@ function ImageView({ loaded, target, maxH, onClick }: { loaded: Loaded; target: 
   if (failed) {
     return (
       <Text size="sm" c="dimmed">
-        이미지를 표시할 수 없습니다. 손상되었거나 이 화면이 지원하지 않는 형식입니다.
+        {t('이미지를 표시할 수 없습니다. 손상되었거나 이 화면이 지원하지 않는 형식입니다.')}
       </Text>
     );
   }
@@ -230,7 +231,7 @@ function TextView({
   if (decoded.binary) {
     return (
       <Text size="sm" c="dimmed">
-        텍스트가 아닌 내용이라 표시하지 않습니다.
+        {t('텍스트가 아닌 내용이라 표시하지 않습니다.')}
       </Text>
     );
   }
@@ -244,11 +245,14 @@ function TextView({
       <Group gap={4} justify="space-between">
         <Text size="xs" c="dimmed">
           {decoded.encoding}
-          {p.truncated ? ` · 앞부분 ${formatBytes(loaded.bytes.length)}만 표시 (전체 ${formatBytes(p.size)})` : ` · ${formatBytes(p.size)}`}
+          {' · '}
+          {p.truncated
+            ? t('앞부분 {shown}만 표시 (전체 {total})', { shown: formatBytes(loaded.bytes.length), total: formatBytes(p.size) })
+            : formatBytes(p.size)}
         </Text>
         {canExpand && (
           <Button size="compact-xs" variant="subtle" onClick={onExpand}>
-            더 보기 ({formatBytes(expandBytes)}까지)
+            {t('더 보기 ({size}까지)', { size: formatBytes(expandBytes) })}
           </Button>
         )}
       </Group>
@@ -256,17 +260,17 @@ function TextView({
   );
 }
 
-const targetId = (t: PreviewTarget) => `${t.profileId}\n${t.bucket}\n${t.key}`;
+const targetId = (pt: PreviewTarget) => `${pt.profileId}\n${pt.bucket}\n${pt.key}`;
 
 /** 상세 정보 패널 위쪽의 미리보기 칸 */
 export function PreviewSection({ target, refreshKey, onLarge }: { target: PreviewTarget; refreshKey: number; onLarge?: () => void }) {
   return (
     <Section
-      title="미리보기"
+      title={t('미리보기')}
       action={
         onLarge && (
-          <Tooltip label="크게 보기 (Space)">
-            <ActionIcon variant="subtle" color="gray" size="sm" onClick={onLarge} aria-label="크게 보기">
+          <Tooltip label={t('크게 보기 (Space)')}>
+            <ActionIcon variant="subtle" color="gray" size="sm" onClick={onLarge} aria-label={t('크게 보기')}>
               <IconArrowsMaximize size={14} />
             </ActionIcon>
           </Tooltip>
@@ -288,7 +292,7 @@ export function PreviewModal({ target, onClose }: { target: PreviewTarget | null
       centered
       title={
         <Text fw={600} truncate="end">
-          미리보기 · {target ? baseName(target.key) : ''}
+          {t('미리보기')} · {target ? baseName(target.key) : ''}
         </Text>
       }
     >

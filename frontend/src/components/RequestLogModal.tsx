@@ -18,6 +18,7 @@ import { IconCheck, IconCopy, IconSearch, IconTrash } from '@tabler/icons-react'
 
 import { LogService, type LogEntry } from '../api';
 import { formatBytes, formatCount } from '../lib/format';
+import { t, tc } from '../i18n';
 
 const POLL_MS = 1000;
 const MAX_ROWS = 2000;
@@ -59,7 +60,7 @@ function HeaderTable({ title, headers }: { title: string; headers?: Record<strin
       </Text>
       {rows.length === 0 ? (
         <Text size="xs" c="dimmed">
-          없음
+          {t('없음')}
         </Text>
       ) : (
         <Table withTableBorder verticalSpacing={2} fz="xs" layout="fixed">
@@ -144,44 +145,45 @@ export function RequestLogModal({ opened, onClose }: Props) {
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} size="95%" title={<Text fw={600}>요청 로그</Text>}>
+    <Modal opened={opened} onClose={onClose} size="95%" title={<Text fw={600}>{t('요청 로그')}</Text>}>
       <Stack gap="xs">
         <Group gap="sm" wrap="nowrap">
           <TextInput
             size="xs"
             style={{ flex: 1 }}
             leftSection={<IconSearch size={14} />}
-            placeholder="작업·경로·오류 코드·연결·상태 코드로 찾기"
+            placeholder={t('작업·경로·오류 코드·연결·상태 코드로 찾기')}
             value={filter}
             onChange={(e) => setFilter(e.currentTarget.value)}
           />
-          <Checkbox size="xs" label="오류만" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.currentTarget.checked)} />
-          <Switch size="xs" label="실시간" checked={live} onChange={(e) => setLive(e.currentTarget.checked)} />
+          <Checkbox size="xs" label={t('오류만')} checked={errorsOnly} onChange={(e) => setErrorsOnly(e.currentTarget.checked)} />
+          <Switch size="xs" label={t('실시간')} checked={live} onChange={(e) => setLive(e.currentTarget.checked)} />
           <Button size="xs" variant="default" leftSection={<IconTrash size={14} />} onClick={clear}>
-            지우기
+            {t('지우기')}
           </Button>
         </Group>
         <Text size="xs" c="dimmed">
-          {formatCount(entries.length)}건 (오류 {formatCount(failures)}건){filter || errorsOnly ? ` · ${formatCount(shown.length)}건 표시` : ''} · 최근{' '}
-          {formatCount(MAX_ROWS)}건까지 메모리에만 보관하며, 서명·토큰은 가려서 기록합니다.
+          {t('{total}건 (오류 {errors}건)', { total: formatCount(entries.length), errors: formatCount(failures) })}
+          {filter || errorsOnly ? t(' · {count}건 표시', { count: formatCount(shown.length) }) : ''}
+          {t(' · 최근 {max}건까지 메모리에만 보관하며, 서명·토큰은 가려서 기록합니다.', { max: formatCount(MAX_ROWS) })}
         </Text>
 
         <ScrollArea h={current ? 250 : 520} type="auto">
           <Table striped highlightOnHover stickyHeader verticalSpacing={3} fz="xs" layout="fixed">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th w={100}>시각</Table.Th>
-                <Table.Th w={130}>연결</Table.Th>
-                <Table.Th w={190}>작업</Table.Th>
-                <Table.Th w={60}>메서드</Table.Th>
-                <Table.Th w={70}>상태</Table.Th>
+                <Table.Th w={100}>{t('시각')}</Table.Th>
+                <Table.Th w={130}>{t('연결')}</Table.Th>
+                <Table.Th w={190}>{tc('log', '작업')}</Table.Th>
+                <Table.Th w={60}>{t('메서드')}</Table.Th>
+                <Table.Th w={70}>{t('상태')}</Table.Th>
                 <Table.Th w={80} ta="right">
-                  시간
+                  {t('시간')}
                 </Table.Th>
                 <Table.Th w={90} ta="right">
-                  응답 크기
+                  {t('응답 크기')}
                 </Table.Th>
-                <Table.Th>대상</Table.Th>
+                <Table.Th>{tc('log', '대상')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -206,7 +208,7 @@ export function RequestLogModal({ opened, onClose }: Props) {
                   <Table.Td>{e.method}</Table.Td>
                   <Table.Td>
                     <Badge size="xs" variant="light" color={statusColor(e)}>
-                      {e.status || '실패'}
+                      {e.status || t('실패')}
                     </Badge>
                   </Table.Td>
                   <Table.Td ta="right">{e.durationMs < 10 ? e.durationMs.toFixed(1) : Math.round(e.durationMs)} ms</Table.Td>
@@ -223,7 +225,7 @@ export function RequestLogModal({ opened, onClose }: Props) {
           </Table>
           {shown.length === 0 && (
             <Text size="sm" c="dimmed" ta="center" py="lg">
-              {entries.length === 0 ? '아직 기록이 없습니다. 목록을 열거나 파일을 올리면 요청이 기록됩니다.' : '조건에 맞는 기록이 없습니다.'}
+              {entries.length === 0 ? t('아직 기록이 없습니다. 목록을 열거나 파일을 올리면 요청이 기록됩니다.') : t('조건에 맞는 기록이 없습니다.')}
             </Text>
           )}
         </ScrollArea>
@@ -238,15 +240,20 @@ export function RequestLogModal({ opened, onClose }: Props) {
                 <CopyButton value={JSON.stringify(current, null, 2)} timeout={1500}>
                   {({ copied, copy }) => (
                     <Button size="compact-xs" variant="default" leftSection={copied ? <IconCheck size={12} /> : <IconCopy size={12} />} onClick={copy}>
-                      {copied ? '복사됨' : 'JSON 복사'}
+                      {copied ? t('복사됨') : t('JSON 복사')}
                     </Button>
                   )}
                 </CopyButton>
               </Group>
               <Text size="xs">
-                {current.operation} · 상태 {current.status || '응답 없음'} · {current.durationMs.toFixed(1)} ms · 요청 {size(current.reqBytes)} · 응답{' '}
-                {size(current.respBytes)}
-                {current.requestId && ` · 요청 ID ${current.requestId}`}
+                {t('{operation} · 상태 {status} · {ms} ms · 요청 {req} · 응답 {resp}', {
+                  operation: current.operation,
+                  status: current.status || t('응답 없음'),
+                  ms: current.durationMs.toFixed(1),
+                  req: size(current.reqBytes),
+                  resp: size(current.respBytes),
+                })}
+                {current.requestId && t(' · 요청 ID {id}', { id: current.requestId })}
               </Text>
               {(current.errorCode || current.error) && (
                 <Text size="xs" c="red">
@@ -254,8 +261,8 @@ export function RequestLogModal({ opened, onClose }: Props) {
                   {current.error}
                 </Text>
               )}
-              <HeaderTable title="요청 헤더" headers={current.reqHeader} />
-              <HeaderTable title="응답 헤더" headers={current.respHeader} />
+              <HeaderTable title={t('요청 헤더')} headers={current.reqHeader} />
+              <HeaderTable title={t('응답 헤더')} headers={current.respHeader} />
             </Stack>
           </ScrollArea>
         )}

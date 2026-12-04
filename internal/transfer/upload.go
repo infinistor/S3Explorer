@@ -18,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/settings"
 )
 
@@ -31,10 +32,10 @@ const (
 // StartUpload는 업로드 Batch를 만들고 ID를 반환한다. 폴더 펼치기는 백그라운드에서 한다.
 func (m *Manager) StartUpload(req UploadRequest) (string, error) {
 	if req.ProfileID == "" || req.Bucket == "" {
-		return "", errors.New("업로드 대상 버킷이 없습니다")
+		return "", i18n.New("업로드 대상 버킷이 없습니다")
 	}
 	if len(req.Paths) == 0 {
-		return "", errors.New("업로드할 파일이 없습니다")
+		return "", i18n.New("업로드할 파일이 없습니다")
 	}
 	if err := settings.ValidConflict(req.Conflict); err != nil {
 		return "", err
@@ -114,7 +115,7 @@ func expandUpload(b *batch, req UploadRequest) ([]*item, error) {
 		}
 	}
 	if len(errs) > 0 {
-		return items, fmt.Errorf("일부 경로를 읽지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
+		return items, i18n.Errorf("일부 경로를 읽지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
 	}
 	return items, nil
 }
@@ -325,7 +326,7 @@ func resolveUploadKey(ctx context.Context, client *s3.Client, opt func(*s3.Optio
 			return cand, false, nil
 		}
 	}
-	return "", false, fmt.Errorf("사용할 수 있는 새 이름을 찾지 못했습니다: %s", key)
+	return "", false, i18n.Errorf("사용할 수 있는 새 이름을 찾지 못했습니다: %s", key)
 }
 
 // renamed는 "dir/name.ext" → "dir/name (n).ext" 형식의 이름을 만든다. 폴더 표시 키("x/")는 "x (n)/".
@@ -357,7 +358,7 @@ func (m *Manager) adjustSize(it *item, size int64) {
 
 func firstN(s []string, n int) []string {
 	if len(s) > n {
-		return append(s[:n:n], fmt.Sprintf("외 %d건", len(s)-n))
+		return append(s[:n:n], i18n.Sprintf("외 %d건", len(s)-n))
 	}
 	return s
 }

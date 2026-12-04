@@ -4,6 +4,7 @@ import { ActionIcon, Badge, CopyButton, Group, Paper, Table, Text, Tooltip } fro
 import { IconCheck, IconCopy } from '@tabler/icons-react';
 
 import type { SectionStatus } from '../api';
+import { t } from '../i18n';
 
 export type Row = [string, ReactNode];
 
@@ -13,20 +14,20 @@ export function StatusNote({ status }: { status?: SectionStatus | null }) {
   if (status.state === 'none')
     return (
       <Text size="sm" c="dimmed">
-        설정 안 됨
+        {t('설정 안 됨')}
       </Text>
     );
   if (status.state === 'unsupported')
     return (
       <Tooltip label={status.message} multiline w={300} disabled={!status.message}>
         <Text size="sm" c="dimmed" style={{ cursor: 'help' }}>
-          지원하지 않음
+          {t('지원하지 않음')}
         </Text>
       </Tooltip>
     );
   return (
     <Text size="sm" c="red" style={{ wordBreak: 'break-all' }}>
-      조회 실패: {status.message}
+      {t('조회 실패: {message}', { message: status.message })}
     </Text>
   );
 }
@@ -96,16 +97,16 @@ export function KV({ rows }: { rows: Row[] }) {
 export function OnOff({ on }: { on: boolean }) {
   return (
     <Badge size="sm" variant="light" color={on ? 'teal' : 'gray'}>
-      {on ? '켜짐' : '꺼짐'}
+      {on ? t('켜짐') : t('꺼짐')}
     </Badge>
   );
 }
 
-export function Copyable({ value, label = '복사' }: { value: string; label?: string }) {
+export function Copyable({ value, label }: { value: string; label?: string }) {
   return (
     <CopyButton value={value} timeout={1500}>
       {({ copied, copy }) => (
-        <Tooltip label={copied ? '복사됨' : label}>
+        <Tooltip label={copied ? t('복사됨') : (label ?? t('복사'))}>
           <ActionIcon variant="subtle" color={copied ? 'teal' : 'gray'} size="sm" onClick={copy}>
             {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
           </ActionIcon>

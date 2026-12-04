@@ -5,10 +5,10 @@
 package profile
 
 import (
-	"errors"
-	"fmt"
 	"net/url"
 	"strings"
+
+	"s3-explorer/internal/i18n"
 )
 
 // Kind는 연결 대상 종류다.
@@ -70,7 +70,7 @@ type Profile struct {
 }
 
 // ErrNotFound는 해당 ID의 프로필이 없을 때 반환된다.
-var ErrNotFound = errors.New("연결 프로필을 찾을 수 없습니다")
+var ErrNotFound = i18n.Lazy("연결 프로필을 찾을 수 없습니다")
 
 // Normalize는 공백 제거와 기본값 채우기를 한다.
 func (p *Profile) Normalize() {
@@ -103,48 +103,48 @@ func (p *Profile) Normalize() {
 // Validate는 저장 전에 필수 값과 형식을 검사한다. Normalize 이후에 호출한다.
 func (p *Profile) Validate() error {
 	if p.Name == "" {
-		return errors.New("이름을 입력하세요")
+		return i18n.New("이름을 입력하세요")
 	}
 	switch p.Kind {
 	case KindAWS, KindCompatible:
 	default:
-		return fmt.Errorf("알 수 없는 연결 유형: %q", p.Kind)
+		return i18n.Errorf("알 수 없는 연결 유형: %q", p.Kind)
 	}
 	if p.Kind == KindCompatible && p.Endpoint == "" {
-		return errors.New("S3 호환 스토리지는 Endpoint URL이 필요합니다")
+		return i18n.New("S3 호환 스토리지는 Endpoint URL이 필요합니다")
 	}
 	if p.Endpoint != "" {
 		u, err := url.Parse(p.Endpoint)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return errors.New("Endpoint URL은 http:// 또는 https:// 로 시작해야 합니다")
+			return i18n.New("Endpoint URL은 http:// 또는 https:// 로 시작해야 합니다")
 		}
 	}
 	switch p.AuthMode {
 	case AuthKeys:
 		if p.AccessKeyID == "" {
-			return errors.New("Access Key를 입력하세요")
+			return i18n.New("Access Key를 입력하세요")
 		}
 	case AuthAWSProfile:
 		if p.AWSProfile == "" {
-			return errors.New("AWS 프로필 이름을 선택하세요")
+			return i18n.New("AWS 프로필 이름을 선택하세요")
 		}
 	default:
-		return fmt.Errorf("알 수 없는 인증 방식: %q", p.AuthMode)
+		return i18n.Errorf("알 수 없는 인증 방식: %q", p.AuthMode)
 	}
 	switch p.ChecksumMode {
 	case ChecksumWhenRequired, ChecksumWhenSupported:
 	default:
-		return fmt.Errorf("알 수 없는 체크섬 모드: %q", p.ChecksumMode)
+		return i18n.Errorf("알 수 없는 체크섬 모드: %q", p.ChecksumMode)
 	}
 	switch p.ProxyMode {
 	case ProxySystem, ProxyNone:
 	case ProxyCustom:
 		u, err := url.Parse(p.ProxyURL)
 		if err != nil || u.Scheme == "" || u.Host == "" {
-			return errors.New("프록시 URL 형식이 올바르지 않습니다 (예: http://proxy:3128)")
+			return i18n.New("프록시 URL 형식이 올바르지 않습니다 (예: http://proxy:3128)")
 		}
 	default:
-		return fmt.Errorf("알 수 없는 프록시 모드: %q", p.ProxyMode)
+		return i18n.Errorf("알 수 없는 프록시 모드: %q", p.ProxyMode)
 	}
 	return nil
 }

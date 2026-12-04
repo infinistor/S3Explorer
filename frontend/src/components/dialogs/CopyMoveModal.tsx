@@ -7,6 +7,7 @@ import { errorMessage, isCancelError } from '../../lib/errors';
 import { useAppStore } from '../../stores/app';
 import { useSettings } from '../../stores/settings';
 import { useTransfers } from '../../stores/transfers';
+import { t } from '../../i18n';
 
 export interface CopyMoveTarget {
   move: boolean;
@@ -86,7 +87,7 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
   // 사이드바와 같은 순서로, 폴더가 있으면 폴더별로 묶어 보여 준다
   const option = (p: (typeof profiles)[number]) => ({
     value: p.id,
-    label: p.id === target.profileId ? `${p.name} (현재 연결)` : p.name,
+    label: p.id === target.profileId ? t('{name} (현재 연결)', { name: p.name }) : p.name,
   });
   const loose = profiles.filter((p) => !folders.some((f) => f.name === p.folder));
   const profileOptions = folders.length
@@ -94,10 +95,10 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
         ...folders
           .map((f) => ({ group: f.name, items: profiles.filter((p) => p.folder === f.name).map(option) }))
           .filter((g) => g.items.length > 0),
-        ...(loose.length ? [{ group: '폴더 없음', items: loose.map(option) }] : []),
+        ...(loose.length ? [{ group: t('폴더 없음'), items: loose.map(option) }] : []),
       ]
     : profiles.map(option);
-  const verb = target.move ? '이동' : '복사';
+  const verb = target.move ? t('이동') : t('복사');
   const dstPrefix = normalizeFolder(folder);
   const crossProfile = dstProfile !== '' && dstProfile !== target.profileId;
   const sameLocation = !crossProfile && bucket === target.bucket && dstPrefix === target.prefix;
@@ -119,7 +120,11 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
         dstProfileId: crossProfile ? dstProfile : '',
       });
       setPanelOpen(true);
-      notifications.show({ message: `${verb}를 시작했습니다. 진행 상황은 아래 전송 패널에서 볼 수 있습니다.` });
+      notifications.show({
+        message: target.move
+          ? t('이동을 시작했습니다. 진행 상황은 아래 전송 패널에서 볼 수 있습니다.')
+          : t('복사를 시작했습니다. 진행 상황은 아래 전송 패널에서 볼 수 있습니다.'),
+      });
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -133,7 +138,12 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
       <Stack gap="sm">
         <div>
           <Text size="sm" fw={500} mb={4}>
-            {verb}할 항목 {target.keys.length}개 <Text span size="xs" c="dimmed">(폴더는 하위 항목까지)</Text>
+            {target.move
+              ? t('이동할 항목 {count}개', { count: target.keys.length })
+              : t('복사할 항목 {count}개', { count: target.keys.length })}{' '}
+            <Text span size="xs" c="dimmed">
+              {t('(폴더는 하위 항목까지)')}
+            </Text>
           </Text>
           <List size="sm" spacing={2}>
             {target.keys.slice(0, MAX_LISTED).map((k) => (
@@ -142,13 +152,13 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
           </List>
           {target.keys.length > MAX_LISTED && (
             <Text size="sm" c="dimmed">
-              외 {target.keys.length - MAX_LISTED}개
+              {t('외 {count}개', { count: target.keys.length - MAX_LISTED })}
             </Text>
           )}
         </div>
 
         <Select
-          label="대상 연결"
+          label={t('대상 연결')}
           data={profileOptions}
           value={dstProfile}
           onChange={(v) => v && setDstProfile(v)}
@@ -156,59 +166,60 @@ export function CopyMoveModal({ target, onClose }: { target: CopyMoveTarget | nu
         />
         <Group grow align="flex-start">
           <Select
-            label="대상 버킷"
+            label={t('대상 버킷')}
             data={buckets}
             value={bucket || null}
             onChange={(v) => v && setBucket(v)}
             searchable
             allowDeselect={false}
-            placeholder={bucketsLoading ? '버킷 목록을 불러오는 중…' : '버킷 선택'}
-            nothingFoundMessage="버킷이 없습니다"
+            placeholder={bucketsLoading ? t('버킷 목록을 불러오는 중…') : t('버킷 선택')}
+            nothingFoundMessage={t('버킷이 없습니다')}
             error={bucketsError}
           />
           <TextInput
-            label="대상 폴더"
-            description="비우면 버킷 맨 위. 없는 폴더는 새로 만들어집니다"
-            placeholder="예: backup/2026/"
+            label={t('대상 폴더')}
+            description={t('비우면 버킷 맨 위. 없는 폴더는 새로 만들어집니다')}
+            placeholder={t('예: backup/2026/')}
             value={folder}
             onChange={(e) => setFolder(e.currentTarget.value)}
           />
         </Group>
         <Text size="xs" c="dimmed">
-          결과 위치: {crossProfile ? `${dstName}: ` : ''}
-          {bucket}/{dstPrefix}
-          {target.keys.length === 1 ? display(target.keys[0], target.prefix) : '…'}
+          {t('결과 위치: {path}', {
+            path:
+              (crossProfile ? `${dstName}: ` : '') +
+              `${bucket}/${dstPrefix}` +
+              (target.keys.length === 1 ? display(target.keys[0], target.prefix) : '…'),
+          })}
         </Text>
 
-        <Radio.Group label="같은 이름이 이미 있으면" value={conflict} onChange={(v) => setConflict(v as Conflict)}>
+        <Radio.Group label={t('같은 이름이 이미 있으면')} value={conflict} onChange={(v) => setConflict(v as Conflict)}>
           <Group mt={6} gap="lg">
-            <Radio value={Conflict.ConflictOverwrite} label="덮어쓰기" />
-            <Radio value={Conflict.ConflictSkip} label="건너뛰기" />
-            <Radio value={Conflict.ConflictRename} label="이름 바꿔 저장" />
+            <Radio value={Conflict.ConflictOverwrite} label={t('덮어쓰기')} />
+            <Radio value={Conflict.ConflictSkip} label={t('건너뛰기')} />
+            <Radio value={Conflict.ConflictRename} label={t('이름 바꿔 저장')} />
           </Group>
         </Radio.Group>
 
         {crossProfile && (
           <Alert color="blue" p="xs">
-            다른 연결로는 서버끼리 바로 복사할 수 없어, 원본에서 받은 내용을 이 PC를 거쳐 대상에 올립니다(임시 파일은 남지 않음).
-            속도는 이 PC의 회선에 따라 정해집니다. 콘텐츠 헤더와 사용자 메타데이터는 옮기고, 스토리지 클래스·암호화·태그·ACL은
-            대상 버킷의 기본값을 따릅니다.
+            {t('다른 연결로는 서버끼리 바로 복사할 수 없어, 원본에서 받은 내용을 이 PC를 거쳐 대상에 올립니다(임시 파일은 남지 않음). 속도는 이 PC의 회선에 따라 정해집니다. 콘텐츠 헤더와 사용자 메타데이터는 옮기고, 스토리지 클래스·암호화·태그·ACL은 대상 버킷의 기본값을 따릅니다.')}
           </Alert>
         )}
         {target.move && (
           <Text size="xs" c="dimmed">
-            이동은 복사한 뒤 원본을 삭제합니다. 복사에 실패한 항목의 원본은 그대로 남습니다.
+            {t('이동은 복사한 뒤 원본을 삭제합니다. 복사에 실패한 항목의 원본은 그대로 남습니다.')}
           </Text>
         )}
-        {sameLocation && <Alert color="yellow">원본과 같은 위치입니다. 다른 버킷이나 폴더를 지정하세요.</Alert>}
+        {sameLocation && <Alert color="yellow">{t('원본과 같은 위치입니다. 다른 버킷이나 폴더를 지정하세요.')}</Alert>}
         {error && <Alert color="red">{error}</Alert>}
 
         <Group justify="flex-end" gap="xs">
           <Button variant="subtle" onClick={onClose}>
-            취소
+            {t('취소')}
           </Button>
           <Button onClick={start} loading={busy} disabled={sameLocation || !bucket}>
-            {verb} 시작
+            {target.move ? t('이동 시작') : t('복사 시작')}
           </Button>
         </Group>
       </Stack>

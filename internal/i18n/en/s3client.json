@@ -1,0 +1,7 @@
+{
+  "Secret Key가 없습니다. 연결 설정에서 다시 입력하세요": "The Secret Key is missing. Enter it again in the connection settings",
+  "AWS 프로필 %q 로드 실패: %w": "Failed to load AWS profile %q: %w",
+  "CA 인증서 파일을 읽을 수 없습니다: %w": "Cannot read the CA certificate file: %w",
+  "CA 인증서 파일에서 PEM 인증서를 찾지 못했습니다": "No PEM certificate found in the CA certificate file",
+  "프록시 URL 오류: %w": "Proxy URL error: %w"
+}

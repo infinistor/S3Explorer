@@ -19,6 +19,7 @@ import {
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 
 import { TRANSITION_CLASSES, emptyRule, validateRule, type LcRule, type Num } from './model';
+import { t, tc } from '../../i18n';
 
 const LABEL_W = 170;
 
@@ -41,7 +42,7 @@ function Row({ label, children, hint }: { label: string; children: ReactNode; hi
   );
 }
 
-function Days({ value, onChange, min = 1, suffix = '일' }: { value: Num; onChange: (v: Num) => void; min?: number; suffix?: string }) {
+function Days({ value, onChange, min = 1, suffix }: { value: Num; onChange: (v: Num) => void; min?: number; suffix?: string }) {
   return (
     <NumberInput
       w={160}
@@ -49,7 +50,8 @@ function Days({ value, onChange, min = 1, suffix = '일' }: { value: Num; onChan
       allowDecimal={false}
       value={value}
       onChange={(v) => onChange(v === '' ? '' : Number(v))}
-      rightSection={<Text size="xs" c="dimmed">{suffix}</Text>}
+      rightSection={<Text size="xs" c="dimmed">{suffix ?? tc('unit', '일')}</Text>}
+      rightSectionWidth={60}
     />
   );
 }
@@ -73,7 +75,7 @@ function SizeInput({ value, onChange }: { value: Num; onChange: (v: Num) => void
         min={0}
         allowDecimal={false}
         value={shown}
-        placeholder="제한 없음"
+        placeholder={t('제한 없음')}
         onChange={(v) => onChange(v === '' ? '' : Number(v) * Number(unit))}
       />
       <Select
@@ -132,21 +134,21 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
   };
 
   const actions: { key: keyof LcRule; label: string; disabled?: boolean; note?: string }[] = [
-    { key: 'currentTransition', label: '객체의 현재 버전을 다른 스토리지 클래스로 전환' },
-    { key: 'currentExpiration', label: '객체의 현재 버전 만료', disabled: r.expiredDeleteMarker },
-    { key: 'noncurrentTransition', label: '객체의 이전 버전을 다른 스토리지 클래스로 전환' },
-    { key: 'noncurrentExpiration', label: '객체의 이전 버전 영구 삭제' },
+    { key: 'currentTransition', label: t('객체의 현재 버전을 다른 스토리지 클래스로 전환') },
+    { key: 'currentExpiration', label: t('객체의 현재 버전 만료'), disabled: r.expiredDeleteMarker },
+    { key: 'noncurrentTransition', label: t('객체의 이전 버전을 다른 스토리지 클래스로 전환') },
+    { key: 'noncurrentExpiration', label: t('객체의 이전 버전 영구 삭제') },
     {
       key: 'expiredDeleteMarker',
-      label: '만료된 객체 삭제 마커 정리',
+      label: t('만료된 객체 삭제 마커 정리'),
       disabled: r.currentExpiration || r.tags.length > 0,
-      note: r.currentExpiration ? '현재 버전 만료와 함께 쓸 수 없음' : r.tags.length ? '태그 필터와 함께 쓸 수 없음' : undefined,
+      note: r.currentExpiration ? t('현재 버전 만료와 함께 쓸 수 없음') : r.tags.length ? t('태그 필터와 함께 쓸 수 없음') : undefined,
     },
     {
       key: 'abortMultipart',
-      label: '완료되지 않은 멀티파트 업로드 삭제',
+      label: t('완료되지 않은 멀티파트 업로드 삭제'),
       disabled: r.tags.length > 0,
-      note: r.tags.length ? '태그 필터와 함께 쓸 수 없음' : undefined,
+      note: r.tags.length ? t('태그 필터와 함께 쓸 수 없음') : undefined,
     },
   ];
 
@@ -155,32 +157,32 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
       opened
       onClose={onClose}
       size={640}
-      title={<Text fw={600}>{editing ? `수명 주기 규칙 변경 · ${r.id}` : '수명 주기 규칙 추가'}</Text>}
+      title={<Text fw={600}>{editing ? t('수명 주기 규칙 변경 · {id}', { id: r.id }) : t('수명 주기 규칙 추가')}</Text>}
     >
       <Stack gap="md">
-        <Row label="Id" hint={editing ? '규칙 이름은 바꿀 수 없습니다.' : undefined}>
+        <Row label="Id" hint={editing ? t('규칙 이름은 바꿀 수 없습니다.') : undefined}>
           <TextInput value={r.id} readOnly={editing} onChange={(e) => set({ id: e.currentTarget.value })} data-autofocus={!editing || undefined} />
         </Row>
-        <Row label="상태">
-          <Checkbox mt={6} label="사용" checked={r.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
+        <Row label={t('상태')}>
+          <Checkbox mt={6} label={t('사용')} checked={r.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
         </Row>
 
         <Fieldset legend="Filtering">
           <Stack gap="sm">
             <Text size="xs" c="dimmed">
-              모두 비우면 버킷 전체 객체에 적용됩니다.
+              {t('모두 비우면 버킷 전체 객체에 적용됩니다.')}
             </Text>
-            <Row label="접두어">
-              <TextInput placeholder="예: logs/" value={r.prefix} onChange={(e) => set({ prefix: e.currentTarget.value })} />
+            <Row label={t('접두어')}>
+              <TextInput placeholder={t('예: logs/')} value={r.prefix} onChange={(e) => set({ prefix: e.currentTarget.value })} />
             </Row>
-            <Fieldset legend="태그" variant="filled" p="xs">
+            <Fieldset legend={t('태그')} variant="filled" p="xs">
               <Stack gap={6}>
-                {r.tags.map((t, i) => (
+                {r.tags.map((it, i) => (
                   <Group key={i} gap="xs" wrap="nowrap">
                     <TextInput
                       style={{ flex: 1 }}
-                      placeholder="키"
-                      value={t.key}
+                      placeholder={t('키')}
+                      value={it.key}
                       onChange={(e) => {
                         const v = e.currentTarget.value;
                         set({ tags: r.tags.map((x, j) => (j === i ? { ...x, key: v } : x)) });
@@ -188,15 +190,15 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
                     />
                     <TextInput
                       style={{ flex: 1 }}
-                      placeholder="값"
-                      value={t.value}
+                      placeholder={t('값')}
+                      value={it.value}
                       onChange={(e) => {
                         const v = e.currentTarget.value;
                         set({ tags: r.tags.map((x, j) => (j === i ? { ...x, value: v } : x)) });
                       }}
                     />
                     <Button size="xs" variant="default" onClick={() => set({ tags: r.tags.filter((_, j) => j !== i) })}>
-                      제거
+                      {t('제거')}
                     </Button>
                   </Group>
                 ))}
@@ -207,19 +209,19 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
                     leftSection={<IconPlus size={14} />}
                     onClick={() => set({ tags: [...r.tags, { key: '', value: '' }], expiredDeleteMarker: false, abortMultipart: false })}
                   >
-                    태그 추가
+                    {t('태그 추가')}
                   </Button>
                 </Group>
               </Stack>
             </Fieldset>
-            <Row label="객체 크기" hint="지정한 범위의 객체에만 적용합니다. 비우면 제한 없음.">
+            <Row label={t('객체 크기')} hint={t('지정한 범위의 객체에만 적용합니다. 비우면 제한 없음.')}>
               <Group gap="md">
                 <Group gap={4}>
-                  <Text size="xs">최소(초과)</Text>
+                  <Text size="xs">{t('최소(초과)')}</Text>
                   <SizeInput value={r.sizeGreater} onChange={(v) => set({ sizeGreater: v })} />
                 </Group>
                 <Group gap={4}>
-                  <Text size="xs">최대(미만)</Text>
+                  <Text size="xs">{t('최대(미만)')}</Text>
                   <SizeInput value={r.sizeLess} onChange={(v) => set({ sizeLess: v })} />
                 </Group>
               </Group>
@@ -227,7 +229,7 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
           </Stack>
         </Fieldset>
 
-        <Fieldset legend="수명주기 규칙 작업">
+        <Fieldset legend={t('수명주기 규칙 작업')}>
           <Stack gap={8}>
             {actions.map((a) => (
               <Checkbox
@@ -243,29 +245,29 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
         </Fieldset>
 
         {r.currentTransition && (
-          <Fieldset legend="객체의 현재 버전 전환">
+          <Fieldset legend={t('객체의 현재 버전 전환')}>
             <Stack gap={6}>
-              {r.transitions.map((t, i) => (
+              {r.transitions.map((it, i) => (
                 <Group key={i} gap="xs" wrap="nowrap">
                   <Text size="sm" w={70}>
-                    생성 후
+                    {t('생성 후')}
                   </Text>
                   <Days
                     min={0}
-                    value={t.days}
+                    value={it.days}
                     onChange={(v) => set({ transitions: r.transitions.map((x, j) => (j === i ? { ...x, days: v } : x)) })}
                   />
                   <Text size="sm">→</Text>
                   <Autocomplete
                     w={200}
                     data={TRANSITION_CLASSES}
-                    value={t.storageClass}
+                    value={it.storageClass}
                     onChange={(v) => set({ transitions: r.transitions.map((x, j) => (j === i ? { ...x, storageClass: v } : x)) })}
                   />
                   <ActionIcon
                     variant="subtle"
                     color="gray"
-                    aria-label="전환 삭제"
+                    aria-label={t('전환 삭제')}
                     disabled={r.transitions.length === 1}
                     onClick={() => set({ transitions: r.transitions.filter((_, j) => j !== i) })}
                   >
@@ -280,7 +282,7 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
                   leftSection={<IconPlus size={14} />}
                   onClick={() => set({ transitions: [...r.transitions, { days: 90, storageClass: 'GLACIER' }] })}
                 >
-                  전환 추가
+                  {t('전환 추가')}
                 </Button>
               </Group>
             </Stack>
@@ -288,7 +290,7 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
         )}
 
         {r.currentExpiration && (
-          <Fieldset legend="객체의 현재 버전 만료">
+          <Fieldset legend={t('객체의 현재 버전 만료')}>
             <Stack gap="xs">
               <SegmentedControl
                 size="xs"
@@ -296,16 +298,16 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
                 value={r.expirationMode}
                 onChange={(v) => set({ expirationMode: v as 'days' | 'date' })}
                 data={[
-                  { value: 'days', label: '생성 후 일수' },
-                  { value: 'date', label: '날짜 지정' },
+                  { value: 'days', label: t('생성 후 일수') },
+                  { value: 'date', label: t('날짜 지정') },
                 ]}
               />
               {r.expirationMode === 'days' ? (
-                <Row label="Current Days" hint="버전 관리가 켜진 버킷에서는 삭제 마커가 생기고 현재 버전은 이전 버전이 됩니다.">
+                <Row label="Current Days" hint={t('버전 관리가 켜진 버킷에서는 삭제 마커가 생기고 현재 버전은 이전 버전이 됩니다.')}>
                   <Days value={r.expirationDays} onChange={(v) => set({ expirationDays: v })} />
                 </Row>
               ) : (
-                <Row label="만료 날짜" hint="이 날짜(UTC 0시) 이후 대상 객체가 만료됩니다.">
+                <Row label={t('만료 날짜')} hint={t('이 날짜(UTC 0시) 이후 대상 객체가 만료됩니다.')}>
                   <TextInput type="date" w={180} value={r.expirationDate} onChange={(e) => set({ expirationDate: e.currentTarget.value })} />
                 </Row>
               )}
@@ -314,15 +316,15 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
         )}
 
         {r.noncurrentTransition && (
-          <Fieldset legend="객체의 이전 버전 전환">
+          <Fieldset legend={t('객체의 이전 버전 전환')}>
             <Stack gap={6}>
-              {r.noncurrentTransitions.map((t, i) => (
+              {r.noncurrentTransitions.map((it, i) => (
                 <Group key={i} gap="xs" wrap="nowrap">
                   <Text size="sm" w={110}>
-                    이전 버전이 된 후
+                    {t('이전 버전이 된 후')}
                   </Text>
                   <Days
-                    value={t.days}
+                    value={it.days}
                     onChange={(v) =>
                       set({ noncurrentTransitions: r.noncurrentTransitions.map((x, j) => (j === i ? { ...x, days: v } : x)) })
                     }
@@ -331,7 +333,7 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
                   <Autocomplete
                     w={180}
                     data={TRANSITION_CLASSES}
-                    value={t.storageClass}
+                    value={it.storageClass}
                     onChange={(v) =>
                       set({ noncurrentTransitions: r.noncurrentTransitions.map((x, j) => (j === i ? { ...x, storageClass: v } : x)) })
                     }
@@ -339,7 +341,7 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
                   <ActionIcon
                     variant="subtle"
                     color="gray"
-                    aria-label="전환 삭제"
+                    aria-label={t('전환 삭제')}
                     disabled={r.noncurrentTransitions.length === 1}
                     onClick={() => set({ noncurrentTransitions: r.noncurrentTransitions.filter((_, j) => j !== i) })}
                   >
@@ -356,7 +358,7 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
                     set({ noncurrentTransitions: [...r.noncurrentTransitions, { days: 90, storageClass: 'GLACIER', newerVersions: '' }] })
                   }
                 >
-                  전환 추가
+                  {t('전환 추가')}
                 </Button>
               </Group>
             </Stack>
@@ -364,28 +366,28 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
         )}
 
         {r.noncurrentExpiration && (
-          <Fieldset legend="객체의 이전 버전 영구 삭제">
+          <Fieldset legend={t('객체의 이전 버전 영구 삭제')}>
             <Stack gap="xs">
-              <Row label="Noncurrent Days" hint="이전 버전이 된 뒤 이 일수가 지나면 영구 삭제합니다.">
+              <Row label="Noncurrent Days" hint={t('이전 버전이 된 뒤 이 일수가 지나면 영구 삭제합니다.')}>
                 <Days value={r.noncurrentDays} onChange={(v) => set({ noncurrentDays: v })} />
               </Row>
-              <Row label="유지할 이전 버전 수" hint="비우면 제한 없음. 지정하면 가장 최근 이전 버전 N개는 남깁니다.">
-                <Days value={r.noncurrentNewer} onChange={(v) => set({ noncurrentNewer: v })} suffix="개" />
+              <Row label={t('유지할 이전 버전 수')} hint={t('비우면 제한 없음. 지정하면 가장 최근 이전 버전 N개는 남깁니다.')}>
+                <Days value={r.noncurrentNewer} onChange={(v) => set({ noncurrentNewer: v })} suffix={t('개')} />
               </Row>
             </Stack>
           </Fieldset>
         )}
 
         {r.abortMultipart && (
-          <Fieldset legend="완료되지 않은 멀티파트 업로드 삭제">
-            <Row label="Days After Initiation" hint="업로드를 시작한 뒤 이 일수가 지나도 완료되지 않으면 올린 파트를 삭제합니다.">
+          <Fieldset legend={t('완료되지 않은 멀티파트 업로드 삭제')}>
+            <Row label="Days After Initiation" hint={t('업로드를 시작한 뒤 이 일수가 지나도 완료되지 않으면 올린 파트를 삭제합니다.')}>
               <Days value={r.abortDays} onChange={(v) => set({ abortDays: v })} />
             </Row>
           </Fieldset>
         )}
 
         {errors.length > 0 && (
-          <Alert color="red" title="확인이 필요합니다">
+          <Alert color="red" title={t('확인이 필요합니다')}>
             <List size="sm" spacing={2}>
               {errors.map((e) => (
                 <List.Item key={e}>{e}</List.Item>
@@ -396,10 +398,10 @@ export function LifecycleRuleModal({ open, otherIds, onClose, onSubmit }: Props)
 
         <Group gap="xs">
           <Button loading={saving} onClick={submit}>
-            저장
+            {t('저장')}
           </Button>
           <Button variant="default" onClick={onClose}>
-            취소
+            {t('취소')}
           </Button>
         </Group>
       </Stack>

@@ -12,6 +12,7 @@ import {
 import { BucketInfoView } from './BucketInfoView';
 import { ObjectInfoView, type PropertyAction } from './ObjectInfoView';
 import { PreviewSection } from './preview/PreviewPane';
+import { t } from '../i18n';
 
 export type DetailPosition = 'right' | 'bottom';
 
@@ -90,7 +91,7 @@ export function DetailPanel({ position, target, emptyText, refreshKey, onClose, 
   };
 
   const title =
-    target?.kind === 'object' ? '객체 정보' : target?.kind === 'bucket' ? '버킷 정보' : '상세 정보';
+    target?.kind === 'object' ? t('객체 정보') : target?.kind === 'bucket' ? t('버킷 정보') : t('상세 정보');
   const name = target?.kind === 'object' ? target.key.split('/').pop() : target?.kind === 'bucket' ? target.bucket : '';
   const Icon = target?.kind === 'object' ? IconFile : IconBucket;
   const refresh = refreshKey * 1000 + version;
@@ -109,7 +110,7 @@ export function DetailPanel({ position, target, emptyText, refreshKey, onClose, 
       {/* 크기 조절 손잡이 */}
       <Box
         onPointerDown={startResize}
-        aria-label="패널 크기 조절"
+        aria-label={t('패널 크기 조절')}
         style={{
           flex: '0 0 6px',
           cursor: isRight ? 'col-resize' : 'row-resize',
@@ -141,17 +142,17 @@ export function DetailPanel({ position, target, emptyText, refreshKey, onClose, 
             )}
           </Group>
           <Group gap={2} wrap="nowrap">
-            <Tooltip label="새로고침">
+            <Tooltip label={t('새로고침')}>
               <ActionIcon variant="subtle" color="gray" size="sm" disabled={!target} onClick={() => setVersion((v) => v + 1)}>
                 <IconRefresh size={14} />
               </ActionIcon>
             </Tooltip>
-            <Tooltip label={isRight ? '아래로 옮기기' : '오른쪽으로 옮기기'}>
+            <Tooltip label={isRight ? t('아래로 옮기기') : t('오른쪽으로 옮기기')}>
               <ActionIcon variant="subtle" color="gray" size="sm" onClick={onTogglePosition}>
                 {isRight ? <IconLayoutBottombar size={14} /> : <IconLayoutSidebarRight size={14} />}
               </ActionIcon>
             </Tooltip>
-            <Tooltip label="닫기">
+            <Tooltip label={t('닫기')}>
               <ActionIcon variant="subtle" color="gray" size="sm" onClick={onClose}>
                 <IconX size={14} />
               </ActionIcon>

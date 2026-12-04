@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Checkbox, Fieldset, Group, List, Modal, SegmentedControl, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 
 import { ARN_EXAMPLES, EVENT_GROUPS, KIND_LABELS, emptyRule, validateRule, type NotifKind, type NotifRule } from './model';
+import { t } from '../../i18n';
 
 const LABEL_W = 120;
 
@@ -75,39 +76,39 @@ export function NotificationRuleModal({ open, onClose, onSubmit }: Props) {
   };
 
   return (
-    <Modal opened onClose={onClose} size={760} title={<Text fw={600}>{editing ? '이벤트 알림 변경' : '이벤트 알림 추가'}</Text>}>
+    <Modal opened onClose={onClose} size={760} title={<Text fw={600}>{editing ? t('이벤트 알림 변경') : t('이벤트 알림 추가')}</Text>}>
       <Stack gap="md">
-        <Row label="이름" hint="선택 항목입니다. 비우면 S3가 이름을 붙입니다.">
-          <TextInput placeholder="예: new-images" value={r.id} onChange={(e) => set({ id: e.currentTarget.value })} data-autofocus />
+        <Row label={t('이름')} hint={t('선택 항목입니다. 비우면 S3가 이름을 붙입니다.')}>
+          <TextInput placeholder={t('예: new-images')} value={r.id} onChange={(e) => set({ id: e.currentTarget.value })} data-autofocus />
         </Row>
 
-        <Fieldset legend="대상">
+        <Fieldset legend={t('대상')}>
           <Stack gap="sm">
-            <Row label="대상 유형">
+            <Row label={t('대상 유형')}>
               <SegmentedControl
                 value={r.kind}
                 onChange={(v) => set({ kind: v as NotifKind })}
-                data={(Object.keys(KIND_LABELS) as NotifKind[]).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
+                data={(Object.keys(KIND_LABELS) as NotifKind[]).map((k) => ({ value: k, label: t(KIND_LABELS[k]) }))}
               />
             </Row>
-            <Row label="ARN" hint="대상의 정책(권한)이 이 버킷의 알림 전송을 허용해야 저장됩니다.">
+            <Row label="ARN" hint={t('대상의 정책(권한)이 이 버킷의 알림 전송을 허용해야 저장됩니다.')}>
               <TextInput placeholder={ARN_EXAMPLES[r.kind]} value={r.arn} onChange={(e) => set({ arn: e.currentTarget.value })} />
             </Row>
           </Stack>
         </Fieldset>
 
-        <Fieldset legend="대상 객체 (선택)">
+        <Fieldset legend={t('대상 객체 (선택)')}>
           <Stack gap="sm">
-            <Row label="접두어" hint="이 문자열로 시작하는 키만 알립니다. 예: images/">
+            <Row label={t('접두어')} hint={t('이 문자열로 시작하는 키만 알립니다. 예: images/')}>
               <TextInput value={r.prefix} onChange={(e) => set({ prefix: e.currentTarget.value })} />
             </Row>
-            <Row label="접미사" hint="이 문자열로 끝나는 키만 알립니다. 예: .jpg">
+            <Row label={t('접미사')} hint={t('이 문자열로 끝나는 키만 알립니다. 예: .jpg')}>
               <TextInput value={r.suffix} onChange={(e) => set({ suffix: e.currentTarget.value })} />
             </Row>
           </Stack>
         </Fieldset>
 
-        <Fieldset legend="이벤트">
+        <Fieldset legend={t('이벤트')}>
           <SimpleGrid cols={2} spacing="md" verticalSpacing="sm">
             {EVENT_GROUPS.map((g) => {
               const wildcards = g.events.map(([e]) => e).filter((e) => e.endsWith(':*') && r.events.includes(e));
@@ -115,13 +116,13 @@ export function NotificationRuleModal({ open, onClose, onSubmit }: Props) {
               return (
                 <Stack key={g.label} gap={4}>
                   <Text size="sm" fw={500}>
-                    {g.label}
+                    {t(g.label)}
                   </Text>
                   {g.events.map(([ev, label]) => (
                     <Checkbox
                       key={ev}
                       size="xs"
-                      label={label}
+                      label={t(label)}
                       title={ev}
                       checked={r.events.includes(ev) || covered(ev)}
                       disabled={covered(ev)}
@@ -135,7 +136,7 @@ export function NotificationRuleModal({ open, onClose, onSubmit }: Props) {
         </Fieldset>
 
         {errors.length > 0 && (
-          <Alert color="red" title="확인이 필요합니다">
+          <Alert color="red" title={t('확인이 필요합니다')}>
             <List size="sm" spacing={2}>
               {errors.map((e) => (
                 <List.Item key={e}>{e}</List.Item>
@@ -146,10 +147,10 @@ export function NotificationRuleModal({ open, onClose, onSubmit }: Props) {
 
         <Group gap="xs">
           <Button loading={saving} onClick={submit}>
-            저장
+            {t('저장')}
           </Button>
           <Button variant="default" onClick={onClose}>
-            취소
+            {t('취소')}
           </Button>
         </Group>
       </Stack>

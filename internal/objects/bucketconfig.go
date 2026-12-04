@@ -5,13 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"s3-explorer/internal/i18n"
 )
 
 // ConfigKind는 JSON으로 편집하는 버킷 설정의 종류다.
@@ -96,7 +97,7 @@ func GetBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options), b
 	case ConfigNotification:
 		return getNotificationConfig(ctx, c, opt, bucket)
 	default:
-		return "", fmt.Errorf("알 수 없는 설정 종류: %s", kind)
+		return "", i18n.Errorf("알 수 없는 설정 종류: %s", kind)
 	}
 	return compactJSON(v)
 }
@@ -122,7 +123,7 @@ func PutBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options), b
 			return err
 		}
 		if _, ok := doc["Statement"]; !ok {
-			return errors.New(`정책에 "Statement" 항목이 없습니다`)
+			return i18n.New("정책에 \"Statement\" 항목이 없습니다")
 		}
 		_, err := c.PutBucketPolicy(ctx, &s3.PutBucketPolicyInput{Bucket: aws.String(bucket), Policy: aws.String(text)}, opt)
 		return err
@@ -172,7 +173,7 @@ func PutBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options), b
 	case ConfigNotification:
 		return putNotificationConfig(ctx, c, opt, bucket, text)
 	}
-	return fmt.Errorf("알 수 없는 설정 종류: %s", kind)
+	return i18n.Errorf("알 수 없는 설정 종류: %s", kind)
 }
 
 // DeleteBucketConfig는 버킷 설정을 삭제한다.
@@ -194,7 +195,7 @@ func DeleteBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options)
 	case ConfigNotification:
 		err = saveNotification(ctx, c, opt, bucket, &types.NotificationConfiguration{})
 	default:
-		return fmt.Errorf("알 수 없는 설정 종류: %s", kind)
+		return i18n.Errorf("알 수 없는 설정 종류: %s", kind)
 	}
 	if _, nerr := notConfigured(err); err != nil && nerr == nil {
 		return nil // 이미 없는 설정
@@ -204,20 +205,20 @@ func DeleteBucketConfig(ctx context.Context, c *s3.Client, opt func(*s3.Options)
 
 func validateCORS(rules []types.CORSRule) error {
 	if len(rules) == 0 {
-		return errors.New(`"CORSRules"에 규칙이 하나도 없습니다. 설정을 지우려면 내용을 모두 지우고 저장하세요`)
+		return i18n.New("\"CORSRules\"에 규칙이 하나도 없습니다. 설정을 지우려면 내용을 모두 지우고 저장하세요")
 	}
 	for i, r := range rules {
 		if len(r.AllowedOrigins) == 0 {
-			return fmt.Errorf("%d번째 규칙에 AllowedOrigins가 없습니다", i+1)
+			return i18n.Errorf("%d번째 규칙에 AllowedOrigins가 없습니다", i+1)
 		}
 		if len(r.AllowedMethods) == 0 {
-			return fmt.Errorf("%d번째 규칙에 AllowedMethods가 없습니다", i+1)
+			return i18n.Errorf("%d번째 규칙에 AllowedMethods가 없습니다", i+1)
 		}
 		for _, m := range r.AllowedMethods {
 			switch m {
 			case "GET", "PUT", "POST", "DELETE", "HEAD":
 			default:
-				return fmt.Errorf("%d번째 규칙의 AllowedMethods %q는 쓸 수 없습니다 (GET, PUT, POST, DELETE, HEAD)", i+1, m)
+				return i18n.Errorf("%d번째 규칙의 AllowedMethods %q는 쓸 수 없습니다 (GET, PUT, POST, DELETE, HEAD)", i+1, m)
 			}
 		}
 	}
@@ -227,21 +228,21 @@ func validateCORS(rules []types.CORSRule) error {
 // normalizeLifecycle은 규칙을 검사하고, 필터가 없으면 버킷 전체 대상(빈 Prefix 필터)으로 채운다.
 func normalizeLifecycle(rules []types.LifecycleRule) error {
 	if len(rules) == 0 {
-		return errors.New(`"Rules"에 규칙이 하나도 없습니다. 설정을 지우려면 내용을 모두 지우고 저장하세요`)
+		return i18n.New("\"Rules\"에 규칙이 하나도 없습니다. 설정을 지우려면 내용을 모두 지우고 저장하세요")
 	}
 	for i := range rules {
 		r := &rules[i]
 		switch r.Status {
 		case types.ExpirationStatusEnabled, types.ExpirationStatusDisabled:
 		default:
-			return fmt.Errorf(`%d번째 규칙의 Status는 "Enabled" 또는 "Disabled"여야 합니다`, i+1)
+			return i18n.Errorf("%d번째 규칙의 Status는 \"Enabled\" 또는 \"Disabled\"여야 합니다", i+1)
 		}
 		if r.Filter == nil && r.Prefix == nil {
 			r.Filter = &types.LifecycleRuleFilter{Prefix: aws.String("")}
 		}
 		if r.Expiration == nil && len(r.Transitions) == 0 && r.NoncurrentVersionExpiration == nil &&
 			len(r.NoncurrentVersionTransitions) == 0 && r.AbortIncompleteMultipartUpload == nil {
-			return fmt.Errorf("%d번째 규칙에 동작(Expiration, Transitions, NoncurrentVersionExpiration 등)이 없습니다", i+1)
+			return i18n.Errorf("%d번째 규칙에 동작(Expiration, Transitions, NoncurrentVersionExpiration 등)이 없습니다", i+1)
 		}
 	}
 	return nil
@@ -258,7 +259,7 @@ func decodeStrict(text string, v any, strict bool) error {
 		return jsonError(text, err)
 	}
 	if dec.More() {
-		return errors.New("JSON 형식 오류: 최상위 값 뒤에 다른 내용이 있습니다")
+		return i18n.New("JSON 형식 오류: 최상위 값 뒤에 다른 내용이 있습니다")
 	}
 	return nil
 }
@@ -266,19 +267,19 @@ func decodeStrict(text string, v any, strict bool) error {
 func jsonError(text string, err error) error {
 	var syn *json.SyntaxError
 	if errors.As(err, &syn) {
-		return fmt.Errorf("JSON 형식 오류 (%d번째 줄): %s", lineOf(text, syn.Offset), syn.Error())
+		return i18n.Errorf("JSON 형식 오류 (%d번째 줄): %s", lineOf(text, syn.Offset), syn.Error())
 	}
 	var typ *json.UnmarshalTypeError
 	if errors.As(err, &typ) {
-		return fmt.Errorf("JSON 값 오류 (%d번째 줄): %q 항목에는 %s 값을 쓸 수 없습니다", lineOf(text, typ.Offset), typ.Field, typ.Value)
+		return i18n.Errorf("JSON 값 오류 (%d번째 줄): %q 항목에는 %s 값을 쓸 수 없습니다", lineOf(text, typ.Offset), typ.Field, typ.Value)
 	}
 	if msg := err.Error(); strings.HasPrefix(msg, "json: unknown field ") {
-		return fmt.Errorf("알 수 없는 항목 %s (대소문자까지 정확히 써야 합니다)", strings.TrimPrefix(msg, "json: unknown field "))
+		return i18n.Errorf("알 수 없는 항목 %s (대소문자까지 정확히 써야 합니다)", strings.TrimPrefix(msg, "json: unknown field "))
 	}
 	if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
-		return errors.New("JSON 형식 오류: 내용이 중간에 끝났습니다")
+		return i18n.New("JSON 형식 오류: 내용이 중간에 끝났습니다")
 	}
-	return fmt.Errorf("JSON 오류: %w", err)
+	return i18n.Errorf("JSON 오류: %w", err)
 }
 
 func lineOf(text string, offset int64) int {

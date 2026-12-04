@@ -57,8 +57,36 @@ internal/objects/       서버 측 복사(5GB 초과 멀티파트), 메타데이
 internal/reqlog/        S3 요청 로그 (SDK 미들웨어, 최근 2,000건 메모리 보관)
 internal/settings/      앱 설정 저장 (settings.json)
 internal/buildinfo/     앱 이름·버전
+internal/i18n/          Go 쪽 메시지 번역 (en/*.json 사전을 실행 파일에 포함)
 frontend/               React + TypeScript + Mantine
 frontend/bindings/      Go 서비스에서 자동 생성된 TS 바인딩 (직접 수정 금지)
 build/                  Taskfile, 아이콘, 플랫폼별 빌드 설정 (rocky10/: Linux 빌드 컨테이너)
 docs/                   계획·설계 문서
 ```
+
+## 화면 언어 (한국어·영어)
+
+한국어 문구 자체를 키로 쓰고, 영어 번역은 한국어 → 영어 JSON 사전에 둡니다. 번역이 없으면 한국어가 그대로 나옵니다.
+
+| 위치 | 사용법 | 사전 |
+|---|---|---|
+| 프런트 | `t('연결 삭제')`, `t('"{name}" 연결을 삭제합니다', { name })`. 모듈 수준 표는 `tk('…')`로 표시하고 화면에 보일 때 `t()` | `frontend/src/i18n/en/*.json` |
+| Go | `i18n.T`, `i18n.Sprintf`, `i18n.Errorf`(%w 가능), `i18n.New`, 패키지 변수 오류는 `i18n.Lazy`, 표 안 문구는 `i18n.K` + 쓸 때 `i18n.T` | `internal/i18n/en/*.json` |
+
+- 언어는 설정의 `language`(`""` 시스템 / `ko` / `en`)로 정합니다. 프런트가 실제 언어를 정해 `SystemService.SetLanguage`로 Go에 알려 주므로, Go 오류 메시지도 같은 언어로 나옵니다.
+- 언어를 바꾸면 `<App>`을 다시 그립니다(`main.tsx`). 탭·전송 상태는 전역 스토어에 있어 유지됩니다.
+- 숫자·날짜 형식은 `locale()`을 씁니다.
+- 같은 한국어가 곳에 따라 영어가 달라야 하면 `tc('acl', '대상')`처럼 문맥을 붙이고, 사전에 `"대상@acl": "Grantee"`를 넣습니다. 문맥 항목이 없으면 `"대상"`의 번역을 씁니다.
+- 문장은 통째로 한 키로 둡니다. 한국어 조각을 이어 붙이면 영어 어순을 맞출 수 없습니다.
+
+문구를 추가하거나 고친 뒤에는 다음으로 빠진 번역과 감싸지 않은 한국어를 확인합니다. 둘 다 빌드 전에 통과해야 합니다.
+
+```sh
+cd frontend && npm run i18n:check        # 프런트 (경로를 주면 그 파일만, --json이면 빠진 키를 사전 뼈대로 출력)
+go test ./internal/i18n                  # Go
+```
+
+- 사용자에게 보이지 않는 한국어 줄(정규식 등)은 줄 끝에 `// i18n-ignore`(TS) 또는 `// i18n:ignore`(Go)를 붙입니다.
+- 한국어 키를 고치면 사전의 키도 함께 고쳐야 합니다. 검사가 쓰지 않는 항목과 빠진 항목을 함께 알려 줍니다.
+- `frontend/scripts/wrap-i18n.mjs`는 단순한 문구를 `t()`로 감싸 주는 보조 도구입니다. 결과는 꼭 직접 확인합니다.
+- 지역 변수 이름 `t`는 번역 함수를 가리므로 쓰지 않습니다.

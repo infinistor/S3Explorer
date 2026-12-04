@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Checkbox, Fieldset, Group, List, Modal, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 
 import { FORMATS, OPTIONAL_FIELDS, emptyRule, validateRule, type InvRule } from './model';
+import { t } from '../../i18n';
 
 const LABEL_W = 170;
 
@@ -64,24 +65,24 @@ export function InventoryRuleModal({ open, otherIds, onClose, onSubmit }: Props)
   };
 
   return (
-    <Modal opened onClose={onClose} size={640} title={<Text fw={600}>{editing ? `인벤토리 설정 변경 · ${r.id}` : '인벤토리 설정 추가'}</Text>}>
+    <Modal opened onClose={onClose} size={640} title={<Text fw={600}>{editing ? t('인벤토리 설정 변경 · {id}', { id: r.id }) : t('인벤토리 설정 추가')}</Text>}>
       <Stack gap="md">
-        <Row label="Id" hint={editing ? '이름은 바꿀 수 없습니다.' : '영문·숫자와 . _ - 만 쓸 수 있습니다.'}>
+        <Row label="Id" hint={editing ? t('이름은 바꿀 수 없습니다.') : t('영문·숫자와 . _ - 만 쓸 수 있습니다.')}>
           <TextInput value={r.id} readOnly={editing} onChange={(e) => set({ id: e.currentTarget.value })} data-autofocus={!editing || undefined} />
         </Row>
-        <Row label="상태">
-          <Checkbox mt={6} label="사용" checked={r.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
+        <Row label={t('상태')}>
+          <Checkbox mt={6} label={t('사용')} checked={r.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
         </Row>
 
-        <Fieldset legend="범위">
+        <Fieldset legend={t('범위')}>
           <Stack gap="sm">
-            <Row label="접두어" hint="비우면 버킷 전체 객체가 대상입니다.">
-              <TextInput placeholder="예: data/" value={r.prefix} onChange={(e) => set({ prefix: e.currentTarget.value })} />
+            <Row label={t('접두어')} hint={t('비우면 버킷 전체 객체가 대상입니다.')}>
+              <TextInput placeholder={t('예: data/')} value={r.prefix} onChange={(e) => set({ prefix: e.currentTarget.value })} />
             </Row>
-            <Row label="현재버전만">
+            <Row label={t('현재버전만')}>
               <Checkbox
                 mt={6}
-                label="현재 버전만 포함 (끄면 이전 버전도 포함)"
+                label={t('현재 버전만 포함 (끄면 이전 버전도 포함)')}
                 checked={r.currentOnly}
                 onChange={(e) => set({ currentOnly: e.currentTarget.checked })}
               />
@@ -89,31 +90,31 @@ export function InventoryRuleModal({ open, otherIds, onClose, onSubmit }: Props)
           </Stack>
         </Fieldset>
 
-        <Fieldset legend="대상">
+        <Fieldset legend={t('대상')}>
           <Stack gap="sm">
-            <Row label="버킷명" hint="인벤토리 파일을 저장할 버킷입니다. 이 버킷에 쓰기를 허용하는 버킷 정책이 필요할 수 있습니다. ARN 전체(arn:…)를 넣어도 됩니다.">
+            <Row label={t('버킷명')} hint={t('인벤토리 파일을 저장할 버킷입니다. 이 버킷에 쓰기를 허용하는 버킷 정책이 필요할 수 있습니다. ARN 전체(arn:…)를 넣어도 됩니다.')}>
               <TextInput placeholder="inventory-bucket" value={r.targetBucket} onChange={(e) => set({ targetBucket: e.currentTarget.value })} />
             </Row>
             {!isArn && r.targetRegion && (
-              <Row label="리전">
+              <Row label={t('리전')}>
                 <TextInput value={r.targetRegion} onChange={(e) => set({ targetRegion: e.currentTarget.value })} />
               </Row>
             )}
-            <Row label="접두어" hint="결과 파일은 <접두어>/<원본 버킷>/<Id>/ 아래에 저장됩니다.">
-              <TextInput placeholder="예: inventory/" value={r.targetPrefix} onChange={(e) => set({ targetPrefix: e.currentTarget.value })} />
+            <Row label={t('접두어')} hint={t('결과 파일은 <접두어>/<원본 버킷>/<Id>/ 아래에 저장됩니다.')}>
+              <TextInput placeholder={t('예: inventory/')} value={r.targetPrefix} onChange={(e) => set({ targetPrefix: e.currentTarget.value })} />
             </Row>
-            <Row label="형식" hint="S3 호환 스토리지는 CSV만 지원하는 경우가 많습니다.">
+            <Row label={t('형식')} hint={t('S3 호환 스토리지는 CSV만 지원하는 경우가 많습니다.')}>
               <Select w={160} data={FORMATS} value={r.format} allowDeselect={false} onChange={(v) => v && set({ format: v })} />
             </Row>
           </Stack>
         </Fieldset>
 
-        <Row label="빈도">
+        <Row label={t('빈도')}>
           <Select
             w={160}
             data={[
-              { value: 'Daily', label: '매일' },
-              { value: 'Weekly', label: '매주' },
+              { value: 'Daily', label: t('매일') },
+              { value: 'Weekly', label: t('매주') },
             ]}
             value={r.frequency}
             allowDeselect={false}
@@ -121,15 +122,15 @@ export function InventoryRuleModal({ open, otherIds, onClose, onSubmit }: Props)
           />
         </Row>
 
-        <Fieldset legend="추가 필드">
+        <Fieldset legend={t('추가 필드')}>
           <Text size="xs" c="dimmed" mb="xs">
-            버킷·키·버전 ID 외에 인벤토리 파일에 넣을 항목입니다.
+            {t('버킷·키·버전 ID 외에 인벤토리 파일에 넣을 항목입니다.')}
           </Text>
           <SimpleGrid cols={2} spacing={6} verticalSpacing={6}>
             {OPTIONAL_FIELDS.map((f) => (
               <Checkbox
                 key={f.value}
-                label={f.label}
+                label={t(f.label)}
                 checked={r.fields.includes(f.value)}
                 onChange={(e) => toggleField(f.value, e.currentTarget.checked)}
               />
@@ -138,7 +139,7 @@ export function InventoryRuleModal({ open, otherIds, onClose, onSubmit }: Props)
         </Fieldset>
 
         {errors.length > 0 && (
-          <Alert color="red" title="확인이 필요합니다">
+          <Alert color="red" title={t('확인이 필요합니다')}>
             <List size="sm" spacing={2}>
               {errors.map((e) => (
                 <List.Item key={e}>{e}</List.Item>
@@ -149,10 +150,10 @@ export function InventoryRuleModal({ open, otherIds, onClose, onSubmit }: Props)
 
         <Group gap="xs">
           <Button loading={saving} onClick={submit}>
-            저장
+            {t('저장')}
           </Button>
           <Button variant="default" onClick={onClose}>
-            취소
+            {t('취소')}
           </Button>
         </Group>
       </Stack>

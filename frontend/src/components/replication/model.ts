@@ -1,6 +1,8 @@
 // 복제 규칙: AWS CLI 형식 JSON(get-bucket-replication의 Rules 항목) ↔ 편집용 값
 // 저장은 Go의 PutBucketConfig(replication)가 검사·전송한다. 모르는 항목은 원본(raw)에서 유지한다.
 
+import { t } from '../../i18n';
+
 export interface RpTag {
   key: string;
   value: string;
@@ -69,7 +71,7 @@ export function parseRule(raw: Obj): RpRule {
   const and = obj(filter?.And);
   r.prefix = str(and?.Prefix ?? filter?.Prefix ?? raw.Prefix);
   const tag = obj(filter?.Tag);
-  r.tags = (tag ? [tag] : arr(and?.Tags)).map((t) => ({ key: str(t.Key), value: str(t.Value) }));
+  r.tags = (tag ? [tag] : arr(and?.Tags)).map((it) => ({ key: str(it.Key), value: str(it.Value) }));
   const dest = obj(raw.Destination);
   const { bucket, region } = splitArn(str(dest?.Bucket));
   r.targetBucket = bucket;
@@ -88,7 +90,7 @@ export function toRaw(r: RpRule): Obj {
   out.Status = r.enabled ? 'Enabled' : 'Disabled';
   out.Priority = r.priority;
 
-  const tags = r.tags.filter((t) => t.key.trim()).map((t) => ({ Key: t.key.trim(), Value: t.value }));
+  const tags = r.tags.filter((it) => it.key.trim()).map((it) => ({ Key: it.key.trim(), Value: it.value }));
   if (r.prefix && tags.length) out.Filter = { And: { Prefix: r.prefix, Tags: tags } };
   else if (tags.length > 1) out.Filter = { And: { Tags: tags } };
   else if (tags.length === 1) out.Filter = { Tag: tags[0] };
@@ -107,19 +109,19 @@ export function toRaw(r: RpRule): Obj {
 export function validateRule(r: RpRule, others: RpRule[]): string[] {
   const errs: string[] = [];
   const id = r.id.trim();
-  if (!id) errs.push('규칙 이름(ID)을 입력하세요.');
-  else if (id.length > 255) errs.push('규칙 이름은 255자 이하여야 합니다.');
-  else if (others.some((o) => o.id === id)) errs.push(`같은 이름의 규칙이 이미 있습니다: ${id}`);
-  if (r.priority === '' || !Number.isInteger(r.priority) || r.priority < 0) errs.push('우선순위를 0 이상 정수로 입력하세요.');
+  if (!id) errs.push(t('규칙 이름(ID)을 입력하세요.'));
+  else if (id.length > 255) errs.push(t('규칙 이름은 255자 이하여야 합니다.'));
+  else if (others.some((o) => o.id === id)) errs.push(t('같은 이름의 규칙이 이미 있습니다: {id}', { id }));
+  if (r.priority === '' || !Number.isInteger(r.priority) || r.priority < 0) errs.push(t('우선순위를 0 이상 정수로 입력하세요.'));
   else if (others.some((o) => o.priority === r.priority))
-    errs.push(`우선순위 ${r.priority}을(를) 다른 규칙이 이미 쓰고 있습니다. 규칙마다 달라야 합니다.`);
-  const keys = r.tags.map((t) => t.key.trim());
-  if (keys.some((k) => !k)) errs.push('태그 키가 비어 있습니다.');
-  if (new Set(keys).size !== keys.length) errs.push('태그 키가 중복됩니다.');
-  if (!r.targetBucket.trim()) errs.push('대상 버킷을 입력하세요.');
+    errs.push(t('우선순위 {priority}을(를) 다른 규칙이 이미 쓰고 있습니다. 규칙마다 달라야 합니다.', { priority: r.priority }));
+  const keys = r.tags.map((it) => it.key.trim());
+  if (keys.some((k) => !k)) errs.push(t('태그 키가 비어 있습니다.'));
+  if (new Set(keys).size !== keys.length) errs.push(t('태그 키가 중복됩니다.'));
+  if (!r.targetBucket.trim()) errs.push(t('대상 버킷을 입력하세요.'));
   return errs;
 }
 
 export function scopeText(r: RpRule): string {
-  return r.prefix || r.tags.length ? '필터링됨' : '전체 버킷';
+  return r.prefix || r.tags.length ? t('필터링됨') : t('전체 버킷');
 }

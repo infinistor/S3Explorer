@@ -21,6 +21,7 @@ import { IconCheck, IconCopy, IconPlus, IconTrash } from '@tabler/icons-react';
 import { ObjectService, type Metadata, type Tag } from '../../api';
 import { errorMessage, isCancelError } from '../../lib/errors';
 import { formatDate } from '../../lib/format';
+import { t, tk } from '../../i18n';
 
 export interface ObjectRef {
   profileId: string;
@@ -68,11 +69,11 @@ export function KVEditor({
           <TextInput
             style={{ flex: 1 }}
             size="xs"
-            placeholder="값"
+            placeholder={t('값')}
             value={r.value}
             onChange={(e) => set(i, { value: e.currentTarget.value })}
           />
-          <ActionIcon variant="subtle" color="gray" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="행 삭제">
+          <ActionIcon variant="subtle" color="gray" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={t('행 삭제')}>
             <IconTrash size={14} />
           </ActionIcon>
         </Group>
@@ -85,11 +86,11 @@ export function KVEditor({
           disabled={max !== undefined && rows.length >= max}
           onClick={() => onChange([...rows, { key: '', value: '' }])}
         >
-          추가
+          {t('추가')}
         </Button>
         {max !== undefined && (
           <Text size="xs" c="dimmed">
-            최대 {max}개
+            {t('최대 {count}개', { count: max })}
           </Text>
         )}
       </Group>
@@ -154,7 +155,7 @@ export function MetadataModal({
       const userMetadata: Record<string, string> = {};
       for (const r of rows) if (r.key.trim()) userMetadata[r.key.trim()] = r.value;
       await ObjectService.UpdateMetadata(target.profileId, target.bucket, target.key, { ...md, userMetadata });
-      notifications.show({ color: 'green', message: '메타데이터를 저장했습니다' });
+      notifications.show({ color: 'green', message: t('메타데이터를 저장했습니다') });
       onSaved?.();
       onClose();
     } catch (err) {
@@ -165,7 +166,7 @@ export function MetadataModal({
   };
 
   return (
-    <Modal opened onClose={onClose} title={<Text fw={600}>메타데이터 편집 · {baseName(target.key)}</Text>} size="lg">
+    <Modal opened onClose={onClose} title={<Text fw={600}>{t('메타데이터 편집 · {name}', { name: baseName(target.key) })}</Text>} size="lg">
       {!md && !error && <Loader size="sm" />}
       {md && (
         <Stack gap="xs">
@@ -174,7 +175,7 @@ export function MetadataModal({
             {field('cacheControl', 'Cache-Control', 'max-age=3600')}
           </Group>
           <Group grow>
-            {field('contentDisposition', 'Content-Disposition', 'inline 또는 attachment')}
+            {field('contentDisposition', 'Content-Disposition', t('inline 또는 attachment'))}
             {field('contentEncoding', 'Content-Encoding', 'gzip')}
           </Group>
           <Group grow>
@@ -182,14 +183,21 @@ export function MetadataModal({
             {field('expires', 'Expires', 'Mon, 02 Jan 2006 15:04:05 GMT')}
           </Group>
           <Text size="sm" fw={500} mt={4}>
-            사용자 메타데이터
+            {t('사용자 메타데이터')}
           </Text>
-          <KVEditor rows={rows} onChange={setRows} keyLabel="키 (영문·숫자·-_.)" keyPrefix="x-amz-meta-" />
-          {badKey && <Text size="xs" c="red">키 "{badKey.key}"에는 영문·숫자·-_. 만 쓸 수 있습니다</Text>}
-          {dupKey && <Text size="xs" c="red">키 "{dupKey.key}"가 중복됩니다 (대소문자 구분 없음)</Text>}
+          <KVEditor rows={rows} onChange={setRows} keyLabel={t('키 (영문·숫자·-_.)')} keyPrefix="x-amz-meta-" />
+          {badKey && (
+            <Text size="xs" c="red">
+              {t('키 "{key}"에는 영문·숫자·-_. 만 쓸 수 있습니다', { key: badKey.key })}
+            </Text>
+          )}
+          {dupKey && (
+            <Text size="xs" c="red">
+              {t('키 "{key}"가 중복됩니다 (대소문자 구분 없음)', { key: dupKey.key })}
+            </Text>
+          )}
           <Text size="xs" c="dimmed">
-            S3는 속성만 따로 바꿀 수 없어 객체를 자기 자신으로 복사합니다. 수정일이 바뀌고, 버전 관리가 켜진 버킷에서는 새 버전이
-            생깁니다.
+            {t('S3는 속성만 따로 바꿀 수 없어 객체를 자기 자신으로 복사합니다. 수정일이 바뀌고, 버전 관리가 켜진 버킷에서는 새 버전이 생깁니다.')}
           </Text>
         </Stack>
       )}
@@ -200,10 +208,10 @@ export function MetadataModal({
       )}
       <Group justify="flex-end" gap="xs" mt="md">
         <Button variant="subtle" onClick={onClose}>
-          취소
+          {t('취소')}
         </Button>
         <Button onClick={save} loading={busy} disabled={!md || !!badKey || !!dupKey}>
-          저장
+          {t('저장')}
         </Button>
       </Group>
     </Modal>
@@ -230,7 +238,7 @@ export function TagsModal({
     if (!target) return;
     const call = ObjectService.GetTags(target.profileId, target.bucket, target.key);
     call
-      .then((tags) => setRows((tags ?? []).map((t) => ({ key: t.key, value: t.value }))))
+      .then((tags) => setRows((tags ?? []).map((tg) => ({ key: tg.key, value: tg.value }))))
       .catch((err) => {
         if (!isCancelError(err)) setError(errorMessage(err));
       });
@@ -249,7 +257,7 @@ export function TagsModal({
     try {
       const tags: Tag[] = rows.filter((r) => r.key.trim()).map((r) => ({ key: r.key.trim(), value: r.value }));
       await ObjectService.PutTags(target.profileId, target.bucket, target.key, tags);
-      notifications.show({ color: 'green', message: '태그를 저장했습니다' });
+      notifications.show({ color: 'green', message: t('태그를 저장했습니다') });
       onSaved?.();
       onClose();
     } catch (err) {
@@ -260,12 +268,12 @@ export function TagsModal({
   };
 
   return (
-    <Modal opened onClose={onClose} title={<Text fw={600}>태그 편집 · {baseName(target.key)}</Text>} size="lg">
+    <Modal opened onClose={onClose} title={<Text fw={600}>{t('태그 편집 · {name}', { name: baseName(target.key) })}</Text>} size="lg">
       {rows === null && !error && <Loader size="sm" />}
-      {rows && <KVEditor rows={rows} onChange={setRows} keyLabel="키" max={10} />}
+      {rows && <KVEditor rows={rows} onChange={setRows} keyLabel={t('키')} max={10} />}
       {dup && (
         <Text size="xs" c="red" mt={4}>
-          키 "{dup.key}"가 중복됩니다
+          {t('키 "{key}"가 중복됩니다', { key: dup.key })}
         </Text>
       )}
       {error && (
@@ -275,10 +283,10 @@ export function TagsModal({
       )}
       <Group justify="flex-end" gap="xs" mt="md">
         <Button variant="subtle" onClick={onClose}>
-          취소
+          {t('취소')}
         </Button>
         <Button onClick={save} loading={busy} disabled={!rows || !!dup}>
-          저장
+          {t('저장')}
         </Button>
       </Group>
     </Modal>
@@ -286,10 +294,10 @@ export function TagsModal({
 }
 
 const EXPIRY: { value: string; label: string; seconds: number }[] = [
-  { value: '15m', label: '15분', seconds: 15 * 60 },
-  { value: '1h', label: '1시간', seconds: 3600 },
-  { value: '1d', label: '1일', seconds: 86400 },
-  { value: '7d', label: '7일 (최대)', seconds: 7 * 86400 },
+  { value: '15m', label: tk('15분'), seconds: 15 * 60 },
+  { value: '1h', label: tk('1시간'), seconds: 3600 },
+  { value: '1d', label: tk('1일'), seconds: 86400 },
+  { value: '7d', label: tk('7일 (최대)'), seconds: 7 * 86400 },
 ];
 
 // Presigned URL 만들기
@@ -324,33 +332,36 @@ export function PresignModal({ target, onClose }: { target: ObjectRef | null; on
   };
 
   return (
-    <Modal opened onClose={onClose} title={<Text fw={600}>공유 URL 만들기 · {baseName(target.key)}</Text>} size="lg">
+    <Modal opened onClose={onClose} title={<Text fw={600}>{t('공유 URL 만들기 · {name}', { name: baseName(target.key) })}</Text>} size="lg">
       <Stack gap="sm">
         <div>
           <Text size="sm" fw={500} mb={4}>
-            유효 기간
+            {t('유효 기간')}
           </Text>
-          <SegmentedControl fullWidth value={expiry} onChange={setExpiry} data={EXPIRY.map(({ value, label }) => ({ value, label }))} />
+          <SegmentedControl fullWidth value={expiry} onChange={setExpiry} data={EXPIRY.map(({ value, label }) => ({ value, label: t(label) }))} />
         </div>
         <Checkbox
-          label="브라우저에서 열지 않고 바로 내려받게 하기 (Content-Disposition: attachment)"
+          label={t('브라우저에서 열지 않고 바로 내려받게 하기 (Content-Disposition: attachment)')}
           checked={attachment}
           onChange={(e) => setAttachment(e.currentTarget.checked)}
         />
         <Group justify="flex-end">
           <Button onClick={generate} loading={busy}>
-            URL 만들기
+            {t('URL 만들기')}
           </Button>
         </Group>
         {url && (
           <Stack gap={4}>
             <Group justify="space-between">
               <Text size="sm" fw={500}>
-                URL <Text span size="xs" c="dimmed">({expiresAt}까지 유효)</Text>
+                URL{' '}
+                <Text span size="xs" c="dimmed">
+                  {t('({time}까지 유효)', { time: expiresAt })}
+                </Text>
               </Text>
               <CopyButton value={url} timeout={1500}>
                 {({ copied, copy }) => (
-                  <Tooltip label={copied ? '복사됨' : '클립보드에 복사'}>
+                  <Tooltip label={copied ? t('복사됨') : t('클립보드에 복사')}>
                     <Button
                       size="compact-sm"
                       variant="light"
@@ -358,7 +369,7 @@ export function PresignModal({ target, onClose }: { target: ObjectRef | null; on
                       leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
                       onClick={copy}
                     >
-                      {copied ? '복사됨' : '복사'}
+                      {copied ? t('복사됨') : t('복사')}
                     </Button>
                   </Tooltip>
                 )}
@@ -366,8 +377,7 @@ export function PresignModal({ target, onClose }: { target: ObjectRef | null; on
             </Group>
             <Textarea value={url} readOnly autosize minRows={2} maxRows={5} styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', fontSize: 12 } }} />
             <Text size="xs" c="dimmed">
-              이 URL을 가진 사람은 누구나 만료 전까지 객체를 내려받을 수 있습니다. 연결의 자격 증명이 임시 자격 증명이면 그 만료 시각에 URL도
-              함께 만료됩니다.
+              {t('이 URL을 가진 사람은 누구나 만료 전까지 객체를 내려받을 수 있습니다. 연결의 자격 증명이 임시 자격 증명이면 그 만료 시각에 URL도 함께 만료됩니다.')}
             </Text>
           </Stack>
         )}

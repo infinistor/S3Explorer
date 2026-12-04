@@ -2,12 +2,12 @@ package objects
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"s3-explorer/internal/i18n"
 )
 
 // 버킷 정보 화면에서 입력 창으로 편집하는 설정 (태그·퍼블릭 액세스 차단·기본 암호화·객체 잠금).
@@ -15,7 +15,7 @@ import (
 
 // PutBucketTags는 버킷 태그를 통째로 바꾼다. 빈 목록이면 태그를 모두 지운다.
 func PutBucketTags(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket string, tags []Tag) error {
-	set, err := toTagSet(tags, 50, "버킷당")
+	set, err := toTagSet(tags, 50, i18n.T("버킷당"))
 	if err != nil {
 		return err
 	}
@@ -66,7 +66,7 @@ func PutBucketEncryption(ctx context.Context, c *s3.Client, opt func(*s3.Options
 	switch types.ServerSideEncryption(r.Algorithm) {
 	case types.ServerSideEncryptionAes256:
 		if r.KMSKeyID != "" {
-			return errors.New("SSE-S3(AES256)에는 KMS 키를 지정할 수 없습니다")
+			return i18n.New("SSE-S3(AES256)에는 KMS 키를 지정할 수 없습니다")
 		}
 	case types.ServerSideEncryptionAwsKms, types.ServerSideEncryptionAwsKmsDsse:
 		if r.KMSKeyID != "" {
@@ -74,7 +74,7 @@ func PutBucketEncryption(ctx context.Context, c *s3.Client, opt func(*s3.Options
 		}
 		rule.BucketKeyEnabled = aws.Bool(r.BucketKeyEnabled)
 	default:
-		return fmt.Errorf("알 수 없는 암호화 방식: %s", r.Algorithm)
+		return i18n.Errorf("알 수 없는 암호화 방식: %s", r.Algorithm)
 	}
 	_, err := c.PutBucketEncryption(ctx, &s3.PutBucketEncryptionInput{
 		Bucket:                            aws.String(bucket),
@@ -98,7 +98,7 @@ func PutObjectLock(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 	case "":
 	case types.ObjectLockRetentionModeGovernance, types.ObjectLockRetentionModeCompliance:
 		if (s.Days > 0) == (s.Years > 0) {
-			return errors.New("기본 보존 기간은 일 또는 년 중 하나만 1 이상으로 지정하세요")
+			return i18n.New("기본 보존 기간은 일 또는 년 중 하나만 1 이상으로 지정하세요")
 		}
 		dr := &types.DefaultRetention{Mode: types.ObjectLockRetentionMode(s.Mode)}
 		if s.Days > 0 {
@@ -108,7 +108,7 @@ func PutObjectLock(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 		}
 		cfg.Rule = &types.ObjectLockRule{DefaultRetention: dr}
 	default:
-		return fmt.Errorf("알 수 없는 보존 모드: %s", s.Mode)
+		return i18n.Errorf("알 수 없는 보존 모드: %s", s.Mode)
 	}
 	_, err := c.PutObjectLockConfiguration(ctx, &s3.PutObjectLockConfigurationInput{Bucket: aws.String(bucket), ObjectLockConfiguration: cfg}, opt)
 	return err

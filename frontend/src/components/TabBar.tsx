@@ -5,19 +5,20 @@ import { IconBucket, IconFolder, IconPlus, IconServer, IconX } from '@tabler/ico
 import type { ProfileView } from '../api';
 import { useAppStore, type Location } from '../stores/app';
 import classes from './TabBar.module.css';
+import { t } from '../i18n';
 
 function tabTitle(loc: Location | null, profiles: ProfileView[]): string {
-  if (!loc) return '새 탭';
-  if (!loc.bucket) return profiles.find((p) => p.id === loc.profileId)?.name ?? '버킷 목록';
+  if (!loc) return t('새 탭');
+  if (!loc.bucket) return profiles.find((p) => p.id === loc.profileId)?.name ?? t('버킷 목록');
   if (!loc.prefix) return loc.bucket;
   const parts = loc.prefix.split('/').filter(Boolean);
   return parts[parts.length - 1] ?? loc.bucket;
 }
 
 function tabPath(loc: Location | null, profiles: ProfileView[]): string {
-  if (!loc) return '위치를 선택하지 않음';
+  if (!loc) return t('위치를 선택하지 않음');
   const profile = profiles.find((p) => p.id === loc.profileId)?.name ?? '';
-  return loc.bucket ? `${profile} / ${loc.bucket}/${loc.prefix}` : `${profile} / 버킷 목록`;
+  return loc.bucket ? `${profile} / ${loc.bucket}/${loc.prefix}` : `${profile} / ${t('버킷 목록')}`;
 }
 
 /** 탐색 탭 목록. Ctrl+T 새 탭, Ctrl+W 닫기, Ctrl+Tab·Ctrl+Shift+Tab 이동 */
@@ -43,20 +44,20 @@ export function TabBar() {
     <Group gap={0} wrap="nowrap" className={classes.bar}>
       <ScrollArea type="never" style={{ flex: 1, minWidth: 0 }}>
         <Group gap={2} wrap="nowrap">
-          {tabs.map((t) => {
-            const active = t.id === activeTab;
-            const loc = active ? location : t.location; // 현재 탭은 탭 목록보다 최신 값을 쓴다
+          {tabs.map((tab) => {
+            const active = tab.id === activeTab;
+            const loc = active ? location : tab.location; // 현재 탭은 탭 목록보다 최신 값을 쓴다
             const Icon = !loc ? IconPlus : !loc.bucket ? IconServer : loc.prefix ? IconFolder : IconBucket;
             return (
-              <Tooltip key={t.id} label={tabPath(loc, profiles)} openDelay={500}>
+              <Tooltip key={tab.id} label={tabPath(loc, profiles)} openDelay={500}>
                 <UnstyledButton
                   className={classes.tab}
                   data-active={active || undefined}
-                  onClick={() => switchTab(t.id)}
+                  onClick={() => switchTab(tab.id)}
                   onAuxClick={(e) => {
-                    if (e.button === 1 && canClose) closeTab(t.id); // 가운데 버튼으로 닫기
+                    if (e.button === 1 && canClose) closeTab(tab.id); // 가운데 버튼으로 닫기
                   }}
-                  aria-label={`탭: ${tabTitle(loc, profiles)}`}
+                  aria-label={t('탭: {title}', { title: tabTitle(loc, profiles) })}
                 >
                   <Icon size={14} className={classes.icon} />
                   <Text size="xs" truncate className={classes.title}>
@@ -69,10 +70,10 @@ export function TabBar() {
                       variant="subtle"
                       color="gray"
                       className={classes.close}
-                      aria-label="탭 닫기"
+                      aria-label={t('탭 닫기')}
                       onClick={(e) => {
                         e.stopPropagation();
-                        closeTab(t.id);
+                        closeTab(tab.id);
                       }}
                     >
                       <IconX size={12} />
@@ -84,8 +85,8 @@ export function TabBar() {
           })}
         </Group>
       </ScrollArea>
-      <Tooltip label="새 탭 (Ctrl+T)">
-        <ActionIcon variant="subtle" color="gray" size="sm" ml={4} aria-label="새 탭" onClick={() => newTab()}>
+      <Tooltip label={t('새 탭 (Ctrl+T)')}>
+        <ActionIcon variant="subtle" color="gray" size="sm" ml={4} aria-label={t('새 탭')} onClick={() => newTab()}>
           <IconPlus size={14} />
         </ActionIcon>
       </Tooltip>

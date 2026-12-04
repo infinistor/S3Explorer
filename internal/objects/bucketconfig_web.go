@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
+
+	"s3-explorer/internal/i18n"
 )
 
 // 정적 웹 사이트 호스팅·이벤트 알림 설정 (JSON 편집, 형식은 AWS CLI 출력과 같음)
@@ -107,24 +108,24 @@ func validateWebsite(doc *websiteDocument) error {
 		case "", types.ProtocolHttp, types.ProtocolHttps:
 			return nil
 		}
-		return fmt.Errorf(`%s의 Protocol은 "http" 또는 "https"여야 합니다`, where)
+		return i18n.Errorf("%s의 Protocol은 \"http\" 또는 \"https\"여야 합니다", where)
 	}
 	if r := doc.RedirectAllRequestsTo; r != nil {
 		if doc.IndexDocument != nil || doc.ErrorDocument != nil || len(doc.RoutingRules) > 0 {
-			return errors.New("RedirectAllRequestsTo(모든 요청 리디렉션)는 IndexDocument·ErrorDocument·RoutingRules와 함께 쓸 수 없습니다")
+			return i18n.New("RedirectAllRequestsTo(모든 요청 리디렉션)는 IndexDocument·ErrorDocument·RoutingRules와 함께 쓸 수 없습니다")
 		}
 		r.HostName = aws.String(strings.TrimSpace(aws.ToString(r.HostName)))
 		if aws.ToString(r.HostName) == "" {
-			return errors.New("RedirectAllRequestsTo.HostName(리디렉션할 호스트 이름)이 필요합니다")
+			return i18n.New("RedirectAllRequestsTo.HostName(리디렉션할 호스트 이름)이 필요합니다")
 		}
 		return validProtocol(r.Protocol, "RedirectAllRequestsTo")
 	}
 	if doc.IndexDocument == nil || strings.TrimSpace(aws.ToString(doc.IndexDocument.Suffix)) == "" {
-		return errors.New("IndexDocument.Suffix(인덱스 문서, 예: index.html)가 필요합니다")
+		return i18n.New("IndexDocument.Suffix(인덱스 문서, 예: index.html)가 필요합니다")
 	}
 	suffix := strings.TrimSpace(aws.ToString(doc.IndexDocument.Suffix))
 	if strings.Contains(suffix, "/") {
-		return errors.New("인덱스 문서 이름에는 / 를 쓸 수 없습니다 (예: index.html)")
+		return i18n.New("인덱스 문서 이름에는 / 를 쓸 수 없습니다 (예: index.html)")
 	}
 	doc.IndexDocument.Suffix = aws.String(suffix)
 	if e := doc.ErrorDocument; e != nil {
@@ -135,13 +136,13 @@ func validateWebsite(doc *websiteDocument) error {
 	}
 	for i, r := range doc.RoutingRules {
 		if r.Redirect == nil {
-			return fmt.Errorf("%d번째 라우팅 규칙에 Redirect가 없습니다", i+1)
+			return i18n.Errorf("%d번째 라우팅 규칙에 Redirect가 없습니다", i+1)
 		}
-		if err := validProtocol(r.Redirect.Protocol, fmt.Sprintf("%d번째 라우팅 규칙", i+1)); err != nil {
+		if err := validProtocol(r.Redirect.Protocol, i18n.Sprintf("%d번째 라우팅 규칙", i+1)); err != nil {
 			return err
 		}
 		if r.Redirect.ReplaceKeyWith != nil && r.Redirect.ReplaceKeyPrefixWith != nil {
-			return fmt.Errorf("%d번째 라우팅 규칙: ReplaceKeyWith와 ReplaceKeyPrefixWith는 함께 쓸 수 없습니다", i+1)
+			return i18n.Errorf("%d번째 라우팅 규칙: ReplaceKeyWith와 ReplaceKeyPrefixWith는 함께 쓸 수 없습니다", i+1)
 		}
 	}
 	return nil
@@ -200,9 +201,7 @@ func describeNotificationError(err error) error {
 	var apiErr smithy.APIError
 	if err != nil && errors.As(err, &apiErr) && apiErr.ErrorCode() == "InvalidArgument" &&
 		strings.Contains(apiErr.ErrorMessage(), "Unable to validate the following destination") {
-		return errors.New("알림 대상을 확인하지 못해 저장하지 않았습니다. " +
-			"ARN의 SNS 주제·SQS 대기열·Lambda 함수가 실제로 있는지, 버킷과 같은 리전인지, " +
-			"대상의 정책(액세스 정책 또는 리소스 기반 정책)이 이 버킷에서 s3.amazonaws.com의 전송을 허용하는지 확인하세요 (InvalidArgument)")
+		return i18n.New("알림 대상을 확인하지 못해 저장하지 않았습니다. ARN의 SNS 주제·SQS 대기열·Lambda 함수가 실제로 있는지, 버킷과 같은 리전인지, 대상의 정책(액세스 정책 또는 리소스 기반 정책)이 이 버킷에서 s3.amazonaws.com의 전송을 허용하는지 확인하세요 (InvalidArgument)")
 	}
 	return err
 }
@@ -210,16 +209,16 @@ func describeNotificationError(err error) error {
 // validateNotification은 알림 대상마다 ARN·이벤트·필터를 검사한다.
 func validateNotification(doc *notificationDocument) error {
 	check := func(kind string, i int, arn *string, events []types.Event, f *types.NotificationConfigurationFilter) error {
-		where := fmt.Sprintf("%s %d번째 설정", kind, i+1)
+		where := i18n.Sprintf("%s %d번째 설정", kind, i+1)
 		if !strings.HasPrefix(strings.TrimSpace(aws.ToString(arn)), "arn:") {
-			return fmt.Errorf("%s: 대상 ARN이 없거나 arn: 으로 시작하지 않습니다", where)
+			return i18n.Errorf("%s: 대상 ARN이 없거나 arn: 으로 시작하지 않습니다", where)
 		}
 		if len(events) == 0 {
-			return fmt.Errorf("%s: Events(알림을 보낼 이벤트)가 하나도 없습니다", where)
+			return i18n.Errorf("%s: Events(알림을 보낼 이벤트)가 하나도 없습니다", where)
 		}
 		for _, e := range events {
 			if !strings.HasPrefix(string(e), "s3:") {
-				return fmt.Errorf("%s: 이벤트 이름은 s3: 로 시작해야 합니다 (%s)", where, e)
+				return i18n.Errorf("%s: 이벤트 이름은 s3: 로 시작해야 합니다 (%s)", where, e)
 			}
 		}
 		if f != nil && f.Key != nil {
@@ -227,10 +226,10 @@ func validateNotification(doc *notificationDocument) error {
 			for _, r := range f.Key.FilterRules {
 				name := strings.ToLower(string(r.Name))
 				if name != "prefix" && name != "suffix" {
-					return fmt.Errorf(`%s: 필터 이름은 "prefix" 또는 "suffix"여야 합니다 (%s)`, where, r.Name)
+					return i18n.Errorf("%s: 필터 이름은 \"prefix\" 또는 \"suffix\"여야 합니다 (%s)", where, r.Name)
 				}
 				if seen[name] {
-					return fmt.Errorf("%s: %s 필터가 두 번 있습니다", where, name)
+					return i18n.Errorf("%s: %s 필터가 두 번 있습니다", where, name)
 				}
 				seen[name] = true
 			}
@@ -238,17 +237,17 @@ func validateNotification(doc *notificationDocument) error {
 		return nil
 	}
 	for i, t := range doc.TopicConfigurations {
-		if err := check("SNS 주제", i, t.TopicArn, t.Events, t.Filter); err != nil {
+		if err := check(i18n.T("SNS 주제"), i, t.TopicArn, t.Events, t.Filter); err != nil {
 			return err
 		}
 	}
 	for i, q := range doc.QueueConfigurations {
-		if err := check("SQS 대기열", i, q.QueueArn, q.Events, q.Filter); err != nil {
+		if err := check(i18n.T("SQS 대기열"), i, q.QueueArn, q.Events, q.Filter); err != nil {
 			return err
 		}
 	}
 	for i, l := range doc.LambdaFunctionConfigurations {
-		if err := check("Lambda 함수", i, l.LambdaFunctionArn, l.Events, l.Filter); err != nil {
+		if err := check(i18n.T("Lambda 함수"), i, l.LambdaFunctionArn, l.Events, l.Filter); err != nil {
 			return err
 		}
 	}

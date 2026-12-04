@@ -3,11 +3,12 @@ package settings
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
+
+	"s3-explorer/internal/i18n"
 )
 
 // Conflict는 대상에 같은 이름이 이미 있을 때의 처리 방식이다.
@@ -46,7 +47,18 @@ type Settings struct {
 	DetailPosition  DetailPosition `json:"detailPosition"`  // 상세 정보 패널 위치
 	PreviewMode     PreviewMode    `json:"previewMode"`     // 미리보기 방식
 	PreviewLimitMiB int            `json:"previewLimitMiB"` // 이미지·PDF를 바로 받을 최대 크기(MiB)
+
+	Language Language `json:"language"` // 화면 언어. 비어 있으면 시스템 언어를 따른다
 }
+
+// Language는 화면 언어 설정이다.
+type Language string
+
+const (
+	LanguageSystem  Language = ""   // 시스템 언어(한국어가 아니면 영어)
+	LanguageKorean  Language = "ko" // 한국어
+	LanguageEnglish Language = "en" // 영어
+)
 
 // 범위 제한
 const (
@@ -100,6 +112,11 @@ func (s *Settings) Normalize() {
 		s.PreviewMode = d.PreviewMode
 	}
 	s.PreviewLimitMiB = clamp(s.PreviewLimitMiB, MinPreviewLimitMiB, MaxPreviewLimitMiB, d.PreviewLimitMiB)
+	switch s.Language {
+	case LanguageSystem, LanguageKorean, LanguageEnglish:
+	default:
+		s.Language = LanguageSystem
+	}
 }
 
 // PartSize는 파트 크기를 바이트로 반환한다.
@@ -153,15 +170,15 @@ func (s *Store) Save(v Settings) (Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-		return Settings{}, fmt.Errorf("설정 디렉터리 생성 실패: %w", err)
+		return Settings{}, i18n.Errorf("설정 디렉터리 생성 실패: %w", err)
 	}
 	tmp := s.path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return Settings{}, fmt.Errorf("설정 저장 실패: %w", err)
+		return Settings{}, i18n.Errorf("설정 저장 실패: %w", err)
 	}
 	if err := os.Rename(tmp, s.path); err != nil {
 		_ = os.Remove(tmp)
-		return Settings{}, fmt.Errorf("설정 저장 실패: %w", err)
+		return Settings{}, i18n.Errorf("설정 저장 실패: %w", err)
 	}
 	s.cur = v
 	return v, nil
@@ -175,7 +192,7 @@ func (s *Store) Update(fn func(*Settings)) (Settings, error) {
 }
 
 // ErrInvalidConflict는 알 수 없는 충돌 처리 방식이다.
-var ErrInvalidConflict = errors.New("알 수 없는 충돌 처리 방식")
+var ErrInvalidConflict = i18n.Lazy("알 수 없는 충돌 처리 방식")
 
 // ValidConflict는 충돌 처리 방식 값을 검사한다.
 func ValidConflict(c Conflict) error {

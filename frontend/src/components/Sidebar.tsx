@@ -20,6 +20,7 @@ import { Kind, ProfileService, type Folder, type ProfileView } from '../api';
 import { errorMessage } from '../lib/errors';
 import { useAppStore } from '../stores/app';
 import { NameModal, type NamePrompt } from './dialogs/NameModal';
+import { t, tc } from '../i18n';
 
 interface Props {
   onCreate: (folder?: string) => void;
@@ -65,8 +66,8 @@ function sameLayout(f1: Folder[], p1: ProfileView[], f2: Folder[], p2: ProfileVi
 
 function folderNameError(v: string, folders: Folder[], except = ''): string | null {
   const name = v.trim();
-  if (!name) return '폴더 이름을 입력하세요';
-  if (name !== except && folders.some((f) => f.name === name)) return '같은 이름의 폴더가 이미 있습니다';
+  if (!name) return t('폴더 이름을 입력하세요');
+  if (name !== except && folders.some((f) => f.name === name)) return t('같은 이름의 폴더가 이미 있습니다');
   return null;
 }
 
@@ -88,7 +89,7 @@ export function Sidebar({ onCreate, onEdit }: Props) {
     try {
       await s.setLayout(nf, np);
     } catch (err) {
-      notifications.show({ color: 'red', title: '연결 목록을 바꾸지 못했습니다', message: errorMessage(err) });
+      notifications.show({ color: 'red', title: t('연결 목록을 바꾸지 못했습니다'), message: errorMessage(err) });
     }
   };
 
@@ -122,10 +123,10 @@ export function Sidebar({ onCreate, onEdit }: Props) {
       if (!moving) return;
       const rest = ps.filter((p) => p.id !== item.id);
       if (target.kind === 'profile') {
-        const t = rest.findIndex((p) => p.id === target.id);
-        if (t < 0) return;
-        const at = t + (target.after ? 1 : 0);
-        void apply(fs, [...rest.slice(0, at), { ...moving, folder: rest[t].folder }, ...rest.slice(at)]);
+        const ti = rest.findIndex((p) => p.id === target.id);
+        if (ti < 0) return;
+        const at = ti + (target.after ? 1 : 0);
+        void apply(fs, [...rest.slice(0, at), { ...moving, folder: rest[ti].folder }, ...rest.slice(at)]);
       } else if (target.kind === 'into') {
         void apply(fs, [...rest, { ...moving, folder: target.name }]);
       } else if (target.kind === 'end') {
@@ -188,10 +189,10 @@ export function Sidebar({ onCreate, onEdit }: Props) {
 
   const newFolder = () =>
     setPrompt({
-      title: '새 폴더',
-      label: '폴더 이름',
-      placeholder: '예: 운영',
-      confirmLabel: '만들기',
+      title: t('새 폴더'),
+      label: t('폴더 이름'),
+      placeholder: t('예: 운영'),
+      confirmLabel: t('만들기'),
       validate: (v) => folderNameError(v, useAppStore.getState().folders),
       onSubmit: async (v) => {
         const s = useAppStore.getState();
@@ -201,10 +202,10 @@ export function Sidebar({ onCreate, onEdit }: Props) {
 
   const renameFolder = (name: string) =>
     setPrompt({
-      title: '폴더 이름 바꾸기',
-      label: '폴더 이름',
+      title: t('폴더 이름 바꾸기'),
+      label: t('폴더 이름'),
       initial: name,
-      confirmLabel: '바꾸기',
+      confirmLabel: t('바꾸기'),
       validate: (v) => folderNameError(v, useAppStore.getState().folders, name),
       onSubmit: async (v) => {
         const next = v.trim();
@@ -230,13 +231,13 @@ export function Sidebar({ onCreate, onEdit }: Props) {
     };
     if (count === 0) return doDelete();
     modals.openConfirmModal({
-      title: '폴더 삭제',
+      title: t('폴더 삭제'),
       children: (
         <Text size="sm">
-          "{name}" 폴더를 삭제합니다. 안에 있는 연결 {count}개는 지워지지 않고 폴더 밖으로 옮겨집니다.
+          {t('"{name}" 폴더를 삭제합니다. 안에 있는 연결 {count}개는 지워지지 않고 폴더 밖으로 옮겨집니다.', { name, count })}
         </Text>
       ),
-      labels: { confirm: '삭제', cancel: '취소' },
+      labels: { confirm: t('삭제'), cancel: t('취소') },
       confirmProps: { color: 'red' },
       onConfirm: doDelete,
     });
@@ -257,9 +258,9 @@ export function Sidebar({ onCreate, onEdit }: Props) {
     void apply(s.folders, [...s.profiles.filter((p) => p.id !== id), { ...moving, folder }]);
   };
 
-  const t = drag?.target;
+  const dt = drag?.target;
   const profileIndicator = (id: string): CSSProperties | undefined =>
-    t?.kind === 'profile' && t.id === id ? (t.after ? lineAfter : lineBefore) : undefined;
+    dt?.kind === 'profile' && dt.id === id ? (dt.after ? lineAfter : lineBefore) : undefined;
 
   const renderProfile = (p: ProfileView) => (
     <ProfileNode
@@ -278,16 +279,16 @@ export function Sidebar({ onCreate, onEdit }: Props) {
     <Stack gap="xs" h="100%">
       <Group justify="space-between" px={4} wrap="nowrap">
         <Text size="sm" fw={600}>
-          연결
+          {tc('list', '연결')}
         </Text>
         <Group gap={4} wrap="nowrap">
-          <Tooltip label="새 폴더">
-            <ActionIcon variant="subtle" color="gray" aria-label="새 폴더" onClick={newFolder}>
+          <Tooltip label={t('새 폴더')}>
+            <ActionIcon variant="subtle" color="gray" aria-label={t('새 폴더')} onClick={newFolder}>
               <IconFolderPlus size={18} />
             </ActionIcon>
           </Tooltip>
           <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => onCreate()}>
-            새 연결
+            {t('새 연결')}
           </Button>
         </Group>
       </Group>
@@ -303,7 +304,7 @@ export function Sidebar({ onCreate, onEdit }: Props) {
       >
         {profilesLoaded && profiles.length === 0 && folders.length === 0 && (
           <Text size="sm" c="dimmed" px={4}>
-            등록된 연결이 없습니다. [새 연결]로 추가하세요.
+            {t('등록된 연결이 없습니다. [새 연결]로 추가하세요.')}
           </Text>
         )}
         {folders.map((f) => (
@@ -312,8 +313,8 @@ export function Sidebar({ onCreate, onEdit }: Props) {
             folder={f}
             items={profiles.filter((p) => p.folder === f.name)}
             dragging={drag?.item.kind === 'folder' && drag.item.name === f.name}
-            groupIndicator={t?.kind === 'folder' && t.name === f.name ? (t.after ? lineAfter : lineBefore) : undefined}
-            into={t?.kind === 'into' && t.name === f.name}
+            groupIndicator={dt?.kind === 'folder' && dt.name === f.name ? (dt.after ? lineAfter : lineBefore) : undefined}
+            into={dt?.kind === 'into' && dt.name === f.name}
             onPointerDown={(e) => startDrag(e, { kind: 'folder', name: f.name, label: f.name })}
             onToggle={() => toggleFolder(f.name)}
             onCreate={() => onCreate(f.name)}
@@ -324,7 +325,7 @@ export function Sidebar({ onCreate, onEdit }: Props) {
         ))}
         {loose.map(renderProfile)}
         {/* 폴더 밖 맨 뒤 자리 표시 */}
-        {t?.kind === 'end' && <div style={{ height: 2, background: 'var(--mantine-primary-color-filled)' }} />}
+        {dt?.kind === 'end' && <div style={{ height: 2, background: 'var(--mantine-primary-color-filled)' }} />}
       </ScrollArea>
 
       {drag && (
@@ -407,7 +408,7 @@ function FolderNode({
                   variant="subtle"
                   color="gray"
                   size="sm"
-                  aria-label="폴더 메뉴"
+                  aria-label={t('폴더 메뉴')}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <IconDots size={16} />
@@ -415,14 +416,14 @@ function FolderNode({
               </Menu.Target>
               <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
                 <Menu.Item leftSection={<IconPlus size={14} />} onClick={onCreate}>
-                  이 폴더에 새 연결
+                  {t('이 폴더에 새 연결')}
                 </Menu.Item>
                 <Menu.Item leftSection={<IconEdit size={14} />} onClick={onRename}>
-                  이름 바꾸기
+                  {t('이름 바꾸기')}
                 </Menu.Item>
                 <Menu.Divider />
                 <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={onDelete}>
-                  폴더 삭제
+                  {t('폴더 삭제')}
                 </Menu.Item>
               </Menu.Dropdown>
             </Menu>
@@ -433,7 +434,7 @@ function FolderNode({
           items.map(renderProfile)
         ) : (
           <Text size="xs" c="dimmed" px="sm" py={4}>
-            빈 폴더 · 연결을 끌어다 놓으세요
+            {t('빈 폴더 · 연결을 끌어다 놓으세요')}
           </Text>
         )}
       </NavLink>
@@ -462,13 +463,13 @@ function ProfileNode({ profile, folders, dragging, indicator, onPointerDown, onE
 
   const confirmDelete = () =>
     modals.openConfirmModal({
-      title: '연결 삭제',
+      title: t('연결 삭제'),
       children: (
         <Text size="sm">
-          "{profile.name}" 연결을 삭제합니다. 저장된 Secret Key도 함께 삭제됩니다. S3의 데이터는 삭제되지 않습니다.
+          {t('"{name}" 연결을 삭제합니다. 저장된 Secret Key도 함께 삭제됩니다. S3의 데이터는 삭제되지 않습니다.', { name: profile.name })}
         </Text>
       ),
-      labels: { confirm: '삭제', cancel: '취소' },
+      labels: { confirm: t('삭제'), cancel: t('취소') },
       confirmProps: { color: 'red' },
       onConfirm: async () => {
         try {
@@ -476,7 +477,7 @@ function ProfileNode({ profile, folders, dragging, indicator, onPointerDown, onE
           clearProfile(profile.id);
           await loadProfiles();
         } catch (err) {
-          notifications.show({ color: 'red', title: '삭제 실패', message: errorMessage(err) });
+          notifications.show({ color: 'red', title: t('삭제 실패'), message: errorMessage(err) });
         }
       },
     });
@@ -514,7 +515,7 @@ function ProfileNode({ profile, folders, dragging, indicator, onPointerDown, onE
               variant="subtle"
               color="gray"
               size="sm"
-              aria-label="연결 메뉴"
+              aria-label={t('연결 메뉴')}
               onClick={(e) => e.stopPropagation()}
             >
               <IconDots size={16} />
@@ -522,23 +523,23 @@ function ProfileNode({ profile, folders, dragging, indicator, onPointerDown, onE
           </Menu.Target>
           <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
             <Menu.Item leftSection={<IconEdit size={14} />} onClick={onEdit}>
-              편집
+              {t('편집')}
             </Menu.Item>
             {folders.length > 0 && (
               <Menu.Sub>
                 <Menu.Sub.Target>
-                  <Menu.Sub.Item leftSection={<IconFolderSymlink size={14} />}>폴더로 이동</Menu.Sub.Item>
+                  <Menu.Sub.Item leftSection={<IconFolderSymlink size={14} />}>{t('폴더로 이동')}</Menu.Sub.Item>
                 </Menu.Sub.Target>
                 <Menu.Sub.Dropdown>
                   {folders.map((f) => folderItem(f.name, f.name))}
                   <Menu.Divider />
-                  {folderItem('', '폴더 밖으로')}
+                  {folderItem('', t('폴더 밖으로'))}
                 </Menu.Sub.Dropdown>
               </Menu.Sub>
             )}
             <Menu.Divider />
             <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={confirmDelete}>
-              삭제
+              {t('삭제')}
             </Menu.Item>
           </Menu.Dropdown>
         </Menu>

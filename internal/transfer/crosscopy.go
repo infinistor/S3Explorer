@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/settings"
 )
 
@@ -84,7 +85,7 @@ func fetchRange(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket
 	}
 	defer out.Body.Close()
 	if _, err := io.ReadFull(out.Body, buf); err != nil {
-		return fmt.Errorf("원본을 읽는 중 끊겼습니다: %w", err)
+		return i18n.Errorf("원본을 읽는 중 끊겼습니다: %w", err)
 	}
 	return nil
 }
@@ -99,7 +100,7 @@ func (m *Manager) streamCopyItem(ctx context.Context, it *item, cfg settings.Set
 	}
 	dst, dstOpt, err := m.resolve(ctx, b.dstProfile, b.dstBucket)
 	if err != nil {
-		return false, fmt.Errorf("대상 연결: %w", err)
+		return false, i18n.Errorf("대상 연결: %w", err)
 	}
 
 	key, skip, err := resolveUploadKey(ctx, dst, dstOpt, b.dstBucket, it.key, b.conflict)
@@ -123,7 +124,7 @@ func (m *Manager) streamCopyItem(ctx context.Context, it *item, cfg settings.Set
 	}
 	if b.kind == KindMove {
 		if _, err := src.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(b.Bucket), Key: aws.String(it.src)}, srcOpt); err != nil {
-			return false, fmt.Errorf("복사는 됐지만 원본을 삭제하지 못했습니다: %s", describe(err))
+			return false, i18n.Errorf("복사는 됐지만 원본을 삭제하지 못했습니다: %s", describe(err))
 		}
 	}
 	return false, nil

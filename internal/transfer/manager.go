@@ -2,8 +2,6 @@ package transfer
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"path"
 	"path/filepath"
 	"sort"
@@ -14,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/settings"
 )
 
@@ -327,7 +326,7 @@ func (m *Manager) RetryFailed(id string) error {
 		return errNoBatch
 	}
 	if isActive(b.State) {
-		return errors.New("진행 중인 전송은 다시 시도할 수 없습니다")
+		return i18n.New("진행 중인 전송은 다시 시도할 수 없습니다")
 	}
 	var retry []*item
 	for _, it := range b.items {
@@ -339,7 +338,7 @@ func (m *Manager) RetryFailed(id string) error {
 		}
 	}
 	if len(retry) == 0 {
-		return errors.New("다시 시도할 항목이 없습니다")
+		return i18n.New("다시 시도할 항목이 없습니다")
 	}
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	b.Failed, b.Canceled = 0, 0
@@ -367,7 +366,7 @@ func (m *Manager) Remove(id string) error {
 	for i, b := range m.batches {
 		if b.ID == id {
 			if isActive(b.State) {
-				return errors.New("진행 중인 전송은 목록에서 지울 수 없습니다")
+				return i18n.New("진행 중인 전송은 목록에서 지울 수 없습니다")
 			}
 			m.batches = append(m.batches[:i], m.batches[i+1:]...)
 			m.dirty = true
@@ -527,7 +526,7 @@ func (m *Manager) trimLocked() {
 	}
 }
 
-var errNoBatch = errors.New("전송 항목을 찾을 수 없습니다")
+var errNoBatch = i18n.Lazy("전송 항목을 찾을 수 없습니다")
 
 func now() string { return time.Now().UTC().Format(time.RFC3339) }
 
@@ -547,6 +546,6 @@ func titleFor(names []string) string {
 	case 1:
 		return names[0]
 	default:
-		return fmt.Sprintf("%s 외 %d개", names[0], len(names)-1)
+		return i18n.Sprintf("%s 외 %d개", names[0], len(names)-1)
 	}
 }

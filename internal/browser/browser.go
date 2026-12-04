@@ -13,6 +13,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/feature/s3/manager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/smithy-go"
+
+	"s3-explorer/internal/i18n"
 )
 
 // Delimiter는 폴더처럼 보이게 하는 구분자다.
@@ -256,7 +258,7 @@ func (b *Browser) regionOption(ctx context.Context, bucket string) (func(*s3.Opt
 		if err != nil {
 			var nf manager.BucketNotFound
 			if errors.As(err, &nf) {
-				return nil, &smithy.GenericAPIError{Code: "NoSuchBucket", Message: "버킷을 찾을 수 없습니다"}
+				return nil, &smithy.GenericAPIError{Code: "NoSuchBucket", Message: i18n.T("버킷을 찾을 수 없습니다")}
 			}
 			return nil, err
 		}

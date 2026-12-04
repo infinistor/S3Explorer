@@ -47,6 +47,31 @@ export enum DetailPosition {
 };
 
 /**
+ * Language는 화면 언어 설정이다.
+ */
+export enum Language {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * 시스템 언어(한국어가 아니면 영어)
+     */
+    LanguageSystem = "",
+
+    /**
+     * 한국어
+     */
+    LanguageKorean = "ko",
+
+    /**
+     * 영어
+     */
+    LanguageEnglish = "en",
+};
+
+/**
  * PreviewMode는 상세 정보 패널의 미리보기 방식이다.
  */
 export enum PreviewMode {
@@ -109,4 +134,9 @@ export interface Settings {
      * 이미지·PDF를 바로 받을 최대 크기(MiB)
      */
     "previewLimitMiB": number;
+
+    /**
+     * 화면 언어. 비어 있으면 시스템 언어를 따른다
+     */
+    "language": Language;
 }

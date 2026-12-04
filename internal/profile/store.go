@@ -3,7 +3,6 @@ package profile
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +11,8 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
+
+	"s3-explorer/internal/i18n"
 )
 
 // Folder는 사이드바에서 연결을 묶는 폴더다. 한 단계만 있다.
@@ -64,11 +65,11 @@ func Open(path string, secrets SecretStore) (*Store, error) {
 	case errors.Is(err, os.ErrNotExist):
 		return s, nil
 	case err != nil:
-		return nil, fmt.Errorf("프로필 파일 읽기 실패: %w", err)
+		return nil, i18n.Errorf("프로필 파일 읽기 실패: %w", err)
 	}
 	var f fileFormat
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("프로필 파일 형식 오류(%s): %w", path, err)
+		return nil, i18n.Errorf("프로필 파일 형식 오류(%s): %w", path, err)
 	}
 	if f.Version < 2 {
 		// 예전에는 이름순으로 보여 줬으므로 처음 한 번은 그 순서를 그대로 이어 간다.
@@ -143,10 +144,10 @@ func (s *Store) SetLayout(folders []Folder, items []Placement) error {
 	for _, f := range folders {
 		f.Name = strings.TrimSpace(f.Name)
 		if f.Name == "" {
-			return errors.New("폴더 이름을 입력하세요")
+			return i18n.New("폴더 이름을 입력하세요")
 		}
 		if names[f.Name] {
-			return fmt.Errorf("같은 이름의 폴더가 이미 있습니다: %s", f.Name)
+			return i18n.Errorf("같은 이름의 폴더가 이미 있습니다: %s", f.Name)
 		}
 		names[f.Name] = true
 		clean = append(clean, f)
@@ -154,7 +155,7 @@ func (s *Store) SetLayout(folders []Folder, items []Placement) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	errChanged := errors.New("연결 목록이 바뀌었습니다. 다시 시도하세요")
+	errChanged := i18n.New("연결 목록이 바뀌었습니다. 다시 시도하세요")
 	if len(items) != len(s.profiles) {
 		return errChanged
 	}
@@ -168,7 +169,7 @@ func (s *Store) SetLayout(folders []Folder, items []Placement) error {
 		seen[it.ID] = true
 		folder := strings.TrimSpace(it.Folder)
 		if folder != "" && !names[folder] {
-			return fmt.Errorf("없는 폴더입니다: %s", folder)
+			return i18n.Errorf("없는 폴더입니다: %s", folder)
 		}
 		p := s.profiles[i]
 		p.Folder = folder
@@ -213,13 +214,13 @@ func (s *Store) Save(p Profile, secret *string) (Profile, error) {
 	if p.AuthMode == AuthKeys {
 		if secret != nil {
 			if err := s.secrets.Set(p.ID, *secret); err != nil {
-				return Profile{}, fmt.Errorf("Secret Key 저장 실패: %w", err)
+				return Profile{}, i18n.Errorf("Secret Key 저장 실패: %w", err)
 			}
 		} else if isNew {
-			return Profile{}, errors.New("Secret Key를 입력하세요")
+			return Profile{}, i18n.New("Secret Key를 입력하세요")
 		}
 	} else if err := s.secrets.Delete(p.ID); err != nil {
-		return Profile{}, fmt.Errorf("Secret Key 삭제 실패: %w", err)
+		return Profile{}, i18n.Errorf("Secret Key 삭제 실패: %w", err)
 	}
 
 	next := append([]Profile(nil), s.profiles...)
@@ -257,7 +258,7 @@ func (s *Store) Delete(id string) error {
 	}
 	s.profiles = next
 	if err := s.secrets.Delete(id); err != nil {
-		return fmt.Errorf("프로필은 삭제했지만 Secret Key 삭제에 실패했습니다: %w", err)
+		return i18n.Errorf("프로필은 삭제했지만 Secret Key 삭제에 실패했습니다: %w", err)
 	}
 	return nil
 }
@@ -287,28 +288,28 @@ func (s *Store) write(profiles []Profile, folders []Folder) error {
 
 	dir := filepath.Dir(s.path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("설정 디렉터리 생성 실패: %w", err)
+		return i18n.Errorf("설정 디렉터리 생성 실패: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, "profiles-*.json")
 	if err != nil {
-		return fmt.Errorf("프로필 저장 실패: %w", err)
+		return i18n.Errorf("프로필 저장 실패: %w", err)
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName) // rename 성공 시에는 이미 없음
 
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
-		return fmt.Errorf("프로필 저장 실패: %w", err)
+		return i18n.Errorf("프로필 저장 실패: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
 		tmp.Close()
-		return fmt.Errorf("프로필 저장 실패: %w", err)
+		return i18n.Errorf("프로필 저장 실패: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("프로필 저장 실패: %w", err)
+		return i18n.Errorf("프로필 저장 실패: %w", err)
 	}
 	if err := os.Rename(tmpName, s.path); err != nil {
-		return fmt.Errorf("프로필 저장 실패: %w", err)
+		return i18n.Errorf("프로필 저장 실패: %w", err)
 	}
 	return nil
 }

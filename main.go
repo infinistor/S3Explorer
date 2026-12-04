@@ -12,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"s3-explorer/internal/buildinfo"
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/services"
 	"s3-explorer/internal/settings"
 	"s3-explorer/internal/transfer"
@@ -36,13 +37,17 @@ func init() {
 func main() {
 	backend, err := services.NewBackend()
 	if err != nil {
-		log.Fatalf("초기화 실패: %v", err)
+		log.Fatalf("초기화 실패: %v", err) // i18n:ignore 시작 전 콘솔 로그
 	}
 	settingsPath, err := settings.DefaultPath()
 	if err != nil {
-		log.Fatalf("초기화 실패: %v", err)
+		log.Fatalf("초기화 실패: %v", err) // i18n:ignore 시작 전 콘솔 로그
 	}
 	cfg := settings.Open(settingsPath)
+	// 언어를 직접 고른 경우 프런트가 알려 주기 전에도 Go 메시지를 그 언어로 낸다(시스템 언어는 프런트가 정해 알려 줌)
+	if l := cfg.Get().Language; l != settings.LanguageSystem {
+		i18n.SetLang(string(l))
+	}
 
 	var app *application.App
 	transfers := services.NewTransferManager(backend, cfg, func(s transfer.Snapshot) {
@@ -103,15 +108,15 @@ func main() {
 		}
 		e.Cancel()
 		dlg := app.Dialog.Question().
-			SetTitle("전송 중").
-			SetMessage("진행 중인 전송이 " + strconv.Itoa(n) + "건 있습니다. 종료하면 전송이 취소됩니다. 종료할까요?").
+			SetTitle(i18n.T("전송 중")).
+			SetMessage(i18n.Sprintf("진행 중인 전송이 %d건 있습니다. 종료하면 전송이 취소됩니다. 종료할까요?", n)).
 			AttachToWindow(win)
-		dlg.AddButton("종료").OnClick(func() {
+		dlg.AddButton(i18n.T("종료")).OnClick(func() {
 			confirmedQuit.Store(true)
 			transfers.Close()
 			app.Quit()
 		})
-		stay := dlg.AddButton("계속 전송")
+		stay := dlg.AddButton(i18n.T("계속 전송"))
 		dlg.SetDefaultButton(stay).SetCancelButton(stay)
 		dlg.Show()
 	})

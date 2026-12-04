@@ -63,6 +63,7 @@ import { DetailPanel, type DetailTarget } from './DetailPanel';
 import { TransferStartModal, startUpload, type PendingTransfer } from './TransferStartModal';
 import { useExplorerActions } from './useExplorerActions';
 import classes from './Explorer.module.css';
+import { t } from '../i18n';
 
 export function Explorer() {
   const location = useAppStore((s) => s.location);
@@ -70,9 +71,9 @@ export function Explorer() {
     return (
       <Center h="100%">
         <Stack align="center" gap={4}>
-          <Text fw={600}>연결을 선택하세요</Text>
+          <Text fw={600}>{t('연결을 선택하세요')}</Text>
           <Text size="sm" c="dimmed">
-            왼쪽 목록에서 연결이나 버킷을 고르면 내용이 표시됩니다.
+            {t('왼쪽 목록에서 연결이나 버킷을 고르면 내용이 표시됩니다.')}
           </Text>
         </Stack>
       </Center>
@@ -131,7 +132,7 @@ function ExplorerView({ location }: { location: Location }) {
         const paths = ev.data ?? [];
         if (paths.length === 0) return;
         if (!loc?.bucket) {
-          notifications.show({ color: 'yellow', message: '업로드하려면 먼저 버킷이나 폴더를 여세요.' });
+          notifications.show({ color: 'yellow', message: t('업로드하려면 먼저 버킷이나 폴더를 여세요.') });
           return;
         }
         void startUpload({ profileId: loc.profileId, bucket: loc.bucket, prefix: loc.prefix, paths });
@@ -218,7 +219,7 @@ function ExplorerView({ location }: { location: Location }) {
   const pickUpload = async (folders: boolean) => {
     try {
       const picked = await Dialogs.OpenFile({
-        Title: folders ? '업로드할 폴더 선택' : '업로드할 파일 선택',
+        Title: folders ? t('업로드할 폴더 선택') : t('업로드할 파일 선택'),
         CanChooseFiles: !folders,
         CanChooseDirectories: folders,
         AllowsMultipleSelection: true,
@@ -274,7 +275,7 @@ function ExplorerView({ location }: { location: Location }) {
 
   // 경로 표시: 연결 > 버킷 > 폴더들
   const crumbs: { label: string; onClick: () => void }[] = [
-    { label: profile?.name ?? '연결', onClick: () => navigate({ ...location, bucket: '', prefix: '' }) },
+    { label: profile?.name ?? t('연결'), onClick: () => navigate({ ...location, bucket: '', prefix: '' }) },
   ];
   if (location.bucket) {
     crumbs.push({ label: location.bucket, onClick: () => navigate({ ...location, prefix: '' }) });
@@ -286,41 +287,41 @@ function ExplorerView({ location }: { location: Location }) {
   }
 
   const emptyText = listing.loading
-    ? '불러오는 중…'
+    ? t('불러오는 중…')
     : listing.error
-      ? '목록을 불러오지 못했습니다'
+      ? t('목록을 불러오지 못했습니다')
       : debouncedFilter
-        ? '필터와 일치하는 항목이 없습니다'
+        ? t('필터와 일치하는 항목이 없습니다')
         : isBucketList
-          ? '버킷이 없습니다'
-          : '빈 폴더입니다';
+          ? t('버킷이 없습니다')
+          : t('빈 폴더입니다');
 
   return (
     <Stack h="100%" gap="xs">
       <Group gap="xs" wrap="nowrap">
-        <Tooltip label="뒤로 (Alt+← · 마우스 뒤로 버튼)">
-          <ActionIcon variant="default" size="lg" onClick={goBack} disabled={back.length === 0} aria-label="뒤로">
+        <Tooltip label={t('뒤로 (Alt+← · 마우스 뒤로 버튼)')}>
+          <ActionIcon variant="default" size="lg" onClick={goBack} disabled={back.length === 0} aria-label={t('뒤로')}>
             <IconArrowLeft size={18} />
           </ActionIcon>
         </Tooltip>
-        <Tooltip label="앞으로 (Alt+→ · 마우스 앞으로 버튼)">
+        <Tooltip label={t('앞으로 (Alt+→ · 마우스 앞으로 버튼)')}>
           <ActionIcon
             variant="default"
             size="lg"
             onClick={goForward}
             disabled={forward.length === 0}
-            aria-label="앞으로"
+            aria-label={t('앞으로')}
           >
             <IconArrowRight size={18} />
           </ActionIcon>
         </Tooltip>
-        <Tooltip label="상위 폴더 (Alt+↑)">
-          <ActionIcon variant="default" size="lg" onClick={goUp} disabled={isBucketList} aria-label="상위 폴더">
+        <Tooltip label={t('상위 폴더 (Alt+↑)')}>
+          <ActionIcon variant="default" size="lg" onClick={goUp} disabled={isBucketList} aria-label={t('상위 폴더')}>
             <IconArrowUp size={18} />
           </ActionIcon>
         </Tooltip>
-        <Tooltip label="새로고침 (F5)">
-          <ActionIcon variant="default" size="lg" onClick={reload} aria-label="새로고침">
+        <Tooltip label={t('새로고침 (F5)')}>
+          <ActionIcon variant="default" size="lg" onClick={reload} aria-label={t('새로고침')}>
             <IconRefresh size={18} />
           </ActionIcon>
         </Tooltip>
@@ -350,11 +351,11 @@ function ExplorerView({ location }: { location: Location }) {
 
         <TextInput
           w={220}
-          placeholder="현재 폴더에서 이름 필터"
+          placeholder={t('현재 폴더에서 이름 필터')}
           leftSection={<IconSearch size={16} />}
           rightSection={
             filter ? (
-              <ActionIcon variant="subtle" color="gray" size="sm" onClick={() => setFilter('')} aria-label="필터 지우기">
+              <ActionIcon variant="subtle" color="gray" size="sm" onClick={() => setFilter('')} aria-label={t('필터 지우기')}>
                 <IconX size={14} />
               </ActionIcon>
             ) : null
@@ -362,12 +363,12 @@ function ExplorerView({ location }: { location: Location }) {
           value={filter}
           onChange={(e) => setFilter(e.currentTarget.value)}
         />
-        <Tooltip label={detailOpen ? '상세 정보 숨기기' : '상세 정보 보기'}>
+        <Tooltip label={detailOpen ? t('상세 정보 숨기기') : t('상세 정보 보기')}>
           <ActionIcon
             variant={detailOpen ? 'light' : 'default'}
             size="lg"
             onClick={() => setDetailOpen(!detailOpen)}
-            aria-label="상세 정보"
+            aria-label={t('상세 정보')}
           >
             {detailPosition === 'right' ? <IconLayoutSidebarRight size={18} /> : <IconLayoutBottombar size={18} />}
           </ActionIcon>
@@ -380,15 +381,15 @@ function ExplorerView({ location }: { location: Location }) {
             <Menu position="bottom-start">
               <Menu.Target>
                 <Button size="xs" leftSection={<IconUpload size={14} />}>
-                  업로드
+                  {t('업로드')}
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Item leftSection={<IconFiles size={14} />} onClick={() => pickUpload(false)}>
-                  파일 업로드…
+                  {t('파일 업로드…')}
                 </Menu.Item>
                 <Menu.Item leftSection={<IconFolderUp size={14} />} onClick={() => pickUpload(true)}>
-                  폴더 업로드…
+                  {t('폴더 업로드…')}
                 </Menu.Item>
               </Menu.Dropdown>
             </Menu>
@@ -399,15 +400,15 @@ function ExplorerView({ location }: { location: Location }) {
               disabled={selected.size === 0}
               onClick={() => startDownload(selectedEntries.map((e) => e.key))}
             >
-              다운로드{selected.size > 0 ? ` (${formatCount(selected.size)})` : ''}
+              {selected.size > 0 ? t('다운로드 ({count})', { count: formatCount(selected.size) }) : t('다운로드')}
             </Button>
             <Button size="xs" variant="default" leftSection={<IconFolderPlus size={14} />} onClick={actions.newFolder}>
-              새 폴더
+              {t('새 폴더')}
             </Button>
             <Menu position="bottom-start">
               <Menu.Target>
                 <Button size="xs" variant="default" rightSection={<IconChevronDown size={14} />} disabled={selected.size === 0}>
-                  작업
+                  {t('작업')}
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
@@ -416,16 +417,16 @@ function ExplorerView({ location }: { location: Location }) {
                   disabled={!singleSelected}
                   onClick={() => singleSelected && actions.rename(singleSelected)}
                 >
-                  이름 바꾸기… (F2)
+                  {t('이름 바꾸기… (F2)')}
                 </Menu.Item>
                 <Menu.Item leftSection={<IconCopy size={14} />} onClick={() => actions.copyOrMove(false, selectedEntries)}>
-                  복사…
+                  {t('복사…')}
                 </Menu.Item>
                 <Menu.Item leftSection={<IconTransfer size={14} />} onClick={() => actions.copyOrMove(true, selectedEntries)}>
-                  이동…
+                  {t('이동…')}
                 </Menu.Item>
                 <Menu.Item leftSection={<IconStack2 size={14} />} onClick={() => actions.changeStorageClass(selectedEntries)}>
-                  스토리지 클래스 변경…
+                  {t('스토리지 클래스 변경…')}
                 </Menu.Item>
                 <Menu.Divider />
                 <Menu.Item
@@ -433,35 +434,35 @@ function ExplorerView({ location }: { location: Location }) {
                   disabled={!singleSelected || singleSelected.isFolder}
                   onClick={() => singleSelected && showDetailFor(singleSelected)}
                 >
-                  객체 정보
+                  {t('객체 정보')}
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<IconLink size={14} />}
                   disabled={!singleSelected || singleSelected.isFolder}
                   onClick={() => singleSelected && actions.openPresign(singleSelected)}
                 >
-                  공유 URL 만들기…
+                  {t('공유 URL 만들기…')}
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<IconEdit size={14} />}
                   disabled={!singleSelected || singleSelected.isFolder}
                   onClick={() => singleSelected && actions.openMetadata(singleSelected)}
                 >
-                  메타데이터 편집…
+                  {t('메타데이터 편집…')}
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<IconTag size={14} />}
                   disabled={!singleSelected || singleSelected.isFolder}
                   onClick={() => singleSelected && actions.openTags(singleSelected)}
                 >
-                  태그 편집…
+                  {t('태그 편집…')}
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<IconHistory size={14} />}
                   disabled={!singleSelected || singleSelected.isFolder}
                   onClick={() => singleSelected && actions.openVersions(singleSelected.key)}
                 >
-                  버전 기록…
+                  {t('버전 기록…')}
                 </Menu.Item>
               </Menu.Dropdown>
             </Menu>
@@ -472,7 +473,7 @@ function ExplorerView({ location }: { location: Location }) {
               disabled={selected.size === 0}
               onClick={() => actions.confirmDelete(selectedEntries)}
             >
-              삭제
+              {t('삭제')}
             </Button>
           </Group>
           <Group gap="xs">
@@ -483,7 +484,7 @@ function ExplorerView({ location }: { location: Location }) {
               leftSection={<IconInfoCircle size={14} />}
               onClick={() => showBucketInfo(location.bucket)}
             >
-              버킷 정보
+              {t('버킷 정보')}
             </Button>
             <Button
               size="xs"
@@ -492,7 +493,7 @@ function ExplorerView({ location }: { location: Location }) {
               leftSection={<IconPuzzle size={14} />}
               onClick={() => setMultipartOpen(true)}
             >
-              미완료 업로드
+              {t('미완료 업로드')}
             </Button>
             <Button
               size="xs"
@@ -501,7 +502,7 @@ function ExplorerView({ location }: { location: Location }) {
               leftSection={<IconRestore size={14} />}
               onClick={() => actions.openDeleted(location.prefix)}
             >
-              삭제된 항목
+              {t('삭제된 항목')}
             </Button>
           </Group>
         </Group>
@@ -510,7 +511,7 @@ function ExplorerView({ location }: { location: Location }) {
       {isBucketList && (
         <Group gap="xs">
           <Button size="xs" leftSection={<IconBucket size={14} />} onClick={actions.createBucket}>
-            버킷 만들기
+            {t('버킷 만들기')}
           </Button>
           <Button
             size="xs"
@@ -519,25 +520,25 @@ function ExplorerView({ location }: { location: Location }) {
             disabled={!singleSelected}
             onClick={() => singleSelected && showBucketInfo(singleSelected.name)}
           >
-            버킷 정보
+            {t('버킷 정보')}
           </Button>
           <Text size="xs" c="dimmed">
-            버킷을 우클릭하면 정보를 보거나 삭제할 수 있습니다
+            {t('버킷을 우클릭하면 정보를 보거나 삭제할 수 있습니다')}
           </Text>
         </Group>
       )}
 
       {listing.error && (
-        <Alert color="red" title="목록 조회 실패" withCloseButton={false}>
+        <Alert color="red" title={t('목록 조회 실패')} withCloseButton={false}>
           <Group justify="space-between" wrap="nowrap">
             <Text size="sm">{listing.error}</Text>
             {listing.entries.length > 0 ? (
               <Button size="xs" variant="light" color="red" onClick={listing.resume}>
-                이어서 불러오기
+                {t('이어서 불러오기')}
               </Button>
             ) : (
               <Button size="xs" variant="light" color="red" onClick={reload}>
-                다시 시도
+                {t('다시 시도')}
               </Button>
             )}
           </Group>
@@ -569,7 +570,7 @@ function ExplorerView({ location }: { location: Location }) {
           <DetailPanel
             position={detailPosition}
             target={detailTarget}
-            emptyText="버킷을 선택하면 정보가 표시됩니다"
+            emptyText={t('버킷을 선택하면 정보가 표시됩니다')}
             refreshKey={actions.infoVersion}
             onClose={() => setDetailOpen(false)}
             onTogglePosition={toggleDetailPosition}
@@ -590,22 +591,27 @@ function ExplorerView({ location }: { location: Location }) {
       <Group justify="space-between" gap="xs" h={24}>
         <Text size="xs" c="dimmed">
           {isBucketList
-            ? `버킷 ${formatCount(stats.folders)}개`
-            : `폴더 ${formatCount(stats.folders)}개 · 객체 ${formatCount(stats.objects)}개 · ${formatBytes(stats.bytes)}`}
-          {debouncedFilter && ` (필터 결과 ${formatCount(filtered.length)}개)`}
-          {selected.size === 1 && selectedEntries[0] && ` · 선택: ${selectedEntries[0].name}`}
-          {selected.size > 1 && ` · ${formatCount(selected.size)}개 선택 (파일 ${formatBytes(selectedBytes)})`}
+            ? t('버킷 {count}개', { count: formatCount(stats.folders) })
+            : t('폴더 {folders}개 · 객체 {objects}개 · {size}', {
+                folders: formatCount(stats.folders),
+                objects: formatCount(stats.objects),
+                size: formatBytes(stats.bytes),
+              })}
+          {debouncedFilter && t(' (필터 결과 {count}개)', { count: formatCount(filtered.length) })}
+          {selected.size === 1 && selectedEntries[0] && t(' · 선택: {name}', { name: selectedEntries[0].name })}
+          {selected.size > 1 &&
+            t(' · {count}개 선택 (파일 {size})', { count: formatCount(selected.size), size: formatBytes(selectedBytes) })}
         </Text>
         <Group gap="xs">
           {listing.loading && (
             <>
               <Loader size={12} />
               <Text size="xs" c="dimmed">
-                불러오는 중… {formatCount(listing.entries.length)}개
+                {t('불러오는 중… {count}개', { count: formatCount(listing.entries.length) })}
               </Text>
               {listing.pages > 0 && (
                 <Button size="compact-xs" variant="subtle" leftSection={<IconPlayerStop size={12} />} onClick={listing.stop}>
-                  중지
+                  {t('중지')}
                 </Button>
               )}
             </>
@@ -613,10 +619,10 @@ function ExplorerView({ location }: { location: Location }) {
           {listing.stopped && !listing.complete && (
             <>
               <Text size="xs" c="orange">
-                일부만 불러옴
+                {t('일부만 불러옴')}
               </Text>
               <Button size="compact-xs" variant="subtle" leftSection={<IconPlayerPlay size={12} />} onClick={listing.resume}>
-                이어서 불러오기
+                {t('이어서 불러오기')}
               </Button>
             </>
           )}

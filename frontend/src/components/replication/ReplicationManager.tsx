@@ -22,6 +22,7 @@ import { ConfigKind, ObjectService } from '../../api';
 import { errorMessage, isCancelError } from '../../lib/errors';
 import { PLACEHOLDER_ROLE, parseRule, scopeText, toRaw, type RpRule } from './model';
 import { ReplicationRuleModal } from './ReplicationRuleModal';
+import { t } from '../../i18n';
 
 export interface ReplicationTarget {
   profileId: string;
@@ -75,7 +76,7 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
     const q = search.trim().toLowerCase();
     if (!rules || !q) return rules ?? [];
     return rules.filter((r) =>
-      [r.id, r.enabled ? '활성화' : '비활성화', scopeText(r), String(r.priority), r.targetBucket, r.targetRegion].some((s) =>
+      [r.id, r.enabled ? t('활성화') : t('비활성화'), scopeText(r), String(r.priority), r.targetBucket, r.targetRegion].some((s) =>
         s.toLowerCase().includes(q),
       ),
     );
@@ -95,7 +96,7 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
       onChanged();
       return true;
     } catch (err) {
-      notifications.show({ color: 'red', title: '저장하지 못했습니다', message: errorMessage(err), autoClose: 10000 });
+      notifications.show({ color: 'red', title: t('저장하지 못했습니다'), message: errorMessage(err), autoClose: 10000 });
       return false;
     }
   };
@@ -104,26 +105,28 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
     const list = rules ?? [];
     const isNew = editing?.rule === null;
     const next = isNew ? [...list, rule] : list.map((r) => (r.id === rule.id ? rule : r));
-    const ok = await save(next, isNew ? `복제 규칙 "${rule.id}"을(를) 추가했습니다` : `복제 규칙 "${rule.id}"을(를) 변경했습니다`);
+    const ok = await save(next, isNew ? t('복제 규칙 "{id}"을(를) 추가했습니다', { id: rule.id }) : t('복제 규칙 "{id}"을(를) 변경했습니다', { id: rule.id }));
     if (ok) setSelected(rule.id);
     return ok;
   };
 
   const remove = (id: string) =>
     modals.openConfirmModal({
-      title: '삭제',
-      children: <Text size="sm">복제 규칙 "{id}"을(를) 삭제합니다. 이미 복제된 객체는 대상 버킷에 그대로 남습니다.</Text>,
-      labels: { confirm: '삭제', cancel: '취소' },
+      title: t('삭제'),
+      children: (
+        <Text size="sm">{t('복제 규칙 "{id}"을(를) 삭제합니다. 이미 복제된 객체는 대상 버킷에 그대로 남습니다.', { id })}</Text>
+      ),
+      labels: { confirm: t('삭제'), cancel: t('취소') },
       confirmProps: { color: 'red' },
       onConfirm: async () => {
-        if (await save((rules ?? []).filter((r) => r.id !== id), `복제 규칙 "${id}"을(를) 삭제했습니다`)) setSelected(null);
+        if (await save((rules ?? []).filter((r) => r.id !== id), t('복제 규칙 "{id}"을(를) 삭제했습니다', { id }))) setSelected(null);
       },
     });
 
   const applyRole = async () => {
     setSavingRole(true);
     try {
-      await save(rules ?? [], '복제 역할을 저장했습니다');
+      await save(rules ?? [], t('복제 역할을 저장했습니다'));
     } finally {
       setSavingRole(false);
     }
@@ -131,7 +134,7 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
 
   return (
     <>
-      <Modal opened onClose={onClose} size="90%" title={<Text fw={600}>복제 규칙 · {target.bucket}</Text>}>
+      <Modal opened onClose={onClose} size="90%" title={<Text fw={600}>{t('복제 규칙 · {bucket}', { bucket: target.bucket })}</Text>}>
         <Stack gap="sm">
           <Group justify="space-between" wrap="nowrap">
             <Group gap="xs" wrap="nowrap">
@@ -143,12 +146,12 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
                 value={search}
                 onChange={(e) => setSearch(e.currentTarget.value)}
               />
-              <Tooltip label="새로고침">
-                <ActionIcon variant="default" aria-label="새로고침" onClick={() => setReloadKey((k) => k + 1)}>
+              <Tooltip label={t('새로고침')}>
+                <ActionIcon variant="default" aria-label={t('새로고침')} onClick={() => setReloadKey((k) => k + 1)}>
                   <IconRefresh size={16} />
                 </ActionIcon>
               </Tooltip>
-              <Tooltip label="버전 관리가 활성화되어야 복제 규칙을 추가할 수 있습니다." disabled={versioningOn}>
+              <Tooltip label={t('버전 관리가 활성화되어야 복제 규칙을 추가할 수 있습니다.')} disabled={versioningOn}>
                 <span>
                   <Button
                     size="xs"
@@ -156,12 +159,12 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
                     disabled={!rules || !versioningOn}
                     onClick={() => setEditing({ rule: null })}
                   >
-                    규칙 추가
+                    {t('규칙 추가')}
                   </Button>
                 </span>
               </Tooltip>
               <Button size="xs" variant="default" leftSection={<IconTrash size={14} />} disabled={!selected} onClick={() => selected && remove(selected)}>
-                삭제
+                {t('삭제')}
               </Button>
             </Group>
             <Button
@@ -174,14 +177,13 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
                 onEditJson();
               }}
             >
-              JSON으로 편집
+              {t('JSON으로 편집')}
             </Button>
           </Group>
 
           {!versioningOn && (
             <Alert color="yellow">
-              이 버킷은 버전 관리가 켜져 있지 않아 복제 규칙을 추가할 수 없습니다. 버킷 정보의 "버전 관리"에서 먼저 켜세요. 대상 버킷도 버전
-              관리가 켜져 있어야 합니다.
+              {t('이 버킷은 버전 관리가 켜져 있지 않아 복제 규칙을 추가할 수 없습니다. 버킷 정보의 "버전 관리"에서 먼저 켜세요. 대상 버킷도 버전 관리가 켜져 있어야 합니다.')}
             </Alert>
           )}
 
@@ -189,14 +191,14 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
             <TextInput
               size="xs"
               style={{ flex: 1 }}
-              label="복제 역할 (IAM Role ARN)"
-              description="AWS에서는 복제 권한이 있는 실제 IAM 역할이 필요합니다. 역할을 쓰지 않는 S3 호환 스토리지는 기본값 그대로 두면 됩니다."
+              label={t('복제 역할 (IAM Role ARN)')}
+              description={t('AWS에서는 복제 권한이 있는 실제 IAM 역할이 필요합니다. 역할을 쓰지 않는 S3 호환 스토리지는 기본값 그대로 두면 됩니다.')}
               value={role}
               onChange={(e) => setRole(e.currentTarget.value)}
             />
             {(rules?.length ?? 0) > 0 && role.trim() !== savedRole && (
               <Button size="xs" variant="light" loading={savingRole} disabled={!role.trim()} onClick={applyRole}>
-                역할 저장
+                {t('역할 저장')}
               </Button>
             )}
           </Group>
@@ -206,7 +208,7 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
             <Group gap="xs">
               <Loader size="sm" />
               <Text size="sm" c="dimmed">
-                규칙을 불러오는 중…
+                {t('규칙을 불러오는 중…')}
               </Text>
             </Group>
           )}
@@ -216,13 +218,13 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
               <Table striped highlightOnHover stickyHeader verticalSpacing={6} layout="fixed">
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th>복제 규칙 이름</Table.Th>
-                    <Table.Th w={90}>상태</Table.Th>
-                    <Table.Th w={100}>범위</Table.Th>
-                    <Table.Th w={90}>우선 순위</Table.Th>
-                    <Table.Th>대상 버킷</Table.Th>
-                    <Table.Th w={140}>대상 리전</Table.Th>
-                    <Table.Th w={100}>삭제 마커</Table.Th>
+                    <Table.Th>{t('복제 규칙 이름')}</Table.Th>
+                    <Table.Th w={90}>{t('상태')}</Table.Th>
+                    <Table.Th w={100}>{t('범위')}</Table.Th>
+                    <Table.Th w={90}>{t('우선 순위')}</Table.Th>
+                    <Table.Th>{t('대상 버킷')}</Table.Th>
+                    <Table.Th w={140}>{t('대상 리전')}</Table.Th>
+                    <Table.Th w={100}>{t('삭제 마커')}</Table.Th>
                     <Table.Th w={80} />
                   </Table.Tr>
                 </Table.Thead>
@@ -238,7 +240,7 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
                       <Table.Td style={{ wordBreak: 'break-all' }}>{r.id}</Table.Td>
                       <Table.Td>
                         <Badge size="sm" variant="light" color={r.enabled ? 'teal' : 'gray'}>
-                          {r.enabled ? '활성화' : '비활성화'}
+                          {r.enabled ? t('활성화') : t('비활성화')}
                         </Badge>
                       </Table.Td>
                       <Table.Td>{scopeText(r)}</Table.Td>
@@ -253,14 +255,14 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
                         )}
                       </Table.Td>
                       <Table.Td>{r.targetRegion || '-'}</Table.Td>
-                      <Table.Td>{r.deleteMarker ? '동기화' : '-'}</Table.Td>
+                      <Table.Td>{r.deleteMarker ? t('동기화') : '-'}</Table.Td>
                       <Table.Td>
                         <Group gap={2} wrap="nowrap">
-                          <Tooltip label="규칙 설정">
+                          <Tooltip label={t('규칙 설정')}>
                             <ActionIcon
                               variant="subtle"
                               color="gray"
-                              aria-label="규칙 설정"
+                              aria-label={t('규칙 설정')}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setEditing({ rule: r });
@@ -269,11 +271,11 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
                               <IconSettings size={16} />
                             </ActionIcon>
                           </Tooltip>
-                          <Tooltip label="삭제">
+                          <Tooltip label={t('삭제')}>
                             <ActionIcon
                               variant="subtle"
                               color="red"
-                              aria-label="규칙 삭제"
+                              aria-label={t('규칙 삭제')}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 remove(r.id);
@@ -290,13 +292,13 @@ export function ReplicationManager({ target, onClose, onChanged, onEditJson }: P
               </Table>
               {rules.length === 0 && (
                 <Text size="sm" c="dimmed" ta="center" py="lg">
-                  복제 규칙이 없습니다.{versioningOn ? ' [규칙 추가]로 만드세요.' : ''}
+                  {versioningOn ? t('복제 규칙이 없습니다. [규칙 추가]로 만드세요.') : t('복제 규칙이 없습니다.')}
                 </Text>
               )}
             </ScrollArea.Autosize>
           )}
           <Text size="xs" c="dimmed">
-            추가·변경·삭제하면 바로 버킷에 저장됩니다. 규칙을 두 번 누르거나 설정 버튼으로 상세 설정을 엽니다.
+            {t('추가·변경·삭제하면 바로 버킷에 저장됩니다. 규칙을 두 번 누르거나 설정 버튼으로 상세 설정을 엽니다.')}
           </Text>
         </Stack>
       </Modal>

@@ -24,6 +24,7 @@ import { errorMessage } from './lib/errors';
 import { useAppStore } from './stores/app';
 import { useSettings } from './stores/settings';
 import { startTransferSync } from './stores/transfers';
+import { t } from './i18n';
 
 function ColorSchemeToggle() {
   const { setColorScheme } = useMantineColorScheme();
@@ -31,8 +32,8 @@ function ColorSchemeToggle() {
   const next = computed === 'dark' ? 'light' : 'dark';
 
   return (
-    <Tooltip label={next === 'dark' ? '다크 모드' : '라이트 모드'}>
-      <ActionIcon variant="default" size="lg" aria-label="테마 전환" onClick={() => setColorScheme(next)}>
+    <Tooltip label={next === 'dark' ? t('다크 모드') : t('라이트 모드')}>
+      <ActionIcon variant="default" size="lg" aria-label={t('테마 전환')} onClick={() => setColorScheme(next)}>
         {computed === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
       </ActionIcon>
     </Tooltip>
@@ -58,7 +59,7 @@ export default function App() {
       .load()
       .catch(() => {});
     loadProfiles().catch((err) =>
-      notifications.show({ color: 'red', title: '연결 목록을 불러오지 못했습니다', message: errorMessage(err) }),
+      notifications.show({ color: 'red', title: t('연결 목록을 불러오지 못했습니다'), message: errorMessage(err) }),
     );
     SystemService.Info()
       .then((i) => setVersion(i.version))
@@ -69,8 +70,8 @@ export default function App() {
           notifications.show({
             color: 'yellow',
             autoClose: false,
-            title: 'OS 키체인을 사용할 수 없습니다',
-            message: 'Secret Key는 앱을 종료하면 사라집니다. 다시 실행하면 연결 편집에서 다시 입력해야 합니다.',
+            title: t('OS 키체인을 사용할 수 없습니다'),
+            message: t('Secret Key는 앱을 종료하면 사라집니다. 다시 실행하면 연결 편집에서 다시 입력해야 합니다.'),
           });
         }
       })
@@ -98,13 +99,13 @@ export default function App() {
             )}
           </Group>
           <Group gap="xs">
-            <Tooltip label="요청 로그">
-              <ActionIcon variant="default" size="lg" aria-label="요청 로그" onClick={() => setLogOpen(true)}>
+            <Tooltip label={t('요청 로그')}>
+              <ActionIcon variant="default" size="lg" aria-label={t('요청 로그')} onClick={() => setLogOpen(true)}>
                 <IconListDetails size={18} />
               </ActionIcon>
             </Tooltip>
-            <Tooltip label="설정">
-              <ActionIcon variant="default" size="lg" aria-label="설정" onClick={() => setSettingsOpen(true)}>
+            <Tooltip label={t('설정')}>
+              <ActionIcon variant="default" size="lg" aria-label={t('설정')} onClick={() => setSettingsOpen(true)}>
                 <IconSettings size={18} />
               </ActionIcon>
             </Tooltip>

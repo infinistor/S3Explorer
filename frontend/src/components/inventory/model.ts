@@ -2,6 +2,7 @@
 // 저장은 Go의 PutBucketConfig(inventory)가 목록 전체를 받아, 바뀐 설정은 저장하고 빠진 Id는 삭제한다.
 
 import { joinArn, splitArn } from '../replication/model';
+import { t, tk } from '../../i18n';
 
 export interface InvRule {
   raw: Record<string, unknown>;
@@ -21,21 +22,21 @@ export const FORMATS = ['CSV', 'ORC', 'Parquet'];
 
 /** 추가 필드 (OptionalFields). 라벨은 포털 화면과 같게 */
 export const OPTIONAL_FIELDS: { value: string; label: string }[] = [
-  { value: 'Size', label: '크기' },
-  { value: 'LastModifiedDate', label: '마지막 수정' },
-  { value: 'IsMultipartUploaded', label: '멀티파트 업로드' },
-  { value: 'ReplicationStatus', label: '복제 상태' },
-  { value: 'EncryptionStatus', label: '암호화' },
-  { value: 'BucketKeyStatus', label: '버킷 키 상태' },
-  { value: 'StorageClass', label: '스토리지 클래스' },
-  { value: 'IntelligentTieringAccessTier', label: 'Intelligent-Tiering 액세스 계층' },
+  { value: 'Size', label: tk('크기') },
+  { value: 'LastModifiedDate', label: tk('마지막 수정') },
+  { value: 'IsMultipartUploaded', label: tk('멀티파트 업로드') },
+  { value: 'ReplicationStatus', label: tk('복제 상태') },
+  { value: 'EncryptionStatus', label: tk('암호화') },
+  { value: 'BucketKeyStatus', label: tk('버킷 키 상태') },
+  { value: 'StorageClass', label: tk('스토리지 클래스') },
+  { value: 'IntelligentTieringAccessTier', label: tk('Intelligent-Tiering 액세스 계층') },
   { value: 'ETag', label: 'ETag' },
-  { value: 'ChecksumAlgorithm', label: '체크섬 함수' },
-  { value: 'ObjectLockMode', label: '보존 모드' },
-  { value: 'ObjectLockRetainUntilDate', label: '다음 날짜까지 보존' },
-  { value: 'ObjectLockLegalHoldStatus', label: '법적 보존 상태' },
-  { value: 'ObjectAccessControlList', label: '객체 ACL' },
-  { value: 'ObjectOwner', label: '객체 소유자' },
+  { value: 'ChecksumAlgorithm', label: tk('체크섬 함수') },
+  { value: 'ObjectLockMode', label: tk('보존 모드') },
+  { value: 'ObjectLockRetainUntilDate', label: tk('다음 날짜까지 보존') },
+  { value: 'ObjectLockLegalHoldStatus', label: tk('법적 보존 상태') },
+  { value: 'ObjectAccessControlList', label: tk('객체 ACL') },
+  { value: 'ObjectOwner', label: tk('객체 소유자') },
 ];
 
 type Obj = Record<string, unknown>;
@@ -99,16 +100,16 @@ export function toRaw(r: InvRule): Obj {
 export function validateRule(r: InvRule, otherIds: string[]): string[] {
   const errs: string[] = [];
   const id = r.id.trim();
-  if (!id) errs.push('이름(Id)을 입력하세요.');
-  else if (!/^[A-Za-z0-9._-]+$/.test(id)) errs.push('이름은 영문·숫자와 . _ - 만 쓸 수 있습니다.');
-  else if (id.length > 64) errs.push('이름은 64자 이하여야 합니다.');
-  else if (otherIds.includes(id)) errs.push(`같은 이름의 설정이 이미 있습니다: ${id}`);
-  if (!r.targetBucket.trim()) errs.push('대상 버킷을 입력하세요.');
+  if (!id) errs.push(t('이름(Id)을 입력하세요.'));
+  else if (!/^[A-Za-z0-9._-]+$/.test(id)) errs.push(t('이름은 영문·숫자와 . _ - 만 쓸 수 있습니다.'));
+  else if (id.length > 64) errs.push(t('이름은 64자 이하여야 합니다.'));
+  else if (otherIds.includes(id)) errs.push(t('같은 이름의 설정이 이미 있습니다: {id}', { id }));
+  if (!r.targetBucket.trim()) errs.push(t('대상 버킷을 입력하세요.'));
   return errs;
 }
 
 export function scopeText(r: InvRule): string {
-  return r.prefix ? '필터링됨' : '전체 버킷';
+  return r.prefix ? t('필터링됨') : t('전체 버킷');
 }
 
 /** 대상 표시: S3://버킷/접두어 */

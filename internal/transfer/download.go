@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/feature/s3/manager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/settings"
 )
 
@@ -23,26 +24,26 @@ const partialSuffix = ".s3x-partial"
 // StartDownload는 다운로드 Batch를 만들고 ID를 반환한다. 폴더(prefix) 펼치기는 백그라운드에서 한다.
 func (m *Manager) StartDownload(req DownloadRequest) (string, error) {
 	if req.ProfileID == "" || req.Bucket == "" {
-		return "", errors.New("다운로드할 버킷이 없습니다")
+		return "", i18n.New("다운로드할 버킷이 없습니다")
 	}
 	if len(req.Keys) == 0 {
-		return "", errors.New("다운로드할 항목이 없습니다")
+		return "", i18n.New("다운로드할 항목이 없습니다")
 	}
 	if req.DestDir == "" {
-		return "", errors.New("저장할 폴더를 선택하세요")
+		return "", i18n.New("저장할 폴더를 선택하세요")
 	}
 	if err := settings.ValidConflict(req.Conflict); err != nil {
 		return "", err
 	}
 	if req.VersionID != "" && (len(req.Keys) != 1 || strings.HasSuffix(req.Keys[0], "/")) {
-		return "", errors.New("버전을 지정한 다운로드는 객체 하나만 할 수 있습니다")
+		return "", i18n.New("버전을 지정한 다운로드는 객체 하나만 할 수 있습니다")
 	}
 	dest, err := filepath.Abs(req.DestDir)
 	if err != nil {
 		return "", err
 	}
 	if fi, err := os.Stat(dest); err != nil || !fi.IsDir() {
-		return "", fmt.Errorf("저장할 폴더가 없습니다: %s", dest)
+		return "", i18n.Errorf("저장할 폴더가 없습니다: %s", dest)
 	}
 	req.DestDir = dest
 
@@ -132,7 +133,7 @@ func (m *Manager) expandDownload(b *batch, req DownloadRequest) ([]*item, error)
 		items = append(items, it)
 	}
 	if len(errs) > 0 {
-		return items, fmt.Errorf("일부 항목을 준비하지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
+		return items, i18n.Errorf("일부 항목을 준비하지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
 	}
 	return items, nil
 }
@@ -243,7 +244,7 @@ func resolveLocalPath(p string, c settings.Conflict) (string, bool, error) {
 			return cand, false, nil
 		}
 	}
-	return "", false, fmt.Errorf("사용할 수 있는 새 이름을 찾지 못했습니다: %s", p)
+	return "", false, i18n.Errorf("사용할 수 있는 새 이름을 찾지 못했습니다: %s", p)
 }
 
 // localPath는 S3 키를 저장 폴더 아래 로컬 경로로 바꾼다.
@@ -258,16 +259,16 @@ func localPath(destDir, basePrefix, key string) (string, error) {
 		case "", ".":
 			continue
 		case "..":
-			return "", fmt.Errorf("안전하지 않은 경로라 건너뜁니다: %s", key)
+			return "", i18n.Errorf("안전하지 않은 경로라 건너뜁니다: %s", key)
 		}
 		clean = append(clean, sanitizeName(p))
 	}
 	if len(clean) == 0 {
-		return "", fmt.Errorf("로컬 이름을 만들 수 없습니다: %s", key)
+		return "", i18n.Errorf("로컬 이름을 만들 수 없습니다: %s", key)
 	}
 	full := filepath.Join(append([]string{destDir}, clean...)...)
 	if r, err := filepath.Rel(destDir, full); err != nil || strings.HasPrefix(r, "..") {
-		return "", fmt.Errorf("안전하지 않은 경로라 건너뜁니다: %s", key)
+		return "", i18n.Errorf("안전하지 않은 경로라 건너뜁니다: %s", key)
 	}
 	return full, nil
 }

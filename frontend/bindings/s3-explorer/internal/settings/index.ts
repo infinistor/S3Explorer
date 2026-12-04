@@ -4,6 +4,7 @@
 export {
     Conflict,
     DetailPosition,
+    Language,
     PreviewMode
 } from "./models.js";
 

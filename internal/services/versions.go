@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"s3-explorer/internal/browser"
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/objects"
 )
 
@@ -49,7 +50,7 @@ func (s *ObjectService) Undelete(ctx context.Context, profileID, bucket string, 
 		if len(shown) > 3 {
 			shown = shown[:3]
 		}
-		return fmt.Errorf("%d개 중 %d개를 되살리지 못했습니다. %s", len(keys), len(failed), strings.Join(shown, "; "))
+		return i18n.Errorf("%d개 중 %d개를 되살리지 못했습니다. %s", len(keys), len(failed), strings.Join(shown, "; "))
 	}
 	return nil
 }

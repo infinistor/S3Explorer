@@ -2,7 +2,6 @@ package transfer
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/objects"
 	"s3-explorer/internal/settings"
 )
@@ -18,19 +18,19 @@ import (
 // StartStorageClass는 스토리지 클래스 변경 Batch를 만들고 ID를 반환한다. 폴더는 아래 객체를 모두 바꾼다.
 func (m *Manager) StartStorageClass(req StorageClassRequest) (string, error) {
 	if req.ProfileID == "" || req.Bucket == "" {
-		return "", errors.New("버킷이 없습니다")
+		return "", i18n.New("버킷이 없습니다")
 	}
 	if len(req.Keys) == 0 {
-		return "", errors.New("바꿀 항목이 없습니다")
+		return "", i18n.New("바꿀 항목이 없습니다")
 	}
 	req.StorageClass = strings.TrimSpace(req.StorageClass)
 	if req.StorageClass == "" {
-		return "", errors.New("바꿀 스토리지 클래스를 선택하세요")
+		return "", i18n.New("바꿀 스토리지 클래스를 선택하세요")
 	}
 	names := make([]string, len(req.Keys))
 	for i, k := range req.Keys {
 		if k == "" {
-			return "", errors.New("빈 키는 바꿀 수 없습니다")
+			return "", i18n.New("빈 키는 바꿀 수 없습니다")
 		}
 		names[i] = path.Base(strings.TrimSuffix(k, "/"))
 	}
@@ -78,7 +78,7 @@ func (m *Manager) expandStorageClass(b *batch, req StorageClassRequest) ([]*item
 		add(k, aws.ToInt64(h.ContentLength))
 	}
 	if len(errs) > 0 {
-		return items, fmt.Errorf("일부 항목을 준비하지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
+		return items, i18n.Errorf("일부 항목을 준비하지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
 	}
 	return items, nil
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/objects"
 	"s3-explorer/internal/settings"
 )
@@ -40,10 +41,10 @@ func listAll(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, p
 // StartCopy는 서버 측 복사·이동 Batch를 만들고 ID를 반환한다.
 func (m *Manager) StartCopy(req CopyRequest) (string, error) {
 	if req.ProfileID == "" || req.SrcBucket == "" || req.DstBucket == "" {
-		return "", errors.New("원본 또는 대상 버킷이 없습니다")
+		return "", i18n.New("원본 또는 대상 버킷이 없습니다")
 	}
 	if len(req.Keys) == 0 {
-		return "", errors.New("복사할 항목이 없습니다")
+		return "", i18n.New("복사할 항목이 없습니다")
 	}
 	if err := settings.ValidConflict(req.Conflict); err != nil {
 		return "", err
@@ -54,15 +55,15 @@ func (m *Manager) StartCopy(req CopyRequest) (string, error) {
 	sameProfile := req.DstProfileID == req.ProfileID
 	for _, k := range req.Keys {
 		if !strings.HasPrefix(k, req.SrcBase) {
-			return "", fmt.Errorf("잘못된 요청: %s 는 %s 아래에 있지 않습니다", k, req.SrcBase)
+			return "", i18n.Errorf("잘못된 요청: %s 는 %s 아래에 있지 않습니다", k, req.SrcBase)
 		}
 		dst := req.DstPrefix + strings.TrimPrefix(k, req.SrcBase)
 		if sameProfile && req.SrcBucket == req.DstBucket {
 			if dst == k {
-				return "", errors.New("원본과 같은 위치로는 복사·이동할 수 없습니다")
+				return "", i18n.New("원본과 같은 위치로는 복사·이동할 수 없습니다")
 			}
 			if strings.HasSuffix(k, "/") && strings.HasPrefix(dst, k) {
-				return "", fmt.Errorf("폴더를 자기 자신 안으로 복사·이동할 수 없습니다: %s", k)
+				return "", i18n.Errorf("폴더를 자기 자신 안으로 복사·이동할 수 없습니다: %s", k)
 			}
 		}
 	}
@@ -116,7 +117,7 @@ func (m *Manager) expandCopy(b *batch, req CopyRequest) ([]*item, error) {
 			if err != nil {
 				errs = append(errs, fmt.Sprintf("%s: %s", k, describe(err)))
 			} else if !found {
-				errs = append(errs, fmt.Sprintf("%s: 폴더 안에 객체가 없습니다", k))
+				errs = append(errs, i18n.Sprintf("%s: 폴더 안에 객체가 없습니다", k))
 			}
 			continue
 		}
@@ -128,7 +129,7 @@ func (m *Manager) expandCopy(b *batch, req CopyRequest) ([]*item, error) {
 		items = append(items, &item{b: b, src: k, key: req.DstPrefix + strings.TrimPrefix(k, req.SrcBase), size: aws.ToInt64(h.ContentLength)})
 	}
 	if len(errs) > 0 {
-		return items, fmt.Errorf("일부 항목을 준비하지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
+		return items, i18n.Errorf("일부 항목을 준비하지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
 	}
 	return items, nil
 }
@@ -174,7 +175,7 @@ func (m *Manager) copyItem(ctx context.Context, it *item, cfg settings.Settings)
 	}
 	if b.kind == KindMove && !(b.Bucket == b.dstBucket && it.src == key) {
 		if _, err := c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(b.Bucket), Key: aws.String(it.src)}, srcOpt); err != nil {
-			return false, fmt.Errorf("복사는 됐지만 원본을 삭제하지 못했습니다: %s", describe(err))
+			return false, i18n.Errorf("복사는 됐지만 원본을 삭제하지 못했습니다: %s", describe(err))
 		}
 	}
 	return false, nil
@@ -183,15 +184,15 @@ func (m *Manager) copyItem(ctx context.Context, it *item, cfg settings.Settings)
 // StartDelete는 삭제 Batch를 만들고 ID를 반환한다. 폴더는 아래 객체를 모두 지운다.
 func (m *Manager) StartDelete(req DeleteRequest) (string, error) {
 	if req.ProfileID == "" || req.Bucket == "" {
-		return "", errors.New("삭제할 버킷이 없습니다")
+		return "", i18n.New("삭제할 버킷이 없습니다")
 	}
 	if len(req.Keys) == 0 {
-		return "", errors.New("삭제할 항목이 없습니다")
+		return "", i18n.New("삭제할 항목이 없습니다")
 	}
 	names := make([]string, len(req.Keys))
 	for i, k := range req.Keys {
 		if k == "" {
-			return "", errors.New("빈 키는 삭제할 수 없습니다")
+			return "", i18n.New("빈 키는 삭제할 수 없습니다")
 		}
 		names[i] = path.Base(strings.TrimSuffix(k, "/"))
 	}
@@ -232,7 +233,7 @@ func (m *Manager) expandDelete(b *batch, req DeleteRequest) ([]*item, error) {
 		}
 	}
 	if len(errs) > 0 {
-		return items, fmt.Errorf("일부 폴더 목록을 읽지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
+		return items, i18n.Errorf("일부 폴더 목록을 읽지 못했습니다: %s", strings.Join(firstN(errs, 3), "; "))
 	}
 	return items, nil
 }

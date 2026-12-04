@@ -3,13 +3,14 @@ package objects
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
+
+	"s3-explorer/internal/i18n"
 )
 
 // 버킷·객체 ACL과 버킷 객체 소유권(Object Ownership)
@@ -56,9 +57,7 @@ func (in ACLInput) isPublic() bool {
 func describeACLError(err error, in ACLInput) error {
 	var apiErr smithy.APIError
 	if err != nil && in.isPublic() && errors.As(err, &apiErr) && apiErr.ErrorCode() == "AccessDenied" {
-		return errors.New("공개 권한(모든 사용자·인증된 모든 AWS 사용자)을 저장하지 못했습니다. " +
-			"퍼블릭 액세스 차단의 BlockPublicAcls가 켜져 있으면 공개 ACL은 거부됩니다. " +
-			"버킷 정보의 [퍼블릭 액세스 차단]과 AWS 계정 수준의 차단 설정을 확인하거나, 공개 권한을 빼고 저장하세요 (AccessDenied)")
+		return i18n.New("공개 권한(모든 사용자·인증된 모든 AWS 사용자)을 저장하지 못했습니다. 퍼블릭 액세스 차단의 BlockPublicAcls가 켜져 있으면 공개 ACL은 거부됩니다. 버킷 정보의 [퍼블릭 액세스 차단]과 AWS 계정 수준의 차단 설정을 확인하거나, 공개 권한을 빼고 저장하세요 (AccessDenied)")
 	}
 	return err
 }
@@ -80,10 +79,10 @@ func toGrant(g types.Grant) (Grant, bool) {
 // accessControlPolicy는 Grants를 S3 요청 형식으로 바꾸고 검사한다.
 func accessControlPolicy(in ACLInput) (*types.AccessControlPolicy, error) {
 	if strings.TrimSpace(in.OwnerID) == "" {
-		return nil, errors.New("소유자 ID를 알 수 없어 권한을 바꿀 수 없습니다. 정보를 새로 고친 뒤 다시 시도하세요")
+		return nil, i18n.New("소유자 ID를 알 수 없어 권한을 바꿀 수 없습니다. 정보를 새로 고친 뒤 다시 시도하세요")
 	}
 	if len(in.Grants) > 100 {
-		return nil, errors.New("권한은 100개까지만 지정할 수 있습니다")
+		return nil, i18n.New("권한은 100개까지만 지정할 수 있습니다")
 	}
 	valid := map[types.Permission]bool{}
 	for _, p := range types.Permission("").Values() {
@@ -93,27 +92,27 @@ func accessControlPolicy(in ACLInput) (*types.AccessControlPolicy, error) {
 	for i, g := range in.Grants {
 		p := types.Permission(g.Permission)
 		if !valid[p] {
-			return nil, fmt.Errorf("%d번째 권한의 종류를 알 수 없습니다: %s", i+1, g.Permission)
+			return nil, i18n.Errorf("%d번째 권한의 종류를 알 수 없습니다: %s", i+1, g.Permission)
 		}
 		ge := &types.Grantee{Type: types.Type(g.Type)}
 		switch g.Type {
 		case GranteeUser:
 			if strings.TrimSpace(g.ID) == "" {
-				return nil, fmt.Errorf("%d번째 권한에 사용자 ID가 없습니다", i+1)
+				return nil, i18n.Errorf("%d번째 권한에 사용자 ID가 없습니다", i+1)
 			}
 			ge.ID = aws.String(strings.TrimSpace(g.ID))
 		case GranteeGroup:
 			if strings.TrimSpace(g.URI) == "" {
-				return nil, fmt.Errorf("%d번째 권한에 그룹이 없습니다", i+1)
+				return nil, i18n.Errorf("%d번째 권한에 그룹이 없습니다", i+1)
 			}
 			ge.URI = aws.String(strings.TrimSpace(g.URI))
 		case GranteeEmail:
 			if !strings.Contains(g.Email, "@") {
-				return nil, fmt.Errorf("%d번째 권한의 이메일 주소가 올바르지 않습니다", i+1)
+				return nil, i18n.Errorf("%d번째 권한의 이메일 주소가 올바르지 않습니다", i+1)
 			}
 			ge.EmailAddress = aws.String(strings.TrimSpace(g.Email))
 		default:
-			return nil, fmt.Errorf("%d번째 권한의 대상 유형을 알 수 없습니다: %s", i+1, g.Type)
+			return nil, i18n.Errorf("%d번째 권한의 대상 유형을 알 수 없습니다: %s", i+1, g.Type)
 		}
 		policy.Grants = append(policy.Grants, types.Grant{Grantee: ge, Permission: p})
 	}
@@ -126,7 +125,7 @@ func PutBucketACL(ctx context.Context, c *s3.Client, opt func(*s3.Options), buck
 	if in.Canned != "" {
 		// log-delivery-write(로그 전달 그룹 쓰기)는 버킷용 canned ACL이지만 SDK 목록에 없어 따로 허용한다
 		if in.Canned != "log-delivery-write" && !validCanned(in.Canned, types.BucketCannedACL("").Values()) {
-			return fmt.Errorf("알 수 없는 ACL: %s", in.Canned)
+			return i18n.Errorf("알 수 없는 ACL: %s", in.Canned)
 		}
 		req.ACL = types.BucketCannedACL(in.Canned)
 	} else {
@@ -145,7 +144,7 @@ func PutObjectACL(ctx context.Context, c *s3.Client, opt func(*s3.Options), buck
 	req := &s3.PutObjectAclInput{Bucket: aws.String(bucket), Key: aws.String(key)}
 	if in.Canned != "" {
 		if !validCanned(in.Canned, types.ObjectCannedACL("").Values()) {
-			return fmt.Errorf("알 수 없는 ACL: %s", in.Canned)
+			return i18n.Errorf("알 수 없는 ACL: %s", in.Canned)
 		}
 		req.ACL = types.ObjectCannedACL(in.Canned)
 	} else {
@@ -179,7 +178,7 @@ func PutBucketOwnership(ctx context.Context, c *s3.Client, opt func(*s3.Options)
 		return err
 	}
 	if !validCanned(ownership, types.ObjectOwnership("").Values()) {
-		return fmt.Errorf("알 수 없는 객체 소유권: %s", ownership)
+		return i18n.Errorf("알 수 없는 객체 소유권: %s", ownership)
 	}
 	_, err := c.PutBucketOwnershipControls(ctx, &s3.PutBucketOwnershipControlsInput{
 		Bucket: aws.String(bucket),

@@ -1,0 +1,6 @@
+{
+  "전송 중": "Transfers in progress",
+  "진행 중인 전송이 %d건 있습니다. 종료하면 전송이 취소됩니다. 종료할까요?": "%d transfer(s) in progress. Quitting will cancel them. Quit anyway?",
+  "종료": "Quit",
+  "계속 전송": "Keep transferring"
+}

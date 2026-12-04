@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 
 import { errorMessage } from '../../lib/errors';
+import { t } from '../../i18n';
 
 export interface NamePrompt {
   title: string;
@@ -74,10 +75,10 @@ export function NameModal({ prompt, onClose }: { prompt: NamePrompt | null; onCl
           />
           <Group justify="flex-end" gap="xs">
             <Button variant="subtle" onClick={onClose}>
-              취소
+              {t('취소')}
             </Button>
             <Button type="submit" loading={busy} disabled={!!invalid}>
-              {prompt.confirmLabel ?? '확인'}
+              {prompt.confirmLabel ?? t('확인')}
             </Button>
           </Group>
         </Stack>
@@ -88,17 +89,17 @@ export function NameModal({ prompt, onClose }: { prompt: NamePrompt | null; onCl
 
 // 폴더·파일 이름 한 단계 검사 (Go의 objects.ValidateName과 같은 규칙)
 export function validateObjectName(v: string): string | null {
-  if (!v.trim()) return '이름을 입력하세요';
-  if (v.includes('/')) return '이름에 / 를 쓸 수 없습니다';
-  if (v === '.' || v === '..') return '. 또는 .. 은 이름으로 쓸 수 없습니다';
+  if (!v.trim()) return t('이름을 입력하세요');
+  if (v.includes('/')) return t('이름에 / 를 쓸 수 없습니다');
+  if (v === '.' || v === '..') return t('. 또는 .. 은 이름으로 쓸 수 없습니다');
   return null;
 }
 
 // S3 버킷 이름 규칙 (Go의 objects.ValidateBucketName과 같은 규칙)
 export function validateBucketName(v: string): string | null {
-  if (v.length < 3 || v.length > 63) return '버킷 이름은 3~63자여야 합니다';
-  if (!/^[a-z0-9.-]+$/.test(v)) return '영문 소문자·숫자·하이픈(-)·마침표(.)만 쓸 수 있습니다';
-  if (!/^[a-z0-9].*[a-z0-9]$/.test(v)) return '영문 소문자나 숫자로 시작하고 끝나야 합니다';
-  if (v.includes('..')) return '마침표를 연속으로 쓸 수 없습니다';
+  if (v.length < 3 || v.length > 63) return t('버킷 이름은 3~63자여야 합니다');
+  if (!/^[a-z0-9.-]+$/.test(v)) return t('영문 소문자·숫자·하이픈(-)·마침표(.)만 쓸 수 있습니다');
+  if (!/^[a-z0-9].*[a-z0-9]$/.test(v)) return t('영문 소문자나 숫자로 시작하고 끝나야 합니다');
+  if (v.includes('..')) return t('마침표를 연속으로 쓸 수 없습니다');
   return null;
 }

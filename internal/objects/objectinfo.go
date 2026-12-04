@@ -10,6 +10,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"s3-explorer/internal/i18n"
 )
 
 // 객체 정보 항목 이름 (ObjectInfo.Sections의 키). 기본 정보(HeadObject)는 실패하면 전체 오류로 반환한다.
@@ -207,11 +209,11 @@ func granteeName(g *types.Grantee) string {
 		uri := aws.ToString(g.URI)
 		switch {
 		case strings.HasSuffix(uri, "/AllUsers"):
-			return "모든 사용자 (AllUsers)"
+			return i18n.T("모든 사용자 (AllUsers)")
 		case strings.HasSuffix(uri, "/AuthenticatedUsers"):
-			return "인증된 사용자 (AuthenticatedUsers)"
+			return i18n.T("인증된 사용자 (AuthenticatedUsers)")
 		case strings.HasSuffix(uri, "/LogDelivery"):
-			return "로그 전달 그룹 (LogDelivery)"
+			return i18n.T("로그 전달 그룹 (LogDelivery)")
 		}
 		return uri
 	case aws.ToString(g.EmailAddress) != "":

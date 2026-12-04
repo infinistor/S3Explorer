@@ -8,6 +8,7 @@ import { useAppStore } from '../stores/app';
 import { ObjectEncryptionModal, ObjectLockModal } from './dialogs/SettingsDialogs';
 import { AclModal } from './dialogs/AclModal';
 import { Copyable, InfoGrid, KV, OnOff, PairTable, Section, type Row } from './InfoParts';
+import { locale, t, tc } from '../i18n';
 
 export type PropertyAction = 'meta' | 'tags' | 'presign' | 'versions' | 'class' | 'preview';
 
@@ -64,7 +65,7 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
     setLocalRefresh((v) => v + 1);
     if (reloadList) useAppStore.getState().reload();
   };
-  const edit = (onClick: () => void, label = '편집'): ReactNode => (
+  const edit = (onClick: () => void, label = t('편집')): ReactNode => (
     <Button size="compact-xs" variant="subtle" leftSection={<IconEdit size={12} />} onClick={onClick}>
       {label}
     </Button>
@@ -91,10 +92,10 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
       {onAction && (
         <Group gap="xs">
           <Button size="xs" variant="light" leftSection={<IconLink size={14} />} onClick={() => onAction('presign', target.key)}>
-            공유 URL
+            {t('공유 URL')}
           </Button>
           <Button size="xs" variant="default" leftSection={<IconHistory size={14} />} onClick={() => onAction('versions', target.key)}>
-            버전 기록
+            {t('버전 기록')}
           </Button>
         </Group>
       )}
@@ -104,30 +105,30 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
         <Group gap="xs">
           <Loader size="sm" />
           <Text size="sm" c="dimmed">
-            정보를 조회하는 중…
+            {t('정보를 조회하는 중…')}
           </Text>
         </Group>
       )}
 
       {info && (
         <InfoGrid>
-          <Section title="일반" action={onAction && edit(() => onAction('class', target.key), '클래스 변경')}>
+          <Section title={t('일반')} action={onAction && edit(() => onAction('class', target.key), t('클래스 변경'))}>
             <KV
               rows={[
-                ['크기', `${formatBytes(info.size)} (${info.size.toLocaleString('ko-KR')} bytes)`],
-                ['수정일', formatDate(info.lastModified)],
+                [t('크기'), `${formatBytes(info.size)} (${info.size.toLocaleString(locale())} bytes)`],
+                [t('수정일'), formatDate(info.lastModified)],
                 ['ETag', info.etag],
-                ['스토리지 클래스', info.storageClass || 'STANDARD'],
-                ['버전 ID', info.versionId],
-                ['파트 수', info.partsCount ? info.partsCount.toLocaleString('ko-KR') : ''],
-                ['만료 예정', info.expiration],
-                ['복원 상태', info.restore],
-                ['복제 상태', info.replicationStatus],
+                [t('스토리지 클래스'), info.storageClass || 'STANDARD'],
+                [t('버전 ID'), info.versionId],
+                [t('파트 수'), info.partsCount ? info.partsCount.toLocaleString(locale()) : ''],
+                [t('만료 예정'), info.expiration],
+                [t('복원 상태'), info.restore],
+                [t('복제 상태'), info.replicationStatus],
               ]}
             />
           </Section>
 
-          <Section title="콘텐츠 헤더" action={onAction && edit(() => onAction('meta', target.key))}>
+          <Section title={t('콘텐츠 헤더')} action={onAction && edit(() => onAction('meta', target.key))}>
             <KV
               rows={[
                 ['Content-Type', info.contentType],
@@ -141,62 +142,62 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
             />
           </Section>
 
-          <Section title="암호화" action={edit(() => setForm('encryption'))}>
+          <Section title={t('암호화')} action={edit(() => setForm('encryption'))}>
             {encryption ? (
               <KV
                 rows={[
-                  ['방식', encryption],
-                  ['KMS 키', info.kmsKeyId],
+                  [t('방식'), encryption],
+                  [t('KMS 키'), info.kmsKeyId],
                   ...(info.serverSideEncryption.startsWith('aws:kms')
-                    ? ([['버킷 키', <OnOff key="bk" on={info.bucketKeyEnabled} />]] as Row[])
+                    ? ([[t('버킷 키'), <OnOff key="bk" on={info.bucketKeyEnabled} />]] as Row[])
                     : []),
                 ]}
               />
             ) : (
               <Text size="sm" c="dimmed">
-                없음
+                {t('없음')}
               </Text>
             )}
           </Section>
 
-          <Section title="객체 잠금" action={edit(() => setForm('lock'))}>
+          <Section title={t('객체 잠금')} action={edit(() => setForm('lock'))}>
             {hasLock ? (
               <KV
                 rows={[
-                  ['보존 모드', info.objectLockMode],
-                  ['보존 기한', formatDate(info.objectLockRetainUntil)],
-                  ['법적 보존', info.objectLockLegalHold ? <OnOff key="lh" on={info.objectLockLegalHold === 'ON'} /> : ''],
+                  [t('보존 모드'), info.objectLockMode],
+                  [t('보존 기한'), formatDate(info.objectLockRetainUntil)],
+                  [t('법적 보존'), info.objectLockLegalHold ? <OnOff key="lh" on={info.objectLockLegalHold === 'ON'} /> : ''],
                 ]}
               />
             ) : (
               <Text size="sm" c="dimmed">
-                없음
+                {t('없음')}
               </Text>
             )}
           </Section>
 
-          <Section title="체크섬">
+          <Section title={t('체크섬')}>
             {(info.checksums ?? []).length > 0 ? (
               <KV
                 rows={[
-                  ...(info.checksumType ? ([['유형', info.checksumType]] as Row[]) : []),
+                  ...(info.checksumType ? ([[t('유형'), info.checksumType]] as Row[]) : []),
                   ...(info.checksums ?? []).map((c) => [c.algorithm, c.value] as Row),
                 ]}
               />
             ) : (
               <Text size="sm" c="dimmed">
-                없음
+                {t('없음')}
               </Text>
             )}
           </Section>
 
           <Section
-            title={`사용자 메타데이터${metadata.length ? ` (${metadata.length})` : ''}`}
+            title={metadata.length ? t('사용자 메타데이터 ({count})', { count: metadata.length }) : t('사용자 메타데이터')}
             action={onAction && edit(() => onAction('meta', target.key))}
           >
             {metadata.length === 0 ? (
               <Text size="sm" c="dimmed">
-                없음
+                {t('없음')}
               </Text>
             ) : (
               <PairTable rows={metadata.map(([k, v]) => [`x-amz-meta-${k}`, v ?? ''])} />
@@ -204,26 +205,26 @@ export function ObjectInfoView({ target, onAction, refreshKey }: Props) {
           </Section>
 
           <Section
-            title={`태그${info.tags?.length ? ` (${info.tags.length})` : ''}`}
+            title={info.tags?.length ? t('태그 ({count})', { count: info.tags.length }) : t('태그')}
             status={info.sections?.tags}
             action={onAction && edit(() => onAction('tags', target.key))}
           >
-            <PairTable rows={(info.tags ?? []).map((t) => [t.key, t.value])} />
+            <PairTable rows={(info.tags ?? []).map((tg) => [tg.key, tg.value])} />
           </Section>
 
           <Section
-            title="소유자·권한 (ACL)"
+            title={t('소유자·권한 (ACL)')}
             status={info.sections?.acl}
             action={info.sections?.acl?.state === 'unsupported' ? null : edit(() => setForm('acl'))}
           >
             <Stack gap={4}>
-              <KV rows={[['소유자', info.owner || '-']]} />
+              <KV rows={[[t('소유자'), info.owner || '-']]} />
               {(info.grants ?? []).length > 0 && (
                 <Table withTableBorder verticalSpacing={4} layout="fixed">
                   <Table.Thead>
                     <Table.Tr>
-                      <Table.Th>대상</Table.Th>
-                      <Table.Th w={140}>권한</Table.Th>
+                      <Table.Th>{tc('acl', '대상')}</Table.Th>
+                      <Table.Th w={140}>{t('권한')}</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>

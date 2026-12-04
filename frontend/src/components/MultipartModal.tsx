@@ -7,6 +7,7 @@ import { IconRefresh, IconTrash } from '@tabler/icons-react';
 import { BrowserService, type MultipartUpload } from '../api';
 import { errorMessage, isCancelError } from '../lib/errors';
 import { formatCount, formatDate } from '../lib/format';
+import { t } from '../i18n';
 
 interface Props {
   opened: boolean;
@@ -49,14 +50,15 @@ export function MultipartModal({ opened, onClose, profileId, bucket }: Props) {
 
   const abort = (targets: MultipartUpload[]) =>
     modals.openConfirmModal({
-      title: '미완료 업로드 정리',
+      title: t('미완료 업로드 정리'),
       children: (
         <Text size="sm">
-          {formatCount(targets.length)}건의 미완료 업로드를 취소하고 이미 올라간 파트를 삭제합니다. 진행 중인 다른 프로그램의
-          업로드라면 그 업로드는 실패합니다. 되돌릴 수 없습니다.
+          {t('{count}건의 미완료 업로드를 취소하고 이미 올라간 파트를 삭제합니다. 진행 중인 다른 프로그램의 업로드라면 그 업로드는 실패합니다. 되돌릴 수 없습니다.', {
+            count: formatCount(targets.length),
+          })}
         </Text>
       ),
-      labels: { confirm: '정리', cancel: '취소' },
+      labels: { confirm: t('정리'), cancel: t('취소') },
       confirmProps: { color: 'red' },
       onConfirm: async () => {
         setAborting(true);
@@ -72,9 +74,9 @@ export function MultipartModal({ opened, onClose, profileId, bucket }: Props) {
         }
         setAborting(false);
         if (failed > 0) {
-          notifications.show({ color: 'red', title: `${failed}건 정리 실패`, message: lastErr });
+          notifications.show({ color: 'red', title: t('{count}건 정리 실패', { count: formatCount(failed) }), message: lastErr });
         } else {
-          notifications.show({ color: 'green', message: `${formatCount(targets.length)}건을 정리했습니다` });
+          notifications.show({ color: 'green', message: t('{count}건을 정리했습니다', { count: formatCount(targets.length) }) });
         }
         load();
       },
@@ -84,16 +86,16 @@ export function MultipartModal({ opened, onClose, profileId, bucket }: Props) {
   const allChecked = list.length > 0 && selected.size === list.length;
 
   return (
-    <Modal opened={opened} onClose={onClose} size="xl" title={<Text fw={600}>미완료 멀티파트 업로드 · {bucket}</Text>}>
+    <Modal opened={opened} onClose={onClose} size="xl" title={<Text fw={600}>{t('미완료 멀티파트 업로드 · {bucket}', { bucket })}</Text>}>
       <Stack gap="sm">
         <Text size="sm" c="dimmed">
-          중단된 대용량 업로드는 서버에 파트가 남아 저장 공간을 차지할 수 있습니다. 필요 없는 항목을 정리하세요.
+          {t('중단된 대용량 업로드는 서버에 파트가 남아 저장 공간을 차지할 수 있습니다. 필요 없는 항목을 정리하세요.')}
         </Text>
         {error && <Alert color="red">{error}</Alert>}
         {uploads === null && !error && <Loader size="sm" />}
         {uploads !== null && list.length === 0 && (
           <Text size="sm" c="dimmed">
-            미완료 업로드가 없습니다.
+            {t('미완료 업로드가 없습니다.')}
           </Text>
         )}
         {list.length > 0 && (
@@ -106,11 +108,11 @@ export function MultipartModal({ opened, onClose, profileId, bucket }: Props) {
                       checked={allChecked}
                       indeterminate={selected.size > 0 && !allChecked}
                       onChange={() => setSelected(allChecked ? new Set() : new Set(list.map(id)))}
-                      aria-label="모두 선택"
+                      aria-label={t('모두 선택')}
                     />
                   </Table.Th>
-                  <Table.Th>키</Table.Th>
-                  <Table.Th w={180}>시작 시각</Table.Th>
+                  <Table.Th>{t('키')}</Table.Th>
+                  <Table.Th w={180}>{t('시작 시각')}</Table.Th>
                   <Table.Th w={140}>Upload ID</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -142,12 +144,14 @@ export function MultipartModal({ opened, onClose, profileId, bucket }: Props) {
         )}
         {truncated && (
           <Text size="xs" c="orange">
-            항목이 많아 앞의 {formatCount(list.length)}건만 표시합니다. 정리한 뒤 새로고침하면 나머지가 보입니다.
+            {t('항목이 많아 앞의 {count}건만 표시합니다. 정리한 뒤 새로고침하면 나머지가 보입니다.', {
+              count: formatCount(list.length),
+            })}
           </Text>
         )}
         <Group justify="space-between">
           <Button variant="default" leftSection={<IconRefresh size={14} />} onClick={load} size="xs">
-            새로고침
+            {t('새로고침')}
           </Button>
           <Group gap="xs">
             <Button
@@ -159,7 +163,7 @@ export function MultipartModal({ opened, onClose, profileId, bucket }: Props) {
               loading={aborting}
               onClick={() => abort(list.filter((u) => selected.has(id(u))))}
             >
-              선택 항목 정리 ({formatCount(selected.size)})
+              {t('선택 항목 정리 ({count})', { count: formatCount(selected.size) })}
             </Button>
           </Group>
         </Group>

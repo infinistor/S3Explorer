@@ -6,6 +6,7 @@ import { IconArrowDown, IconArrowUp, IconBucket, IconFile, IconFolderFilled } fr
 import type { Entry } from '../api';
 import { formatBytes, formatDate } from '../lib/format';
 import classes from './ObjectTable.module.css';
+import { t } from '../i18n';
 
 export type SortKey = 'name' | 'size' | 'lastModified' | 'storageClass';
 export interface Sort {
@@ -137,10 +138,10 @@ export function ObjectTable({
   return (
     <Box className={classes.table}>
       <div className={classes.header}>
-        {header('name', '이름')}
-        {header('size', '크기', 'right')}
-        {header('lastModified', isBucketList ? '생성일' : '수정일')}
-        {header('storageClass', '스토리지 클래스')}
+        {header('name', t('이름'))}
+        {header('size', t('크기'), 'right')}
+        {header('lastModified', isBucketList ? t('생성일') : t('수정일'))}
+        {header('storageClass', t('스토리지 클래스'))}
       </div>
       <div
         ref={scrollRef}

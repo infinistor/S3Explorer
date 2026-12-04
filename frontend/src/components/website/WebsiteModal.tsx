@@ -5,6 +5,7 @@ import { Alert, Button, Group, JsonInput, Loader, Radio, Select, Stack, Text, Te
 import { ConfigKind, ObjectService } from '../../api';
 import { errorMessage, isCancelError } from '../../lib/errors';
 import { SettingModal, type BucketTarget } from '../dialogs/SettingsDialogs';
+import { t } from '../../i18n';
 
 type Obj = Record<string, unknown>;
 
@@ -48,9 +49,9 @@ function toText(f: Form): string {
     try {
       rules = JSON.parse(f.rules);
     } catch {
-      throw new Error('라우팅 규칙이 올바른 JSON이 아닙니다.');
+      throw new Error(t('라우팅 규칙이 올바른 JSON이 아닙니다.'));
     }
-    if (!Array.isArray(rules)) throw new Error('라우팅 규칙은 [ ... ] 형식의 목록이어야 합니다.');
+    if (!Array.isArray(rules)) throw new Error(t('라우팅 규칙은 [ ... ] 형식의 목록이어야 합니다.'));
     if (rules.length) doc.RoutingRules = rules;
   }
   return JSON.stringify(doc);
@@ -87,13 +88,13 @@ export function WebsiteModal({ target, onClose, onSaved }: Props) {
 
   return (
     <SettingModal
-      title={`정적 웹 사이트 호스팅 · ${target.bucket}`}
+      title={t('정적 웹 사이트 호스팅 · {bucket}', { bucket: target.bucket })}
       onClose={onClose}
       saveDisabled={invalid}
       onSave={async () => {
         await ObjectService.PutBucketConfig(target.profileId, target.bucket, ConfigKind.ConfigWebsite, toText(form!));
         onSaved();
-        return '정적 웹 사이트 호스팅 설정을 저장했습니다';
+        return t('정적 웹 사이트 호스팅 설정을 저장했습니다');
       }}
       extra={(run, busy) =>
         configured && (
@@ -105,11 +106,11 @@ export function WebsiteModal({ target, onClose, onSaved }: Props) {
               run(async () => {
                 await ObjectService.PutBucketConfig(target.profileId, target.bucket, ConfigKind.ConfigWebsite, '');
                 onSaved();
-                return '정적 웹 사이트 호스팅을 껐습니다';
+                return t('정적 웹 사이트 호스팅을 껐습니다');
               })
             }
           >
-            호스팅 끄기
+            {t('호스팅 끄기')}
           </Button>
         )
       }
@@ -119,43 +120,42 @@ export function WebsiteModal({ target, onClose, onSaved }: Props) {
         <Group gap="xs">
           <Loader size="sm" />
           <Text size="sm" c="dimmed">
-            설정을 불러오는 중…
+            {t('설정을 불러오는 중…')}
           </Text>
         </Group>
       )}
       {form && (
         <Stack gap="sm">
           <Text size="xs" c="dimmed">
-            버킷의 객체를 웹 사이트로 제공합니다. 누구나 보게 하려면 퍼블릭 액세스 차단을 풀고, 객체 읽기(s3:GetObject)를 허용하는 버킷 정책이
-            필요합니다.
+            {t('버킷의 객체를 웹 사이트로 제공합니다. 누구나 보게 하려면 퍼블릭 액세스 차단을 풀고, 객체 읽기(s3:GetObject)를 허용하는 버킷 정책이 필요합니다.')}
           </Text>
           <Radio.Group value={form.mode} onChange={(v) => set({ mode: v as Form['mode'] })}>
             <Group gap="lg">
-              <Radio value="host" label="정적 웹 사이트 호스팅" />
-              <Radio value="redirect" label="모든 요청을 다른 호스트로 리디렉션" />
+              <Radio value="host" label={t('정적 웹 사이트 호스팅')} />
+              <Radio value="redirect" label={t('모든 요청을 다른 호스트로 리디렉션')} />
             </Group>
           </Radio.Group>
 
           {form.mode === 'host' ? (
             <>
               <TextInput
-                label="인덱스 문서"
-                description="폴더 주소(…/)로 요청하면 보여 줄 문서입니다."
+                label={t('인덱스 문서')}
+                description={t('폴더 주소(…/)로 요청하면 보여 줄 문서입니다.')}
                 placeholder="index.html"
                 value={form.index}
                 onChange={(e) => set({ index: e.currentTarget.value })}
                 data-autofocus
               />
               <TextInput
-                label="오류 문서 (선택)"
-                description="404 등 오류일 때 보여 줄 객체 키입니다."
+                label={t('오류 문서 (선택)')}
+                description={t('404 등 오류일 때 보여 줄 객체 키입니다.')}
                 placeholder="error.html"
                 value={form.error}
                 onChange={(e) => set({ error: e.currentTarget.value })}
               />
               <JsonInput
-                label="리디렉션 규칙 (선택)"
-                description="AWS 콘솔의 리디렉션 규칙과 같은 JSON 목록입니다. 비우면 규칙 없음."
+                label={t('리디렉션 규칙 (선택)')}
+                description={t('AWS 콘솔의 리디렉션 규칙과 같은 JSON 목록입니다. 비우면 규칙 없음.')}
                 placeholder={RULES_EXAMPLE}
                 value={form.rules}
                 onChange={(v) => set({ rules: v })}
@@ -169,20 +169,20 @@ export function WebsiteModal({ target, onClose, onSaved }: Props) {
           ) : (
             <>
               <TextInput
-                label="리디렉션할 호스트 이름"
+                label={t('리디렉션할 호스트 이름')}
                 placeholder="www.example.com"
                 value={form.host}
                 onChange={(e) => set({ host: e.currentTarget.value })}
                 data-autofocus
               />
               <Select
-                label="프로토콜"
+                label={t('프로토콜')}
                 w={220}
                 value={form.protocol}
                 allowDeselect={false}
                 onChange={(v) => set({ protocol: v ?? 'same' })}
                 data={[
-                  { value: 'same', label: '요청과 같음' },
+                  { value: 'same', label: t('요청과 같음') },
                   { value: 'http', label: 'http' },
                   { value: 'https', label: 'https' },
                 ]}

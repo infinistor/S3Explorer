@@ -2,8 +2,6 @@ package objects
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"net/url"
 	"sort"
 	"strings"
@@ -12,6 +10,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"s3-explorer/internal/i18n"
 )
 
 // Metadata는 사용자가 편집할 수 있는 객체 속성이다.
@@ -81,16 +81,16 @@ func (m Metadata) applyCreate(in *s3.CreateMultipartUploadInput) {
 func (m Metadata) Validate() error {
 	for k := range m.UserMetadata {
 		if k == "" {
-			return errors.New("메타데이터 키가 비어 있습니다")
+			return i18n.New("메타데이터 키가 비어 있습니다")
 		}
 		for _, r := range k {
 			if r > 127 || !(r == '-' || r == '_' || r == '.' || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z') || ('0' <= r && r <= '9')) {
-				return fmt.Errorf("메타데이터 키 %q에는 영문·숫자·-_. 만 쓸 수 있습니다", k)
+				return i18n.Errorf("메타데이터 키 %q에는 영문·숫자·-_. 만 쓸 수 있습니다", k)
 			}
 		}
 	}
 	if m.Expires != "" && parseExpires(m.Expires) == nil {
-		return errors.New("Expires는 HTTP 날짜 형식이어야 합니다 (예: Mon, 02 Jan 2006 15:04:05 GMT)")
+		return i18n.New("Expires는 HTTP 날짜 형식이어야 합니다 (예: Mon, 02 Jan 2006 15:04:05 GMT)")
 	}
 	return nil
 }
@@ -145,7 +145,7 @@ func GetTags(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, k
 
 // PutTags는 객체 태그를 통째로 바꾼다. 빈 목록이면 태그를 모두 지운다.
 func PutTags(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, key string, tags []Tag) error {
-	set, err := toTagSet(tags, 10, "객체당")
+	set, err := toTagSet(tags, 10, i18n.T("객체당"))
 	if err != nil {
 		return err
 	}
@@ -162,7 +162,7 @@ func PutTags(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, k
 // toTagSet은 태그를 검사해 SDK 형식으로 바꾼다 (키 1~128자, 값 256자 이하, 키 중복 금지, 최대 max개).
 func toTagSet(tags []Tag, max int, scope string) ([]types.Tag, error) {
 	if len(tags) > max {
-		return nil, fmt.Errorf("태그는 %s 최대 %d개까지 붙일 수 있습니다", scope, max)
+		return nil, i18n.Errorf("태그는 %s 최대 %d개까지 붙일 수 있습니다", scope, max)
 	}
 	seen := map[string]bool{}
 	set := make([]types.Tag, 0, len(tags))
@@ -170,13 +170,13 @@ func toTagSet(tags []Tag, max int, scope string) ([]types.Tag, error) {
 		k := strings.TrimSpace(t.Key)
 		switch {
 		case k == "":
-			return nil, errors.New("태그 키가 비어 있습니다")
+			return nil, i18n.New("태그 키가 비어 있습니다")
 		case len([]rune(k)) > 128:
-			return nil, fmt.Errorf("태그 키는 128자 이하여야 합니다: %s", k)
+			return nil, i18n.Errorf("태그 키는 128자 이하여야 합니다: %s", k)
 		case len([]rune(t.Value)) > 256:
-			return nil, fmt.Errorf("태그 값은 256자 이하여야 합니다: %s", k)
+			return nil, i18n.Errorf("태그 값은 256자 이하여야 합니다: %s", k)
 		case seen[k]:
-			return nil, fmt.Errorf("태그 키가 중복됩니다: %s", k)
+			return nil, i18n.Errorf("태그 키가 중복됩니다: %s", k)
 		}
 		seen[k] = true
 		set = append(set, types.Tag{Key: aws.String(k), Value: aws.String(t.Value)})
@@ -192,7 +192,7 @@ const MaxPresignExpiry = 7 * 24 * time.Hour
 // 자격 증명이 임시(세션 토큰)면 실제 유효 기간은 자격 증명 만료 시각까지로 짧아질 수 있다.
 func Presign(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, key string, expires time.Duration, attachment bool) (string, error) {
 	if expires <= 0 || expires > MaxPresignExpiry {
-		return "", errors.New("유효 기간은 1초 이상 7일 이하여야 합니다")
+		return "", i18n.New("유효 기간은 1초 이상 7일 이하여야 합니다")
 	}
 	in := &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)}
 	if attachment {
@@ -213,19 +213,19 @@ func Presign(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, k
 func ValidateName(name string) error {
 	switch {
 	case strings.TrimSpace(name) == "":
-		return errors.New("이름을 입력하세요")
+		return i18n.New("이름을 입력하세요")
 	case strings.Contains(name, "/"):
-		return errors.New("이름에 / 를 쓸 수 없습니다")
+		return i18n.New("이름에 / 를 쓸 수 없습니다")
 	case name == "." || name == "..":
-		return errors.New(". 또는 .. 은 이름으로 쓸 수 없습니다")
+		return i18n.New(". 또는 .. 은 이름으로 쓸 수 없습니다")
 	case len(name) > 1024:
-		return errors.New("이름이 너무 깁니다")
+		return i18n.New("이름이 너무 깁니다")
 	}
 	return nil
 }
 
 // ErrExists는 같은 이름의 객체나 폴더가 이미 있을 때 반환된다.
-var ErrExists = errors.New("같은 이름의 항목이 이미 있습니다")
+var ErrExists = i18n.Lazy("같은 이름의 항목이 이미 있습니다")
 
 // CreateFolder는 prefix 아래에 폴더 표시 객체("이름/")를 만든다.
 func CreateFolder(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, prefix, name string) (string, error) {
@@ -258,19 +258,19 @@ func PrefixExists(ctx context.Context, c *s3.Client, opt func(*s3.Options), buck
 // ValidateBucketName은 S3 버킷 이름 규칙을 검사한다.
 func ValidateBucketName(name string) error {
 	if len(name) < 3 || len(name) > 63 {
-		return errors.New("버킷 이름은 3~63자여야 합니다")
+		return i18n.New("버킷 이름은 3~63자여야 합니다")
 	}
 	for i, r := range name {
 		ok := ('a' <= r && r <= 'z') || ('0' <= r && r <= '9') || r == '-' || r == '.'
 		if !ok {
-			return errors.New("버킷 이름에는 영문 소문자·숫자·하이픈(-)·마침표(.)만 쓸 수 있습니다")
+			return i18n.New("버킷 이름에는 영문 소문자·숫자·하이픈(-)·마침표(.)만 쓸 수 있습니다")
 		}
 		if (i == 0 || i == len(name)-1) && (r == '-' || r == '.') {
-			return errors.New("버킷 이름은 영문 소문자나 숫자로 시작하고 끝나야 합니다")
+			return i18n.New("버킷 이름은 영문 소문자나 숫자로 시작하고 끝나야 합니다")
 		}
 	}
 	if strings.Contains(name, "..") {
-		return errors.New("버킷 이름에 마침표를 연속으로 쓸 수 없습니다")
+		return i18n.New("버킷 이름에 마침표를 연속으로 쓸 수 없습니다")
 	}
 	return nil
 }

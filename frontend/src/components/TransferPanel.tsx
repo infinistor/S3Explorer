@@ -35,30 +35,31 @@ import { errorMessage, isCancelError } from '../lib/errors';
 import { formatBytes, formatCount } from '../lib/format';
 import { useAppStore } from '../stores/app';
 import { isActiveState, useTransfers } from '../stores/transfers';
+import { t, tk } from '../i18n';
 
 const KIND: Record<string, { icon: typeof IconUpload; verb: string }> = {
-  [TransferKind.KindUpload]: { icon: IconUpload, verb: '업로드' },
-  [TransferKind.KindDownload]: { icon: IconDownload, verb: '다운로드' },
-  [TransferKind.KindCopy]: { icon: IconCopy, verb: '복사' },
-  [TransferKind.KindMove]: { icon: IconTransfer, verb: '이동' },
-  [TransferKind.KindDelete]: { icon: IconTrash, verb: '삭제' },
-  [TransferKind.KindStorageClass]: { icon: IconStack2, verb: '클래스 변경' },
+  [TransferKind.KindUpload]: { icon: IconUpload, verb: tk('업로드') },
+  [TransferKind.KindDownload]: { icon: IconDownload, verb: tk('다운로드') },
+  [TransferKind.KindCopy]: { icon: IconCopy, verb: tk('복사') },
+  [TransferKind.KindMove]: { icon: IconTransfer, verb: tk('이동') },
+  [TransferKind.KindDelete]: { icon: IconTrash, verb: tk('삭제') },
+  [TransferKind.KindStorageClass]: { icon: IconStack2, verb: tk('클래스 변경') },
 };
 
 const STATE_LABEL: Record<string, { label: string; color: string }> = {
-  [TransferState.StatePreparing]: { label: '준비 중', color: 'gray' },
-  [TransferState.StateQueued]: { label: '대기', color: 'gray' },
-  [TransferState.StateRunning]: { label: '진행 중', color: 'blue' },
-  [TransferState.StateCompleted]: { label: '완료', color: 'green' },
-  [TransferState.StateFailed]: { label: '실패 있음', color: 'red' },
-  [TransferState.StateCanceled]: { label: '취소됨', color: 'orange' },
+  [TransferState.StatePreparing]: { label: tk('준비 중'), color: 'gray' },
+  [TransferState.StateQueued]: { label: tk('대기'), color: 'gray' },
+  [TransferState.StateRunning]: { label: tk('진행 중'), color: 'blue' },
+  [TransferState.StateCompleted]: { label: tk('완료'), color: 'green' },
+  [TransferState.StateFailed]: { label: tk('실패 있음'), color: 'red' },
+  [TransferState.StateCanceled]: { label: tk('취소됨'), color: 'orange' },
 };
 
 function formatEta(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '';
-  if (seconds < 60) return `${Math.ceil(seconds)}초`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}분 ${Math.ceil(seconds % 60)}초`;
-  return `${Math.floor(seconds / 3600)}시간 ${Math.floor((seconds % 3600) / 60)}분`;
+  if (seconds < 60) return t('{s}초', { s: Math.ceil(seconds) });
+  if (seconds < 3600) return t('{m}분 {s}초', { m: Math.floor(seconds / 60), s: Math.ceil(seconds % 60) });
+  return t('{h}시간 {m}분', { h: Math.floor(seconds / 3600), m: Math.floor((seconds % 3600) / 60) });
 }
 
 /**
@@ -91,7 +92,7 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
   const { icon: Icon, verb } = KIND[b.kind] ?? KIND[TransferKind.KindUpload];
   const isDelete = b.kind === TransferKind.KindDelete;
   // 다른 연결로 복사·이동이면 대상 앞에 연결 이름을 붙인다
-  const dstProfile = useAppStore((s) => (b.dstProfileId ? s.profiles.find((p) => p.id === b.dstProfileId)?.name ?? '다른 연결' : ''));
+  const dstProfile = useAppStore((s) => (b.dstProfileId ? s.profiles.find((p) => p.id === b.dstProfileId)?.name ?? t('다른 연결') : ''));
   const target = dstProfile ? `${dstProfile}: ${b.target}` : b.target;
 
   return (
@@ -103,29 +104,29 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
             {b.title}
           </Text>
           <Text size="xs" c="dimmed" truncate>
-            {isDelete ? `${verb} · ${target}` : `${verb} → ${target}`}
+            {isDelete ? `${t(verb)} · ${target}` : `${t(verb)} → ${target}`}
           </Text>
         </Group>
         <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
           <Badge size="sm" variant="light" color={st.color}>
-            {st.label}
+            {t(st.label)}
           </Badge>
           {active && (
-            <Tooltip label="취소">
+            <Tooltip label={t('취소')}>
               <ActionIcon size="sm" variant="subtle" color="gray" onClick={() => run(() => TransferService.Cancel(b.id))}>
                 <IconX size={14} />
               </ActionIcon>
             </Tooltip>
           )}
           {!active && (b.failed > 0 || b.canceled > 0) && (
-            <Tooltip label="실패·취소 항목 다시 시도">
+            <Tooltip label={t('실패·취소 항목 다시 시도')}>
               <ActionIcon size="sm" variant="subtle" color="gray" onClick={() => run(() => TransferService.RetryFailed(b.id))}>
                 <IconRotateClockwise size={14} />
               </ActionIcon>
             </Tooltip>
           )}
           {!active && (
-            <Tooltip label="목록에서 지우기">
+            <Tooltip label={t('목록에서 지우기')}>
               <ActionIcon size="sm" variant="subtle" color="gray" onClick={() => run(() => TransferService.Remove(b.id))}>
                 <IconTrash size={14} />
               </ActionIcon>
@@ -145,12 +146,17 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
       <Group justify="space-between" mt={4} gap="xs">
         <Text size="xs" c="dimmed">
           {b.state === TransferState.StatePreparing
-            ? '파일 목록을 만드는 중…'
+            ? t('파일 목록을 만드는 중…')
             : isDelete || b.totalBytes === 0
-              ? `${formatCount(b.completed)} / ${formatCount(b.total)}개`
-              : `${formatCount(b.completed)} / ${formatCount(b.total)}개 · ${formatBytes(b.doneBytes)} / ${formatBytes(b.totalBytes)}`}
-          {b.skipped > 0 && ` · 건너뜀 ${formatCount(b.skipped)}`}
-          {b.canceled > 0 && ` · 취소 ${formatCount(b.canceled)}`}
+              ? t('{done} / {total}개', { done: formatCount(b.completed), total: formatCount(b.total) })
+              : t('{done} / {total}개 · {doneBytes} / {totalBytes}', {
+                  done: formatCount(b.completed),
+                  total: formatCount(b.total),
+                  doneBytes: formatBytes(b.doneBytes),
+                  totalBytes: formatBytes(b.totalBytes),
+                })}
+          {b.skipped > 0 && t(' · 건너뜀 {count}', { count: formatCount(b.skipped) })}
+          {b.canceled > 0 && t(' · 취소 {count}', { count: formatCount(b.canceled) })}
         </Text>
         <Group gap="xs">
           {b.failed > 0 && (
@@ -158,7 +164,7 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
               <Group gap={2}>
                 <IconAlertCircle size={12} color="var(--mantine-color-red-6)" />
                 <Text size="xs" c="red" td="underline">
-                  실패 {formatCount(b.failed)}
+                  {t('실패 {count}', { count: formatCount(b.failed) })}
                 </Text>
               </Group>
             </UnstyledButton>
@@ -166,8 +172,10 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
           {b.state === TransferState.StateRunning && (b.bytesPerSec > 0 || b.filesPerSec > 0) && (
             <Text size="xs" c="dimmed">
               {formatBytes(b.bytesPerSec)}/s
-              {b.total > 1 && b.filesPerSec > 0 && ` · ${b.filesPerSec.toFixed(b.filesPerSec < 10 ? 1 : 0)}개/s`}
-              {eta && ` · 남은 시간 약 ${eta}`}
+              {b.total > 1 &&
+                b.filesPerSec > 0 &&
+                t(' · {rate}개/s', { rate: b.filesPerSec.toFixed(b.filesPerSec < 10 ? 1 : 0) })}
+              {eta && t(' · 남은 시간 약 {eta}', { eta })}
             </Text>
           )}
         </Group>
@@ -216,14 +224,14 @@ function FailuresModal({ batch, onClose }: { batch: Batch | null; onClose: () =>
       opened={!!batch}
       onClose={onClose}
       size="xl"
-      title={<Text fw={600}>실패 항목 · {batch?.title}</Text>}
+      title={<Text fw={600}>{t('실패 항목 · {title}', { title: batch?.title ?? '' })}</Text>}
     >
       <ScrollArea.Autosize mah={420}>
         <Table stickyHeader verticalSpacing={4} fz="sm" layout="fixed">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>항목</Table.Th>
-              <Table.Th>오류</Table.Th>
+              <Table.Th>{t('항목')}</Table.Th>
+              <Table.Th>{t('오류')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -263,12 +271,12 @@ export function TransferPanel() {
           <Group gap="xs">
             {open ? <IconChevronDown size={16} /> : <IconChevronUp size={16} />}
             <Text size="sm" fw={600}>
-              전송
+              {t('전송')}
             </Text>
             <Text size="xs" c="dimmed">
-              {active > 0 ? `진행 ${active}건` : '진행 중인 전송 없음'}
+              {active > 0 ? t('진행 {count}건', { count: active }) : t('진행 중인 전송 없음')}
               {speed > 0 && ` · ${formatBytes(speed)}/s`}
-              {failed > 0 && ` · 실패 있음 ${failed}건`}
+              {failed > 0 && t(' · 실패 있음 {count}건', { count: failed })}
             </Text>
           </Group>
         </UnstyledButton>
@@ -279,7 +287,7 @@ export function TransferPanel() {
           disabled={batches.length === active}
           onClick={() => run(() => TransferService.ClearFinished())}
         >
-          끝난 항목 지우기
+          {t('끝난 항목 지우기')}
         </Button>
       </Group>
       {open && (

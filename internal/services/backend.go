@@ -2,12 +2,12 @@ package services
 
 import (
 	"context"
-	"fmt"
 	"sync"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"s3-explorer/internal/browser"
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/profile"
 	"s3-explorer/internal/s3client"
 )
@@ -82,7 +82,7 @@ func (b *Backend) secretFor(p profile.Profile) (string, error) {
 	}
 	s, err := b.store.Secrets().Get(p.ID)
 	if err != nil {
-		return "", fmt.Errorf("키체인에서 Secret Key를 읽지 못했습니다: %w", err)
+		return "", i18n.Errorf("키체인에서 Secret Key를 읽지 못했습니다: %w", err)
 	}
 	return s, nil
 }

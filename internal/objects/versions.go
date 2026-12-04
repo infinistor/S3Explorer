@@ -2,7 +2,6 @@ package objects
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -10,6 +9,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"s3-explorer/internal/i18n"
 )
 
 const (
@@ -20,7 +21,7 @@ const (
 )
 
 // ErrNotDeleted는 되살리려는 객체가 삭제된 상태가 아닐 때의 오류다.
-var ErrNotDeleted = errors.New("삭제된 객체가 아닙니다. 다른 사용자가 이미 되살렸거나 새로 올렸을 수 있습니다")
+var ErrNotDeleted = i18n.Lazy("삭제된 객체가 아닙니다. 다른 사용자가 이미 되살렸거나 새로 올렸을 수 있습니다")
 
 // ObjectVersion은 객체의 버전 하나 또는 삭제 표시(delete marker) 하나다.
 type ObjectVersion struct {
@@ -202,7 +203,7 @@ func Undelete(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, 
 // RestoreVersion은 이전 버전을 같은 키에 복사해 새 현재 버전으로 만든다. 기존 버전은 모두 남는다.
 func RestoreVersion(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, key, versionID string, size int64, partConcurrency int) error {
 	if versionID == "" {
-		return errors.New("복원할 버전을 지정하세요")
+		return i18n.New("복원할 버전을 지정하세요")
 	}
 	return Copy(ctx, c, opt, CopySpec{
 		SrcBucket: bucket, SrcKey: key, SrcVersionID: versionID,
@@ -214,7 +215,7 @@ func RestoreVersion(ctx context.Context, c *s3.Client, opt func(*s3.Options), bu
 // DeleteVersion은 버전 하나(또는 삭제 표시 하나)를 영구 삭제한다.
 func DeleteVersion(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket, key, versionID string) error {
 	if versionID == "" {
-		return errors.New("삭제할 버전을 지정하세요")
+		return i18n.New("삭제할 버전을 지정하세요")
 	}
 	_, err := c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(key), VersionId: aws.String(versionID)}, opt)
 	return err

@@ -25,6 +25,7 @@ import { errorMessage, isCancelError } from '../../lib/errors';
 import { formatBytes, formatCount, formatDate } from '../../lib/format';
 import { Copyable } from '../InfoParts';
 import type { ObjectRef } from './ObjectDialogs';
+import { t } from '../../i18n';
 
 export interface PrefixRef {
   profileId: string;
@@ -86,7 +87,7 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
       setReloadKey((k) => k + 1);
       onChanged();
     } catch (err) {
-      notifications.show({ color: 'red', title: '작업 실패', message: errorMessage(err), autoClose: 8000 });
+      notifications.show({ color: 'red', title: t('작업 실패'), message: errorMessage(err), autoClose: 8000 });
     } finally {
       setBusy(null);
     }
@@ -96,31 +97,34 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
     run(
       v.versionId,
       () => ObjectService.RestoreVersion(target.profileId, target.bucket, target.key, v.versionId, v.size),
-      `${formatDate(v.lastModified)} 버전을 현재 버전으로 복원했습니다`,
+      t('{date} 버전을 현재 버전으로 복원했습니다', { date: formatDate(v.lastModified) }),
     );
 
   const undelete = () =>
-    run('undelete', () => ObjectService.Undelete(target.profileId, target.bucket, [target.key]), `"${baseName(target.key)}"을(를) 되살렸습니다`);
+    run('undelete', () => ObjectService.Undelete(target.profileId, target.bucket, [target.key]), t('"{name}"을(를) 되살렸습니다', { name: baseName(target.key) }));
 
   const removeVersion = (v: ObjectVersion) =>
     modals.openConfirmModal({
-      title: v.deleteMarker ? '삭제 표시 제거' : '버전 영구 삭제',
+      title: v.deleteMarker ? t('삭제 표시 제거') : t('버전 영구 삭제'),
       children: (
         <Text size="sm">
           {v.deleteMarker
-            ? '이 삭제 표시를 지웁니다.'
-            : `${formatDate(v.lastModified)}에 만들어진 버전(${formatBytes(v.size)})을 영구 삭제합니다. 되돌릴 수 없습니다.`}
-          {v.isLatest && !v.deleteMarker && ' 현재 버전을 지우면 바로 이전 버전이 현재 버전이 됩니다.'}
-          {v.isLatest && v.deleteMarker && ' 바로 이전 버전이 다시 현재 버전이 됩니다.'}
+            ? t('이 삭제 표시를 지웁니다.')
+            : t('{date}에 만들어진 버전({size})을 영구 삭제합니다. 되돌릴 수 없습니다.', {
+                date: formatDate(v.lastModified),
+                size: formatBytes(v.size),
+              })}
+          {v.isLatest && !v.deleteMarker && ' ' + t('현재 버전을 지우면 바로 이전 버전이 현재 버전이 됩니다.')}
+          {v.isLatest && v.deleteMarker && ' ' + t('바로 이전 버전이 다시 현재 버전이 됩니다.')}
         </Text>
       ),
-      labels: { confirm: '삭제', cancel: '취소' },
+      labels: { confirm: t('삭제'), cancel: t('취소') },
       confirmProps: { color: 'red' },
       onConfirm: () =>
         run(
           v.versionId,
           () => ObjectService.DeleteVersion(target.profileId, target.bucket, target.key, v.versionId),
-          v.deleteMarker ? '삭제 표시를 지웠습니다' : '버전을 영구 삭제했습니다',
+          v.deleteMarker ? t('삭제 표시를 지웠습니다') : t('버전을 영구 삭제했습니다'),
         ),
     });
 
@@ -132,7 +136,7 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
       title={
         <Group gap={6}>
           <IconHistory size={18} />
-          <Text fw={600}>버전 기록</Text>
+          <Text fw={600}>{t('버전 기록')}</Text>
           <Text c="dimmed" size="sm" style={{ wordBreak: 'break-all' }}>
             {target.key}
           </Text>
@@ -145,28 +149,30 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
           <Group gap="xs">
             <Loader size="sm" />
             <Text size="sm" c="dimmed">
-              버전 목록을 불러오는 중…
+              {t('버전 목록을 불러오는 중…')}
             </Text>
           </Group>
         )}
-        {list && versions.length === 0 && <Alert color="gray">버전이 없습니다. 이미 모든 버전이 삭제되었을 수 있습니다.</Alert>}
+        {list && versions.length === 0 && <Alert color="gray">{t('버전이 없습니다. 이미 모든 버전이 삭제되었을 수 있습니다.')}</Alert>}
         {isDeleted && (
-          <Alert color="orange" title="삭제된 객체">
+          <Alert color="orange" title={t('삭제된 객체')}>
             <Group justify="space-between" gap="xs">
-              <Text size="sm">현재 버전이 삭제 표시입니다. 되살리면 가장 최근의 이전 버전이 다시 현재 버전이 됩니다.</Text>
+              <Text size="sm">{t('현재 버전이 삭제 표시입니다. 되살리면 가장 최근의 이전 버전이 다시 현재 버전이 됩니다.')}</Text>
               <Button size="xs" leftSection={<IconRestore size={14} />} loading={busy === 'undelete'} onClick={undelete}>
-                되살리기
+                {t('되살리기')}
               </Button>
             </Group>
           </Alert>
         )}
         {unversioned && (
           <Text size="xs" c="dimmed">
-            버전 관리를 켜기 전에 올린 객체이거나 버전 관리가 꺼진 버킷입니다. 이전 버전을 남기려면 버킷 정보에서 버전 관리를 켜세요.
+            {t('버전 관리를 켜기 전에 올린 객체이거나 버전 관리가 꺼진 버킷입니다. 이전 버전을 남기려면 버킷 정보에서 버전 관리를 켜세요.')}
           </Text>
         )}
         {list?.truncated && (
-          <Alert color="yellow">버전이 너무 많아 최근 {formatCount(versions.length)}개만 표시합니다.</Alert>
+          <Alert color="yellow">
+            {t('버전이 너무 많아 최근 {count}개만 표시합니다.', { count: formatCount(versions.length) })}
+          </Alert>
         )}
 
         {versions.length > 0 && (
@@ -174,12 +180,12 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
             <Table striped highlightOnHover stickyHeader verticalSpacing={6} layout="fixed">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th w={110}>상태</Table.Th>
-                  <Table.Th w={170}>수정일</Table.Th>
+                  <Table.Th w={110}>{t('상태')}</Table.Th>
+                  <Table.Th w={170}>{t('수정일')}</Table.Th>
                   <Table.Th w={100} ta="right">
-                    크기
+                    {t('크기')}
                   </Table.Th>
-                  <Table.Th>버전 ID</Table.Th>
+                  <Table.Th>{t('버전 ID')}</Table.Th>
                   <Table.Th w={48} />
                 </Table.Tr>
               </Table.Thead>
@@ -190,12 +196,12 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
                       <Group gap={4} wrap="nowrap">
                         {v.isLatest && (
                           <Badge size="sm" variant="light" color={v.deleteMarker ? 'orange' : 'teal'}>
-                            현재
+                            {t('현재')}
                           </Badge>
                         )}
                         {v.deleteMarker && (
                           <Badge size="sm" variant="outline" color="gray">
-                            삭제 표시
+                            {t('삭제 표시')}
                           </Badge>
                         )}
                       </Group>
@@ -209,7 +215,7 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
                             {shortId(v.versionId)}
                           </Text>
                         </Tooltip>
-                        <Copyable value={v.versionId} label="버전 ID 복사" />
+                        <Copyable value={v.versionId} label={t('버전 ID 복사')} />
                       </Group>
                     </Table.Td>
                     <Table.Td>
@@ -218,24 +224,24 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
                       ) : (
                         <Menu position="bottom-end" withinPortal>
                           <Menu.Target>
-                            <ActionIcon variant="subtle" color="gray" aria-label="버전 작업" disabled={!!busy}>
+                            <ActionIcon variant="subtle" color="gray" aria-label={t('버전 작업')} disabled={!!busy}>
                               <IconDots size={16} />
                             </ActionIcon>
                           </Menu.Target>
                           <Menu.Dropdown>
                             {!v.deleteMarker && (
                               <Menu.Item leftSection={<IconDownload size={14} />} onClick={() => onDownload(target.key, v.versionId)}>
-                                이 버전 다운로드…
+                                {t('이 버전 다운로드…')}
                               </Menu.Item>
                             )}
                             {!v.deleteMarker && !v.isLatest && (
                               <Menu.Item leftSection={<IconRestore size={14} />} onClick={() => restore(v)}>
-                                이 버전으로 복원
+                                {t('이 버전으로 복원')}
                               </Menu.Item>
                             )}
                             {!v.deleteMarker && <Menu.Divider />}
                             <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={() => removeVersion(v)}>
-                              {v.deleteMarker ? '삭제 표시 제거…' : '이 버전 영구 삭제…'}
+                              {v.deleteMarker ? t('삭제 표시 제거…') : t('이 버전 영구 삭제…')}
                             </Menu.Item>
                           </Menu.Dropdown>
                         </Menu>
@@ -248,7 +254,7 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
           </ScrollArea.Autosize>
         )}
         <Text size="xs" c="dimmed">
-          복원하면 선택한 버전을 복사해 새 현재 버전을 만듭니다. 기존 버전은 그대로 남습니다.
+          {t('복원하면 선택한 버전을 복사해 새 현재 버전을 만듭니다. 기존 버전은 그대로 남습니다.')}
         </Text>
       </Stack>
     </Modal>
@@ -312,10 +318,10 @@ export function DeletedModal({ target, onClose, onChanged, onShowVersions }: Del
     setRestoring(true);
     try {
       await ObjectService.Undelete(target.profileId, target.bucket, keys);
-      notifications.show({ color: 'green', message: `${formatCount(keys.length)}개 항목을 되살렸습니다` });
+      notifications.show({ color: 'green', message: t('{count}개 항목을 되살렸습니다', { count: formatCount(keys.length) }) });
       onChanged();
     } catch (err) {
-      notifications.show({ color: 'red', title: '되살리기 실패', message: errorMessage(err), autoClose: 8000 });
+      notifications.show({ color: 'red', title: t('되살리기 실패'), message: errorMessage(err), autoClose: 8000 });
       onChanged();
     } finally {
       setRestoring(false);
@@ -332,7 +338,7 @@ export function DeletedModal({ target, onClose, onChanged, onShowVersions }: Del
       title={
         <Group gap={6}>
           <IconRestore size={18} />
-          <Text fw={600}>삭제된 항목</Text>
+          <Text fw={600}>{t('삭제된 항목')}</Text>
           <Text c="dimmed" size="sm" style={{ wordBreak: 'break-all' }}>
             {where}
           </Text>
@@ -341,29 +347,30 @@ export function DeletedModal({ target, onClose, onChanged, onShowVersions }: Del
     >
       <Stack gap="sm">
         <Text size="xs" c="dimmed">
-          버전 관리가 켜진 버킷에서 삭제했지만 이전 버전이 남아 있는 객체입니다(하위 폴더 포함). 되살리면 삭제 직전 버전이 다시 현재
-          버전이 됩니다.
+          {t('버전 관리가 켜진 버킷에서 삭제했지만 이전 버전이 남아 있는 객체입니다(하위 폴더 포함). 되살리면 삭제 직전 버전이 다시 현재 버전이 됩니다.')}
         </Text>
         {error && <Alert color="red">{error}</Alert>}
         {!list && !error && (
           <Group gap="xs">
             <Loader size="sm" />
             <Text size="sm" c="dimmed">
-              삭제된 항목을 찾는 중…
+              {t('삭제된 항목을 찾는 중…')}
             </Text>
           </Group>
         )}
         {list?.truncated && (
-          <Alert color="yellow">버전이 너무 많아 일부만 확인했습니다. 더 아래 폴더에서 다시 열면 나머지를 볼 수 있습니다.</Alert>
+          <Alert color="yellow">
+            {t('버전이 너무 많아 일부만 확인했습니다. 더 아래 폴더에서 다시 열면 나머지를 볼 수 있습니다.')}
+          </Alert>
         )}
-        {list && (list.items ?? []).length === 0 && <Alert color="gray">삭제된 항목이 없습니다.</Alert>}
+        {list && (list.items ?? []).length === 0 && <Alert color="gray">{t('삭제된 항목이 없습니다.')}</Alert>}
 
         {list && (list.items ?? []).length > 0 && (
           <>
             <TextInput
               size="xs"
               leftSection={<IconSearch size={14} />}
-              placeholder="이름으로 찾기"
+              placeholder={t('이름으로 찾기')}
               value={filter}
               onChange={(e) => setFilter(e.currentTarget.value)}
             />
@@ -372,15 +379,15 @@ export function DeletedModal({ target, onClose, onChanged, onShowVersions }: Del
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th w={36}>
-                      <Checkbox size="xs" checked={allChecked} indeterminate={!allChecked && checked.size > 0} onChange={toggleAll} aria-label="모두 선택" />
+                      <Checkbox size="xs" checked={allChecked} indeterminate={!allChecked && checked.size > 0} onChange={toggleAll} aria-label={t('모두 선택')} />
                     </Table.Th>
-                    <Table.Th>이름</Table.Th>
-                    <Table.Th w={170}>삭제일</Table.Th>
+                    <Table.Th>{t('이름')}</Table.Th>
+                    <Table.Th w={170}>{t('삭제일')}</Table.Th>
                     <Table.Th w={100} ta="right">
-                      크기
+                      {t('크기')}
                     </Table.Th>
                     <Table.Th w={70} ta="right">
-                      버전
+                      {t('버전')}
                     </Table.Th>
                     <Table.Th w={40} />
                   </Table.Tr>
@@ -400,11 +407,11 @@ export function DeletedModal({ target, onClose, onChanged, onShowVersions }: Del
                       <Table.Td ta="right">{d.versions > 0 ? formatBytes(d.size) : '-'}</Table.Td>
                       <Table.Td ta="right">{formatCount(d.versions)}</Table.Td>
                       <Table.Td>
-                        <Tooltip label="버전 기록" openDelay={300}>
+                        <Tooltip label={t('버전 기록')} openDelay={300}>
                           <ActionIcon
                             variant="subtle"
                             color="gray"
-                            aria-label="버전 기록"
+                            aria-label={t('버전 기록')}
                             onClick={(e) => {
                               e.stopPropagation();
                               onShowVersions(d.key);
@@ -424,14 +431,21 @@ export function DeletedModal({ target, onClose, onChanged, onShowVersions }: Del
 
         <Group justify="space-between">
           <Text size="sm" c="dimmed">
-            {list ? `${formatCount((list.items ?? []).length)}개${filter ? ` 중 ${formatCount(items.length)}개 표시` : ''}` : ''}
+            {list
+              ? filter
+                ? t('{total}개 중 {count}개 표시', {
+                    total: formatCount((list.items ?? []).length),
+                    count: formatCount(items.length),
+                  })
+                : t('{count}개', { count: formatCount((list.items ?? []).length) })
+              : ''}
           </Text>
           <Group gap="xs">
             <Button variant="subtle" onClick={onClose}>
-              닫기
+              {t('닫기')}
             </Button>
             <Button leftSection={<IconRestore size={16} />} disabled={checked.size === 0} loading={restoring} onClick={restore}>
-              {checked.size > 0 ? `${formatCount(checked.size)}개 되살리기` : '되살리기'}
+              {checked.size > 0 ? t('{count}개 되살리기', { count: formatCount(checked.size) }) : t('되살리기')}
             </Button>
           </Group>
         </Group>

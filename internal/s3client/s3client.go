@@ -8,8 +8,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -23,6 +21,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"s3-explorer/internal/i18n"
 	"s3-explorer/internal/profile"
 	"s3-explorer/internal/reqlog"
 )
@@ -41,7 +40,7 @@ func New(ctx context.Context, p profile.Profile, secret string) (*s3.Client, err
 	switch p.AuthMode {
 	case profile.AuthKeys:
 		if secret == "" {
-			return nil, errors.New("Secret Key가 없습니다. 연결 설정에서 다시 입력하세요")
+			return nil, i18n.New("Secret Key가 없습니다. 연결 설정에서 다시 입력하세요")
 		}
 		// 사용자의 ~/.aws 설정이나 AWS_* 환경 변수가 섞이지 않도록 직접 구성한다.
 		cfg = aws.Config{
@@ -61,13 +60,13 @@ func New(ctx context.Context, p profile.Profile, secret string) (*s3.Client, err
 		}
 		cfg, err = config.LoadDefaultConfig(ctx, opts...)
 		if err != nil {
-			return nil, fmt.Errorf("AWS 프로필 %q 로드 실패: %w", p.AWSProfile, err)
+			return nil, i18n.Errorf("AWS 프로필 %q 로드 실패: %w", p.AWSProfile, err)
 		}
 		if cfg.Region == "" {
 			cfg.Region = profile.DefaultRegion
 		}
 	default:
-		return nil, fmt.Errorf("알 수 없는 인증 방식: %q", p.AuthMode)
+		return nil, i18n.Errorf("알 수 없는 인증 방식: %q", p.AuthMode)
 	}
 
 	client := s3.NewFromConfig(cfg, func(o *s3.Options) {
@@ -104,14 +103,14 @@ func newHTTPClient(p profile.Profile) (*awshttp.BuildableClient, error) {
 		if p.CACertPath != "" {
 			pem, err := os.ReadFile(p.CACertPath)
 			if err != nil {
-				return nil, fmt.Errorf("CA 인증서 파일을 읽을 수 없습니다: %w", err)
+				return nil, i18n.Errorf("CA 인증서 파일을 읽을 수 없습니다: %w", err)
 			}
 			pool, err := x509.SystemCertPool()
 			if err != nil || pool == nil {
 				pool = x509.NewCertPool()
 			}
 			if !pool.AppendCertsFromPEM(pem) {
-				return nil, errors.New("CA 인증서 파일에서 PEM 인증서를 찾지 못했습니다")
+				return nil, i18n.New("CA 인증서 파일에서 PEM 인증서를 찾지 못했습니다")
 			}
 			tlsCfg.RootCAs = pool
 		}
@@ -124,7 +123,7 @@ func newHTTPClient(p profile.Profile) (*awshttp.BuildableClient, error) {
 	case profile.ProxyCustom:
 		u, err := url.Parse(p.ProxyURL)
 		if err != nil {
-			return nil, fmt.Errorf("프록시 URL 오류: %w", err)
+			return nil, i18n.Errorf("프록시 URL 오류: %w", err)
 		}
 		proxy = http.ProxyURL(u)
 	default:

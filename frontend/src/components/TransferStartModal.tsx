@@ -16,8 +16,10 @@ import { Dialogs } from '@wailsio/runtime';
 
 import { Conflict, TransferService } from '../api';
 import { errorMessage } from '../lib/errors';
+import { formatCount } from '../lib/format';
 import { useSettings } from '../stores/settings';
 import { useTransfers } from '../stores/transfers';
+import { t, tk } from '../i18n';
 
 // 다운로드 시작 전 확인 대화상자에 넘기는 요청 (업로드는 묻지 않고 startUpload로 바로 시작)
 export type PendingTransfer = {
@@ -30,18 +32,18 @@ export type PendingTransfer = {
 };
 
 export const CONFLICT_LABELS: Record<Conflict, string> = {
-  [Conflict.$zero]: '덮어쓰기',
-  [Conflict.ConflictOverwrite]: '덮어쓰기',
-  [Conflict.ConflictSkip]: '건너뛰기',
-  [Conflict.ConflictRename]: '이름 바꿔 저장',
+  [Conflict.$zero]: tk('덮어쓰기'),
+  [Conflict.ConflictOverwrite]: tk('덮어쓰기'),
+  [Conflict.ConflictSkip]: tk('건너뛰기'),
+  [Conflict.ConflictRename]: tk('이름 바꿔 저장'),
 };
 
 const MAX_LISTED = 8;
 
 function baseName(p: string): string {
-  const t = p.replace(/[\\/]+$/, '');
-  const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
-  return i >= 0 ? t.slice(i + 1) : t;
+  const s = p.replace(/[\\/]+$/, '');
+  const i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'));
+  return i >= 0 ? s.slice(i + 1) : s;
 }
 
 export async function pickDirectory(title: string): Promise<string> {
@@ -67,12 +69,18 @@ export async function startUpload(req: UploadRequest): Promise<void> {
   try {
     await TransferService.StartUpload({ ...req, conflict });
     useTransfers.getState().setPanelOpen(true);
-    const what = req.paths.length === 1 ? baseName(req.paths[0]) : `${req.paths.length}개 항목`;
+    const label = t(CONFLICT_LABELS[conflict]);
     notifications.show({
-      message: `${what} 업로드를 시작했습니다 (같은 이름이 있으면 ${CONFLICT_LABELS[conflict]})`,
+      message:
+        req.paths.length === 1
+          ? t('{name} 업로드를 시작했습니다 (같은 이름이 있으면 {conflict})', { name: baseName(req.paths[0]), conflict: label })
+          : t('{count}개 항목 업로드를 시작했습니다 (같은 이름이 있으면 {conflict})', {
+              count: formatCount(req.paths.length),
+              conflict: label,
+            }),
     });
   } catch (err) {
-    notifications.show({ color: 'red', title: '업로드를 시작하지 못했습니다', message: errorMessage(err) });
+    notifications.show({ color: 'red', title: t('업로드를 시작하지 못했습니다'), message: errorMessage(err) });
   }
 }
 
@@ -101,7 +109,7 @@ export function TransferStartModal({ pending, onClose }: Props) {
 
   const chooseDest = async () => {
     try {
-      const dir = await pickDirectory('저장할 폴더 선택');
+      const dir = await pickDirectory(t('저장할 폴더 선택'));
       if (dir) setDestDir(dir);
     } catch (err) {
       notifications.show({ color: 'red', message: errorMessage(err) });
@@ -124,21 +132,21 @@ export function TransferStartModal({ pending, onClose }: Props) {
       setPanelOpen(true);
       onClose();
     } catch (err) {
-      notifications.show({ color: 'red', title: '전송을 시작하지 못했습니다', message: errorMessage(err) });
+      notifications.show({ color: 'red', title: t('전송을 시작하지 못했습니다'), message: errorMessage(err) });
     } finally {
       setStarting(false);
     }
   };
 
   return (
-    <Modal opened onClose={onClose} title={<Text fw={600}>다운로드</Text>} size="lg">
+    <Modal opened onClose={onClose} title={<Text fw={600}>{t('다운로드')}</Text>} size="lg">
       <Stack gap="md">
         <div>
           <Text size="sm" fw={500} mb={4}>
-            {`받을 항목 ${names.length}개`}
+            {t('받을 항목 {count}개', { count: formatCount(names.length) })}
             <Text span size="xs" c="dimmed">
               {' '}
-              {pending.versionId ? `(버전 ${pending.versionId})` : '(폴더는 하위 항목까지 모두 전송)'}
+              {pending.versionId ? t('(버전 {version})', { version: pending.versionId }) : t('(폴더는 하위 항목까지 모두 전송)')}
             </Text>
           </Text>
           <ScrollArea.Autosize mah={150}>
@@ -149,7 +157,7 @@ export function TransferStartModal({ pending, onClose }: Props) {
             </List>
             {names.length > MAX_LISTED && (
               <Text size="sm" c="dimmed">
-                외 {names.length - MAX_LISTED}개
+                {t('외 {count}개', { count: formatCount(names.length - MAX_LISTED) })}
               </Text>
             )}
           </ScrollArea.Autosize>
@@ -158,34 +166,34 @@ export function TransferStartModal({ pending, onClose }: Props) {
         <Group align="flex-end" gap="xs">
           <TextInput
             style={{ flex: 1 }}
-            label="저장할 폴더"
+            label={t('저장할 폴더')}
             value={destDir}
             onChange={(e) => setDestDir(e.currentTarget.value)}
             placeholder="C:\Users\...\Downloads"
           />
           <Button variant="default" leftSection={<IconFolderOpen size={16} />} onClick={chooseDest}>
-            찾기
+            {t('찾기')}
           </Button>
         </Group>
 
         <Radio.Group
-          label="같은 이름이 이미 있으면"
+          label={t('같은 이름이 이미 있으면')}
           value={conflict}
           onChange={(v) => setConflict(v as Conflict)}
         >
           <Group mt={6} gap="lg">
-            <Radio value={Conflict.ConflictOverwrite} label="덮어쓰기" />
-            <Radio value={Conflict.ConflictSkip} label="건너뛰기" />
-            <Radio value={Conflict.ConflictRename} label="이름 바꿔 저장 (예: 파일 (1).txt)" />
+            <Radio value={Conflict.ConflictOverwrite} label={t('덮어쓰기')} />
+            <Radio value={Conflict.ConflictSkip} label={t('건너뛰기')} />
+            <Radio value={Conflict.ConflictRename} label={t('이름 바꿔 저장 (예: 파일 (1).txt)')} />
           </Group>
         </Radio.Group>
 
         <Group justify="flex-end" gap="xs">
           <Button variant="subtle" onClick={onClose}>
-            취소
+            {t('취소')}
           </Button>
           <Button onClick={start} loading={starting} disabled={!destDir.trim()}>
-            다운로드 시작
+            {t('다운로드 시작')}
           </Button>
         </Group>
       </Stack>

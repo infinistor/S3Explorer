@@ -1,0 +1,4 @@
+{
+  "설정 저장 실패: %w": "Failed to save settings: %w",
+  "알 수 없는 충돌 처리 방식": "Unknown conflict handling option"
+}

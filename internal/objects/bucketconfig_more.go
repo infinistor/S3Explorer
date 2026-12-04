@@ -2,13 +2,13 @@ package objects
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"s3-explorer/internal/i18n"
 )
 
 // 복제·인벤토리(JSON 편집)와 서버 액세스 로그(입력 창) 설정
@@ -20,20 +20,20 @@ import (
 // Role(IAM 역할 ARN)은 SDK가 필수로 검사하므로 비어 있으면 안내한다.
 func normalizeReplication(doc *types.ReplicationConfiguration) error {
 	if strings.TrimSpace(aws.ToString(doc.Role)) == "" {
-		return errors.New(`"Role"(복제에 쓸 IAM 역할 ARN)이 필요합니다. 역할을 쓰지 않는 S3 호환 스토리지는 "arn:aws:iam::000000000000:role/replication"처럼 형식만 맞춘 값을 넣으세요`)
+		return i18n.New("\"Role\"(복제에 쓸 IAM 역할 ARN)이 필요합니다. 역할을 쓰지 않는 S3 호환 스토리지는 \"arn:aws:iam::000000000000:role/replication\"처럼 형식만 맞춘 값을 넣으세요")
 	}
 	if len(doc.Rules) == 0 {
-		return errors.New(`"Rules"에 규칙이 하나도 없습니다. 설정을 지우려면 내용을 모두 지우고 저장하세요`)
+		return i18n.New("\"Rules\"에 규칙이 하나도 없습니다. 설정을 지우려면 내용을 모두 지우고 저장하세요")
 	}
 	for i := range doc.Rules {
 		r := &doc.Rules[i]
 		switch r.Status {
 		case types.ReplicationRuleStatusEnabled, types.ReplicationRuleStatusDisabled:
 		default:
-			return fmt.Errorf(`%d번째 규칙의 Status는 "Enabled" 또는 "Disabled"여야 합니다`, i+1)
+			return i18n.Errorf("%d번째 규칙의 Status는 \"Enabled\" 또는 \"Disabled\"여야 합니다", i+1)
 		}
 		if r.Destination == nil || strings.TrimSpace(aws.ToString(r.Destination.Bucket)) == "" {
-			return fmt.Errorf("%d번째 규칙에 Destination.Bucket(대상 버킷 ARN)이 없습니다", i+1)
+			return i18n.Errorf("%d번째 규칙에 Destination.Bucket(대상 버킷 ARN)이 없습니다", i+1)
 		}
 		if r.Filter == nil && r.Prefix == nil {
 			r.Filter = &types.ReplicationRuleFilter{Prefix: aws.String("")}
@@ -58,18 +58,18 @@ func normalizeInventory(cfgs []types.InventoryConfiguration) error {
 		id := strings.TrimSpace(aws.ToString(ic.Id))
 		switch {
 		case id == "":
-			return fmt.Errorf("%d번째 설정에 Id가 없습니다", i+1)
+			return i18n.Errorf("%d번째 설정에 Id가 없습니다", i+1)
 		case seen[id]:
-			return fmt.Errorf("Id가 중복됩니다: %s", id)
+			return i18n.Errorf("Id가 중복됩니다: %s", id)
 		}
 		seen[id] = true
 		ic.Id = aws.String(id)
 		d := ic.Destination
 		if d == nil || d.S3BucketDestination == nil || aws.ToString(d.S3BucketDestination.Bucket) == "" {
-			return fmt.Errorf("%s: Destination.S3BucketDestination.Bucket(대상 버킷 ARN)이 없습니다", id)
+			return i18n.Errorf("%s: Destination.S3BucketDestination.Bucket(대상 버킷 ARN)이 없습니다", id)
 		}
 		if d.S3BucketDestination.Format == "" {
-			return fmt.Errorf("%s: Destination.S3BucketDestination.Format(CSV, ORC, Parquet)이 없습니다", id)
+			return i18n.Errorf("%s: Destination.S3BucketDestination.Format(CSV, ORC, Parquet)이 없습니다", id)
 		}
 		if ic.IsEnabled == nil {
 			ic.IsEnabled = aws.Bool(true)
@@ -97,7 +97,7 @@ func saveInventory(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 		if _, err := c.PutBucketInventoryConfiguration(ctx, &s3.PutBucketInventoryConfigurationInput{
 			Bucket: aws.String(bucket), Id: ic.Id, InventoryConfiguration: &ic,
 		}, opt); err != nil {
-			return fmt.Errorf("%s 저장 실패: %w", aws.ToString(ic.Id), err)
+			return i18n.Errorf("%s 저장 실패: %w", aws.ToString(ic.Id), err)
 		}
 	}
 	for _, ic := range current {
@@ -106,7 +106,7 @@ func saveInventory(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 			continue
 		}
 		if _, err := c.DeleteBucketInventoryConfiguration(ctx, &s3.DeleteBucketInventoryConfigurationInput{Bucket: aws.String(bucket), Id: ic.Id}, opt); err != nil && !isNotConfigured(err) {
-			return fmt.Errorf("%s 삭제 실패: %w", id, err)
+			return i18n.Errorf("%s 삭제 실패: %w", id, err)
 		}
 	}
 	return nil
