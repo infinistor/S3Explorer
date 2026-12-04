@@ -31,6 +31,9 @@ var apiErrorMessages = map[string]string{
 	"InvalidTag":                   "태그 형식이 올바르지 않습니다",
 	"NotImplemented":               "이 스토리지가 지원하지 않는 기능입니다",
 	"EntityTooLarge":               "객체가 너무 큽니다",
+	// 객체 소유권이 "ACL 사용 안 함"(BucketOwnerEnforced)일 때 ACL을 쓰거나, 소유자 외 권한이 남은 채 ACL을 끄려 할 때
+	"InvalidBucketAclWithObjectOwnership": "객체 소유권이 \"ACL 사용 안 함\"이면 버킷에 소유자 외의 ACL 권한을 둘 수 없습니다. ACL을 끄려면 권한을 먼저 private(소유자만)로 바꾸세요",
+	"AccessControlListNotSupported":       "객체 소유권이 \"ACL 사용 안 함\"이라 이 버킷에서는 ACL을 쓸 수 없습니다. 권한은 버킷 정책으로 관리하세요",
 }
 
 // Describe는 S3/네트워크 오류를 사용자에게 보여 줄 한국어 메시지로 바꾼다.

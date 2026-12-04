@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go"
 )
 
 // 정적 웹 사이트 호스팅·이벤트 알림 설정 (JSON 편집, 형식은 AWS CLI 출력과 같음)
@@ -190,6 +191,19 @@ func saveNotification(ctx context.Context, c *s3.Client, opt func(*s3.Options), 
 	_, err := c.PutBucketNotificationConfiguration(ctx, &s3.PutBucketNotificationConfigurationInput{
 		Bucket: aws.String(bucket), NotificationConfiguration: cfg,
 	}, opt)
+	return describeNotificationError(err)
+}
+
+// describeNotificationError는 AWS가 알림 대상을 확인하지 못했을 때 확인할 점을 알려 준다.
+// AWS는 저장할 때 대상에 시험 메시지를 보내 보고, 실패하면 어떤 대상인지 없이 InvalidArgument만 돌려준다.
+func describeNotificationError(err error) error {
+	var apiErr smithy.APIError
+	if err != nil && errors.As(err, &apiErr) && apiErr.ErrorCode() == "InvalidArgument" &&
+		strings.Contains(apiErr.ErrorMessage(), "Unable to validate the following destination") {
+		return errors.New("알림 대상을 확인하지 못해 저장하지 않았습니다. " +
+			"ARN의 SNS 주제·SQS 대기열·Lambda 함수가 실제로 있는지, 버킷과 같은 리전인지, " +
+			"대상의 정책(액세스 정책 또는 리소스 기반 정책)이 이 버킷에서 s3.amazonaws.com의 전송을 허용하는지 확인하세요 (InvalidArgument)")
+	}
 	return err
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go"
 )
 
 // 버킷·객체 ACL과 버킷 객체 소유권(Object Ownership)
@@ -32,6 +33,34 @@ type ACLInput struct {
 	Canned  string  `json:"canned"`
 	OwnerID string  `json:"ownerId"` // Grants로 바꿀 때 필요 (현재 소유자 ID)
 	Grants  []Grant `json:"grants"`
+}
+
+// isPublic은 공개 대상(모든 사용자·인증된 모든 AWS 사용자)에게 권한을 주는 ACL인지 본다.
+func (in ACLInput) isPublic() bool {
+	switch in.Canned {
+	case "public-read", "public-read-write", "authenticated-read":
+		return true
+	}
+	for _, g := range in.Grants {
+		if g.Type == GranteeGroup {
+			if u := strings.TrimSpace(g.URI); u == GroupAllUsers || u == GroupAuthenticatedUsers {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// describeACLError는 공개 ACL이 AccessDenied로 거부됐을 때 퍼블릭 액세스 차단 때문일 수 있음을 알려 준다.
+// AWS는 이 경우 원인 없이 AccessDenied만 돌려준다.
+func describeACLError(err error, in ACLInput) error {
+	var apiErr smithy.APIError
+	if err != nil && in.isPublic() && errors.As(err, &apiErr) && apiErr.ErrorCode() == "AccessDenied" {
+		return errors.New("공개 권한(모든 사용자·인증된 모든 AWS 사용자)을 저장하지 못했습니다. " +
+			"퍼블릭 액세스 차단의 BlockPublicAcls가 켜져 있으면 공개 ACL은 거부됩니다. " +
+			"버킷 정보의 [퍼블릭 액세스 차단]과 AWS 계정 수준의 차단 설정을 확인하거나, 공개 권한을 빼고 저장하세요 (AccessDenied)")
+	}
+	return err
 }
 
 func toGrant(g types.Grant) (Grant, bool) {
@@ -108,7 +137,7 @@ func PutBucketACL(ctx context.Context, c *s3.Client, opt func(*s3.Options), buck
 		req.AccessControlPolicy = policy
 	}
 	_, err := c.PutBucketAcl(ctx, req, opt)
-	return err
+	return describeACLError(err, in)
 }
 
 // PutObjectACL은 객체(현재 버전) ACL을 바꾼다.
@@ -127,7 +156,7 @@ func PutObjectACL(ctx context.Context, c *s3.Client, opt func(*s3.Options), buck
 		req.AccessControlPolicy = policy
 	}
 	_, err := c.PutObjectAcl(ctx, req, opt)
-	return err
+	return describeACLError(err, in)
 }
 
 func validCanned[T ~string](v string, values []T) bool {

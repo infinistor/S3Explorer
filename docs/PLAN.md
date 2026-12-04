@@ -361,11 +361,23 @@ s3-explorer/
 - 이벤트 알림: 빈 ARN 오류 → SQS 알림 추가(접두어·접미사·와일드카드 이벤트) → 이름 중복 거부 → SNS 알림 추가 → EventBridge 켜기 → 삭제 → 버킷 정보 요약, [JSON으로 편집] 내용까지 확인
 - ACL: 버킷 직접 지정 저장 → log-delivery-write → 객체 소유권 "ACL 사용 안 함"(권한 칸 막힘·안내) → 객체 작성자로 되돌리기, 객체 ACL(소유권 칸 없음·객체용 목록·public-read 저장) 통과
 - Go 단위 테스트(가짜 서버): 웹 사이트·알림 저장 본문과 검사, ACL 요청(canned·직접 지정·소유권 설정·삭제)
-- **미확인**: 실제 AWS·사내 스토리지에서 세 기능의 저장과 적용(웹 사이트 주소 접속, 알림 전달)
+- 실제 AWS에서 저장·적용 확인(2026-12-04, 아래 "실환경 확인"). 실제 SNS·SQS·Lambda로의 알림 전달은 확인 대상에서 제외(2026-12-04 결정)
 - 미리보기(가짜 서버가 파일을 Range·HEAD 지원해 응답): PNG(320×200)·SVG·PDF 표시, UTF-8·EUC-KR 텍스트, 확장자 없는 README, 빈 파일, 3MB 로그 앞부분 1MiB → [더 보기]로 전체, 모르는 형식 → [텍스트로 보기] → 바이너리 안내, 25MB 이미지는 HEAD만 하고 받지 않음 → [그래도 보기] 후 표시 실패 안내, 빠르게 세 파일을 지나가면 마지막 하나만 받음, Space·우클릭·[크게 보기]로 큰 창(방금 받은 이미지는 다시 받지 않음), 수동 모드에서 누르기 전에는 내용을 받지 않음까지 통과. Go 단위 테스트로 Range 요청·빈 객체(416)·한도 초과 시 본문 0바이트 확인
 - **미확인**: Rocky 10(WebKitGTK)에서 PDF 미리보기(내장 PDF 뷰어가 없을 수 있음)
 - 연결 사이 복사(로컬 메모리 S3 서버 두 개를 연결 A·B로 등록): 앱 화면에서 폴더 + 40MB 파일을 A → B로 복사(11개·43.1MB 완료, 큰 파일은 UploadPart 3개, A는 Range GET 11회, B에 CopyObject 0회), 전송 패널에 "대상 B: backup-bucket/from-a/" 표시, 대상 연결을 바꾸면 버킷 자동 선택·현재 연결로 되돌리면 원본 버킷과 안내 숨김, 파일 하나 이동 후 원본에서 사라짐, B에서 하위 폴더·파일 전체와 Content-Type·사용자 메타데이터 유지 확인. Go 단위 테스트(메모리 S3 두 개): 내용·메타데이터·폴더 표시·빈 파일, 건너뛰기, 다른 연결의 같은 위치, 이동, 원본 변경 시 실패와 멀티파트 정리, 메모리 한도
-- **미확인**: 실제 AWS ↔ 사내 스토리지 사이 복사(서명·리전·체크섬 설정이 다른 두 연결)
+- 실제 AWS ↔ 사내 스토리지 사이 복사·이동 확인(2026-12-04, 아래 "실환경 확인")
+
+실환경 확인 (2026-12-04, 사용자 PC의 연결 정보로 릴리스 빌드 v1.0.0-30-92a961d1 화면 자동 조작. Main AWS(us-east-1)와 Jenkins-228(사내 S3 호환)에 임시 버킷을 만들고, 끝난 뒤 객체·버킷 모두 삭제):
+
+- 연결 사이 복사: Main AWS → Jenkins-228 복사(폴더 + 20MB 파일 + 한글 파일 이름, 5개·20MB 약 7초), Jenkins-228 → Main AWS 폴더 이동(약 8초, 원본 삭제). 양쪽에서 받은 파일이 원본과 SHA-256까지 일치, 228에서 Content-Type(`text/html; charset=utf-8`) 유지
+- 정적 웹 사이트 호스팅: 인덱스·오류 문서·리디렉션 규칙 저장 → 웹 사이트 주소(`s3-website-us-east-1`) 표시, 주소 요청 시 403(퍼블릭 액세스 차단 상태라 정상), `old/` 규칙은 301 → `docs/`. 모든 요청 리디렉션 저장 → 301 `https://example.com/abc`. [호스팅 끄기] 후 잠시 뒤 404
+- 이벤트 알림: EventBridge 켜기·끄기 저장. 없는 SQS 대기열로 규칙 저장 시 AWS가 거부(`InvalidArgument: Unable to validate the following destination configurations`)하고 규칙 창·목록 유지
+- ACL: 객체 소유권 "버킷 소유자 선호"로 바꾸고 LogDelivery 권한 저장, public-read는 퍼블릭 액세스 차단으로 거부(AccessDenied). 다른 대상 권한이 남은 채 "ACL 사용 안 함"으로 바꾸면 AWS가 거부(`InvalidBucketAclWithObjectOwnership`), private로 바꾼 뒤에는 성공. 객체 ACL(bucket-owner-read 저장, public-read 거부) 통과
+- 오류 안내 개선(같은 날 반영): 위 세 오류를 영어 원문 대신 한국어로 원인과 확인할 점을 안내
+  - 알림 대상 확인 실패: 대상이 실제로 있는지, 같은 리전인지, 대상 정책이 이 버킷의 전송을 허용하는지 확인 안내
+  - 공개 ACL(AllUsers·AuthenticatedUsers, public-read 등)의 AccessDenied: 퍼블릭 액세스 차단(BlockPublicAcls, 계정 수준 포함) 안내. 공개 권한이 없는 AccessDenied는 그대로
+  - ACL 끄기: 소유자 외 권한이 남아 있으면 창에 미리 알리고, 저장할 때 권한을 private로 바꾼 뒤 끔. `InvalidBucketAclWithObjectOwnership`·`AccessControlListNotSupported`도 한국어로 안내
+  - 확인: Go 단위 테스트(가짜 서버가 AWS와 같은 오류 응답), 실제 AWS에서 버킷·객체 public-read 거부 안내와 LogDelivery 권한이 남은 버킷의 ACL 끄기(안내 표시 → "권한을 private(소유자만)로 바꾸고 ACL을 껐습니다") 확인 후 임시 버킷 삭제
 
 실사용 확인 (2026-12-03, 사용자):
 

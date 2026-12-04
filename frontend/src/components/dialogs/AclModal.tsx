@@ -96,6 +96,9 @@ export function AclModal({ target, ownerId, grants, ownership, onClose, onSaved 
 
   const ownershipChanged = ownership !== undefined && owner !== ownership;
   const aclDisabled = owner === 'BucketOwnerEnforced';
+  // ACL을 끄려면(버킷 소유자 적용) 버킷 ACL에 소유자 외 권한이 없어야 한다. 남아 있으면 먼저 private로 바꾼다.
+  const extraGrants = grants.filter((g) => !(g.type === 'CanonicalUser' && g.id === ownerId && g.permission === 'FULL_CONTROL'));
+  const resetBeforeDisable = !isObject && ownershipChanged && aclDisabled && extraGrants.length > 0;
   const perms = isObject ? PERMISSIONS.filter((p) => p.value !== 'WRITE') : PERMISSIONS; // 객체에는 WRITE가 없다
   const name = isObject ? target.key!.slice(target.key!.lastIndexOf('/') + 1) : target.bucket;
 
@@ -112,11 +115,12 @@ export function AclModal({ target, ownerId, grants, ownership, onClose, onSaved 
     };
     const doAcl = aclDirty && !aclDisabled;
     if (!doAcl && !ownershipChanged) return '바꾼 내용이 없습니다';
-    // ACL을 끄는 경우(버킷 소유자 적용)는 권한을 먼저 바꾸고, 켜는 경우는 소유권을 먼저 바꾼다
-    if (doAcl && owner === 'BucketOwnerEnforced') await applyAcl();
+    // ACL을 끄는 경우는 권한을 먼저 private로 정리하고, 켜는 경우는 소유권을 먼저 바꾼 뒤 권한을 바꾼다
+    if (resetBeforeDisable) await ObjectService.SetBucketACL(target.profileId, target.bucket, { canned: 'private', ownerId, grants: [] });
     if (ownershipChanged) await ObjectService.SetBucketOwnership(target.profileId, target.bucket, owner);
-    if (doAcl && owner !== 'BucketOwnerEnforced') await applyAcl();
+    if (doAcl) await applyAcl();
     onSaved();
+    if (resetBeforeDisable) return '권한을 private(소유자만)로 바꾸고 ACL을 껐습니다';
     return ownershipChanged && doAcl ? '객체 소유권과 권한을 바꿨습니다' : ownershipChanged ? '객체 소유권을 바꿨습니다' : '권한을 바꿨습니다';
   };
 
@@ -137,9 +141,15 @@ export function AclModal({ target, ownerId, grants, ownership, onClose, onSaved 
 
       <Fieldset legend="권한 (ACL)" disabled={aclDisabled}>
         <Stack gap="sm">
-          {aclDisabled && (
+          {aclDisabled && !resetBeforeDisable && (
             <Alert color="gray" p="xs">
               객체 소유권이 "ACL 사용 안 함"이라 ACL을 바꿀 수 없습니다. 권한은 버킷 정책으로 관리하세요.
+            </Alert>
+          )}
+          {resetBeforeDisable && (
+            <Alert color="yellow" p="xs">
+              ACL을 끄려면 소유자 외의 권한이 없어야 합니다. 저장하면 소유자 외의 권한 {extraGrants.length}개를 지우고(private, 소유자만)
+              ACL을 끕니다. 그 뒤 권한은 버킷 정책으로 관리하세요.
             </Alert>
           )}
           <SegmentedControl
