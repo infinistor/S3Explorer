@@ -9,4 +9,4 @@ const AppName = "S3 Explorer"
 // go run·go test처럼 Taskfile을 거치지 않으면 기본값이 쓰인다.
 //
 //	go build -ldflags "-X s3-explorer/internal/buildinfo.Version=v1.0.0-4-141b59c5"
-var Version = "v1.0.0-dev"
+var Version = "v1.1.0-dev"

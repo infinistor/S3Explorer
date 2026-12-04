@@ -42,7 +42,7 @@ wails3 task build:rocky10    # 결과물: bin/linux/s3-explorer
 
 - 빌드 이미지는 [build/rocky10/Dockerfile](../build/rocky10/Dockerfile)에 있습니다. 처음 빌드할 때 이미지를 만드느라 몇 분 걸립니다.
 - 원본 폴더를 읽기 전용으로 컨테이너에 연결하고, 컨테이너 안에서 복사해 빌드합니다. Windows에서 설치한 `node_modules`는 쓰지 않고 새로 설치합니다.
-- 버전은 Windows 빌드와 같은 방식(`v1.0.0-<커밋 수>-<해시>`)으로 붙습니다.
+- 버전은 Windows 빌드와 같은 방식(`v<기준 버전>-<커밋 수>-<해시>`)으로 붙습니다.
 
 ## 디렉터리 구조
 
