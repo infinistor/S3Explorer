@@ -269,7 +269,8 @@ function ExplorerView({ location }: { location: Location }) {
   const detailTarget = detailOverride ?? debouncedTarget;
 
   useHotkeys([
-    ['Delete', () => !isBucketList && actions.confirmDelete(selectedEntries)],
+    // 버킷 목록에서는 하나를 골랐을 때만 버킷 삭제(빈 버킷만 지워지고 확인 창을 거친다)
+    ['Delete', () => (isBucketList ? singleSelected && actions.deleteBucket(singleSelected.name) : actions.confirmDelete(selectedEntries))],
     ['F2', () => !isBucketList && singleSelected && actions.rename(singleSelected)],
   ]);
 
@@ -522,9 +523,15 @@ function ExplorerView({ location }: { location: Location }) {
           >
             {t('버킷 정보')}
           </Button>
-          <Text size="xs" c="dimmed">
-            {t('버킷을 우클릭하면 정보를 보거나 삭제할 수 있습니다')}
-          </Text>
+          <Button
+            size="xs"
+            variant="default"
+            leftSection={<IconTrash size={14} />}
+            disabled={!singleSelected}
+            onClick={() => singleSelected && actions.deleteBucket(singleSelected.name)}
+          >
+            {t('버킷 삭제')}
+          </Button>
         </Group>
       )}
 

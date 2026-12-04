@@ -341,6 +341,7 @@ export function useExplorerActions({
     menuFor,
     modals: modalsJsx,
     createBucket,
+    deleteBucket,
     infoVersion,
     newFolder,
     rename,
