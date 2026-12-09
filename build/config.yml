@@ -11,7 +11,7 @@ info:
   description: "S3 and S3-compatible storage explorer" # The application description
   copyright: "(c) 2026, pspace" # 저작권 표시
   comments: "" # Comments
-  version: "1.1.0" # 기준 버전. Taskfile.yml의 VERSION_BASE와 맞춘다
+  version: "1.1.1" # 기준 버전. Taskfile.yml의 VERSION_BASE와 맞춘다
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"
