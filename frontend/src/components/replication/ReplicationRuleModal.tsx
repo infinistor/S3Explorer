@@ -35,7 +35,7 @@ interface Props {
   onSubmit: (rule: RpRule) => Promise<boolean>;
 }
 
-/** 복제 규칙 하나의 상세 설정 창 (ksan2 포털의 "복제 설정" 창 구성) */
+/** 복제 규칙 하나의 상세 설정 창 */
 export function ReplicationRuleModal({ open, others, nextPriority, onClose, onSubmit }: Props) {
   const [r, setR] = useState<RpRule>(() => emptyRule(1));
   const [errors, setErrors] = useState<string[]>([]);

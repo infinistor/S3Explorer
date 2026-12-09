@@ -31,7 +31,7 @@ interface Props {
   onSubmit: (rule: InvRule) => Promise<boolean>;
 }
 
-/** 인벤토리 설정 하나의 상세 창 (ksan2 포털의 "Inventory Rule" 창 구성) */
+/** 인벤토리 설정 하나의 상세 창 */
 export function InventoryRuleModal({ open, otherIds, onClose, onSubmit }: Props) {
   const [r, setR] = useState<InvRule>(emptyRule);
   const [errors, setErrors] = useState<string[]>([]);

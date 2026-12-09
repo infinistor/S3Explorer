@@ -162,3 +162,21 @@ sudo dnf install epel-release
 | Secret Key | 자격 증명 관리자 (항목 이름 `S3 Explorer:…`) | GNOME 키링 |
 
 다른 PC로 옮길 때는 두 파일을 복사한 뒤 각 연결의 Secret Key를 다시 입력합니다.
+
+## 라이선스
+
+아래 두 라이선스 중 맞는 쪽을 골라 따르면 됩니다. 전문은 [LICENSE.md](LICENSE.md)에 있습니다.
+
+| 라이선스 | 이런 경우 | 할 수 있는 것 |
+|---|---|---|
+| [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | 개인 공부·취미, 학교·비영리 단체·공공 기관 등 비상업적 목적 | 쓰기, 고치기, 나눠 주기 |
+| [PolyForm Internal Use 1.0.0](https://polyformproject.org/licenses/internal-use/1.0.0) | 회사 내부 업무 (회사 규모 무관) | 쓰기, 고치기 (다시 배포는 안 됨) |
+
+- 판매하거나, 상업 제품·서비스에 넣어 배포하거나, 회사 밖으로 배포하려면 별도로 문의해 주세요.
+- 비상업적 목적으로 나눠 줄 때는 라이선스 전문(또는 주소)과 아래 고지 문구를 함께 전달해야 합니다.
+
+```
+Required Notice: Copyright (c) 2026 pspace (https://github.com/infinistor/S3Explorer)
+```
+
+앱에 들어 있는 오픈 소스의 라이선스는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.

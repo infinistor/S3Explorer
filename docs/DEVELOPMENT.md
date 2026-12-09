@@ -27,7 +27,7 @@ wails3 generate bindings -clean=true -ts -i   # Go 서비스 변경 후 TS 바�
 
 1. 커밋되지 않은 변경이 없는지 확인합니다. 버전은 현재 커밋을 기준으로 계산되므로, 커밋하지 않은 변경은 버전에 드러나지 않습니다.
 2. `wails3 build`를 실행합니다. 결과물은 `bin/s3-explorer.exe`입니다.
-3. 받는 사람이 구분하기 쉽게 버전을 붙여 이름을 바꿉니다(예: `S3Explorer-v1.0.0-4-141b59c5.exe`). 그런 다음 사내 공유 폴더 등에 올립니다.
+3. 받는 사람이 구분하기 쉽게 버전을 붙여 이름을 바꿉니다(예: `S3Explorer-v1.0.0-4-141b59c5.exe`). 그런 다음 GitHub 릴리스에 올립니다.
 
 - 버전 형식: `v<기준 버전>-<커밋 수>-<커밋 해시 8자리>`. 앱 상단에 표시됩니다.
 - 기준 버전을 올릴 때는 `Taskfile.yml`의 `VERSION_BASE`와 `build/config.yml`의 `info.version`을 함께 바꿉니다. `build/windows/info.json`에도 반영해야 exe 파일 속성에 나타납니다.
@@ -51,6 +51,7 @@ wails3 task installer:windows   # 빌드 후 → bin/S3Explorer-<버전>-setup.e
 wails3 task installer:rocky10   # 빌드 후 → bin/linux/s3-explorer-<기준 버전>-<커밋 수>.x86_64.rpm
 ```
 
+- 두 설치판 모두 `LICENSE.md`와 `THIRD_PARTY_NOTICES.md`를 함께 설치합니다(Windows: 설치 폴더, Rocky: `/usr/share/licenses/s3-explorer/`).
 - 이미 빌드한 실행 파일을 다시 빌드하지 않고 묶을 때는 `package:windows`, `package:rocky10`에 그 파일의 버전을 넘깁니다.
   예: `wails3 task package:windows PKG_VERSION=v1.1.0-34-27581f84`
 - **Windows**: NSIS 설치 프로그램입니다. makensis를 PC에 설치하지 않고 Docker 컨테이너([build/windows/nsis/Dockerfile](../build/windows/nsis/Dockerfile))에서 실행합니다.
@@ -61,6 +62,14 @@ wails3 task installer:rocky10   # 빌드 후 → bin/linux/s3-explorer-<기준 �
 - **Rocky 10**: nfpm으로 RPM을 만듭니다. 설정은 [build/rocky10/nfpm.yaml](../build/rocky10/nfpm.yaml)입니다.
   - RPM 버전은 기준 버전, 릴리스 번호는 커밋 수입니다. 그래서 같은 기준 버전이라도 새 빌드를 `dnf install`하면 업그레이드됩니다.
   - `/usr/bin/s3-explorer`, 앱 메뉴 항목, 아이콘을 설치하고 `gtk4`, `webkitgtk6.0`을 의존성으로 겁니다. `webkitgtk6.0`이 EPEL에 있어서 받는 쪽에 EPEL이 켜져 있어야 합니다.
+
+## 라이선스와 오픈 소스 고지
+
+- 이 앱은 PolyForm Noncommercial 1.0.0과 PolyForm Internal Use 1.0.0 중 하나를 골라 따르는 방식입니다(`LICENSE.md`, README의 "라이선스").
+- `THIRD_PARTY_NOTICES.md`는 실행 파일에 들어가는 Go 모듈(Windows·Linux)과 화면의 npm 운영 의존성의 라이선스 전문을 모은 파일입니다.
+  의존성을 추가하거나 버전을 올린 뒤에는 `wails3 task notices`로 다시 만들어 함께 커밋합니다.
+  - 라이선스 파일을 찾지 못하는 패키지가 있으면 멈춥니다. `build/third-party-notices.mjs`에서 대신 쓸 본문을 지정합니다.
+- 릴리스에는 실행 파일과 함께 `LICENSE.md`, `THIRD_PARTY_NOTICES.md`도 올립니다.
 
 ## 디렉터리 구조
 
