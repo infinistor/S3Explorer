@@ -3,7 +3,7 @@
 #
 #   docker build -t s3-explorer-rocky10 build/rocky10
 #
-# 빌드 방법은 build/rocky10/build.sh와 README의 "Linux(Rocky 10) 빌드"를 참고한다.
+# 빌드 방법은 build/rocky10/build.sh와 docs/DEVELOPMENT.md의 "Linux(Rocky 10) 빌드"를 참고한다.
 FROM golang:1.27.4 AS go
 
 FROM rockylinux/rockylinux:10

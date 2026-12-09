@@ -1,192 +1,195 @@
 # S3 Explorer
 
-AWS S3와 S3 호환 스토리지의 버킷·파일을 탐색하고 관리하는 데스크톱 앱입니다.
-Windows 탐색기처럼 폴더를 오가며 파일을 올리고 내려받고, 버킷 설정까지 한 화면에서 다룹니다.
+**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-- 지원 OS: Windows 10/11, Rocky Linux 10 이상
-- **[최신 버전 내려받기](https://github.com/infinistor/S3Explorer/releases/latest)** · [이전 버전](https://github.com/infinistor/S3Explorer/releases)
-- 개발 안내는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를 참고하세요.
+A desktop app for browsing and managing buckets and files on AWS S3 and S3-compatible storage.
+Move between folders the way you would in a file manager, upload and download files, and configure buckets, all from one window.
 
-![폴더를 탐색하며 이미지 파일을 미리보기한 화면](docs/images/explorer.png)
+- Platforms: Windows 10/11, Rocky Linux 10 or later
+- UI languages: English, Korean, Japanese, Simplified Chinese
+- **[Download the latest release](https://github.com/infinistor/S3Explorer/releases/latest)** · [All releases](https://github.com/infinistor/S3Explorer/releases)
+- For building and development, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (Korean).
 
-## 설치와 실행
+![Browsing a folder with an image file shown in the preview panel](docs/images/explorer.png)
 
-[최신 릴리스](https://github.com/infinistor/S3Explorer/releases/latest)의 Assets에서 OS와 방식에 맞는 파일을 받습니다.
+## Installation
 
-| OS | 방식 | 파일 |
+Download the file for your OS from the Assets of the [latest release](https://github.com/infinistor/S3Explorer/releases/latest).
+
+| OS | Type | File |
 |---|---|---|
-| Windows | 설치판 | `S3Explorer-<버전>-setup.exe` |
-| Windows | 포터블 | `S3Explorer-<버전>.exe` |
-| Rocky Linux 10 | RPM | `s3-explorer-<기준 버전>-<커밋 수>.x86_64.rpm` |
-| Rocky Linux 10 | 실행 파일 | `s3-explorer-<버전>` |
+| Windows | Installer | `S3Explorer-<version>-setup.exe` |
+| Windows | Portable | `S3Explorer-<version>.exe` |
+| Rocky Linux 10 | RPM | `s3-explorer-<base version>-<commit count>.x86_64.rpm` |
+| Rocky Linux 10 | Executable | `s3-explorer-<version>` |
 
-설치판과 실행 파일 하나짜리(포터블) 중 편한 것을 고릅니다. 두 방식 모두 연결 정보와 설정을 같은 곳에 저장하므로, 어느 쪽으로 바꿔도 그대로 이어집니다.
-앱 버전은 창 위쪽에 표시됩니다(예: `v1.0.0-23-24ed2925`).
+Pick whichever you prefer. Both store connections and settings in the same place, so you can switch between them at any time.
+The app version is shown at the top of the window (for example `v1.0.0-23-24ed2925`).
 
 ### Windows
 
-- **설치판**: 받은 `S3Explorer-<버전>-setup.exe`를 실행합니다.
-  - 관리자 권한 없이 현재 사용자에게만 설치됩니다(`%LOCALAPPDATA%\Programs\S3 Explorer`).
-  - 시작 메뉴와 바탕 화면에 바로가기가 생기고, [설정] → [앱]에서 제거할 수 있습니다.
-  - WebView2 런타임이 없는 PC에서는 함께 설치합니다.
-  - 업데이트할 때는 새 설치판을 실행하면 덮어씁니다. 앱을 닫고 실행하세요.
-- **포터블**: 받은 `S3Explorer-<버전>.exe`를 원하는 곳에 두고 실행합니다. 업데이트할 때는 새 파일로 바꾸기만 하면 됩니다.
-  - WebView2 런타임이 필요합니다. Windows 11과 업데이트된 Windows 10에는 기본으로 들어 있습니다.
-- 처음 실행할 때 SmartScreen 경고가 뜨면 [추가 정보] → [실행]을 누릅니다.
+- **Installer**: run `S3Explorer-<version>-setup.exe`.
+  - Installs for the current user only, without administrator rights (`%LOCALAPPDATA%\Programs\S3 Explorer`).
+  - Adds Start menu and desktop shortcuts. Uninstall from Settings → Apps.
+  - Installs the WebView2 runtime if the PC doesn't have it.
+  - To update, close the app and run the new installer over the old one.
+- **Portable**: put `S3Explorer-<version>.exe` anywhere and run it. To update, replace the file.
+  - Requires the WebView2 runtime, which comes with Windows 11 and up-to-date Windows 10.
+- If SmartScreen warns you on first launch, click **More info** → **Run anyway**.
 
 ### Rocky Linux 10
 
-화면 엔진(WebKitGTK 6.0)이 EPEL 저장소에 있어서, 처음 한 번 EPEL을 켭니다.
+The rendering engine (WebKitGTK 6.0) is in the EPEL repository, so enable EPEL once:
 
 ```sh
 sudo dnf install epel-release
 ```
 
-- **RPM**: 받은 RPM을 설치하면 필요한 패키지도 함께 설치되고, 앱 메뉴에 "S3 Explorer"가 생깁니다. 터미널에서는 `s3-explorer`로 실행합니다.
+- **RPM**: installing the RPM also installs its dependencies and adds "S3 Explorer" to the application menu. From a terminal, run `s3-explorer`.
 
   ```sh
-  sudo dnf install ./s3-explorer-<기준 버전>-<커밋 수>.x86_64.rpm
+  sudo dnf install ./s3-explorer-<base version>-<commit count>.x86_64.rpm
   ```
 
-  업데이트도 같은 명령으로 새 RPM을 설치하고, 제거는 `sudo dnf remove s3-explorer`입니다.
-- **실행 파일**: 필요한 패키지를 설치한 뒤 받은 파일을 실행합니다.
+  Update by installing a newer RPM the same way. Uninstall with `sudo dnf remove s3-explorer`.
+- **Executable**: install the dependencies, then run the file.
 
   ```sh
   sudo dnf install gtk4 webkitgtk6.0
 
-  chmod +x s3-explorer-<버전>
-  ./s3-explorer-<버전>
+  chmod +x s3-explorer-<version>
+  ./s3-explorer-<version>
   ```
 
-- Secret Key는 GNOME 키링에 저장됩니다. 키링을 쓸 수 없으면 앱을 실행하는 동안만 기억하며, 앱이 이를 알려 줍니다.
-- NVIDIA 그래픽 카드에서 창이 비어 보이면 `WEBKIT_DISABLE_DMABUF_RENDERER=1 s3-explorer`로 실행합니다. 보통은 앱이 자동으로 처리합니다.
+- Secret keys are stored in the GNOME Keyring. If the keyring isn't available, the app keeps them only while it is running and tells you so.
+- If the window is blank on an NVIDIA GPU, run `WEBKIT_DISABLE_DMABUF_RENDERER=1 s3-explorer`. The app normally handles this automatically.
 
-## 연결 추가
+## Adding a connection
 
-왼쪽 사이드바의 [새 연결]을 눌러 접속 정보를 입력하고 [연결 테스트]로 확인한 뒤 저장합니다.
-연결을 누르면 오른쪽에 버킷 목록이 나옵니다. 연결 이름 옆 메뉴(⋯)에서 [편집]·[삭제]를 고를 수 있습니다.
+Click **New connection** in the left sidebar, enter the connection details, check them with **Test connection**, and save.
+Click a connection to list its buckets on the right. The connection menu (⋯) has **Edit** and **Delete**.
 
-연결이 많으면 폴더로 묶을 수 있습니다.
+If you have many connections, group them into folders.
 
-- [연결] 옆 폴더 단추로 폴더를 만들고, 연결을 끌어서 폴더 위에 놓으면 그 폴더로 들어갑니다. 연결 메뉴(⋯) → [폴더로 이동]이나 연결 편집 창의 [폴더] 칸으로도 옮길 수 있습니다.
-- 연결과 폴더는 끌어서 순서를 바꿉니다. 연결을 목록 아래 빈 곳에 놓으면 폴더 밖으로 나옵니다. 끄는 도중 Esc를 누르면 취소됩니다.
-- 폴더를 누르면 접히고 펼쳐집니다. 폴더 메뉴(⋯)에서 이름을 바꾸거나 삭제합니다. 폴더를 삭제해도 안의 연결은 지워지지 않고 폴더 밖으로 옮겨집니다.
+- Create a folder with the folder button next to **Connections**, then drag connections onto it. You can also use **Move to folder** in the connection menu (⋯) or the **Folder** field in the connection editor.
+- Drag connections and folders to reorder them. Drop a connection on the empty space at the bottom of the list to take it out of its folder. Press Esc while dragging to cancel.
+- Click a folder to collapse or expand it. Rename or delete it from the folder menu (⋯). Deleting a folder keeps its connections and moves them out of the folder.
 
-| 항목 | 설명 |
+| Field | Description |
 |---|---|
-| 유형 | AWS S3 또는 S3 호환 스토리지 |
-| Endpoint URL | 접속 주소. `http://`·`https://`를 빼면 자동으로 붙입니다(포트 443·AWS는 https, 그 밖에는 http). AWS S3는 비워 두면 됩니다 |
-| Region | 호환 스토리지는 보통 `us-east-1` 등 아무 값이나 넣습니다 |
-| Path-style 주소 사용 | `host/버킷/키` 형식으로 요청합니다. 대부분의 호환 스토리지는 켜야 합니다 |
-| 인증 | Access Key·Secret Key 입력, 또는 AWS 프로필(`~/.aws/credentials`) 선택 |
-| 사용자 CA 인증서 | 사내 CA로 서명된 HTTPS 주소에 연결할 때 PEM 파일을 지정합니다 |
-| TLS 인증서 검증 건너뛰기 | 자체 서명 인증서용입니다. 보안상 권장하지 않습니다 |
-| 프록시 | 환경 변수(`HTTPS_PROXY` 등) / 사용 안 함 / 직접 지정 |
-| 요청 체크섬 | 기본값은 "필요할 때만"입니다. 업로드가 실패하는 호환 스토리지는 이 값을 유지하세요 |
+| Type | AWS S3 or S3-compatible storage |
+| Endpoint URL | The server address. If you leave out `http://` or `https://`, the app adds it (https for port 443 and AWS, http otherwise). Leave empty for AWS S3 |
+| Region | For S3-compatible storage, any value such as `us-east-1` usually works |
+| Use path-style addressing | Sends requests as `host/bucket/key`. Most S3-compatible storage needs this |
+| Authentication | Access key and secret key, or an AWS profile (`~/.aws/credentials`) |
+| Custom CA certificate | A PEM file for HTTPS endpoints signed by a private CA |
+| Skip TLS certificate verification | For self-signed certificates. Not recommended |
+| Proxy | Environment variables (`HTTPS_PROXY`, etc.) / None / Custom |
+| Request checksums | Defaults to "Only when required". Keep this setting if uploads fail on S3-compatible storage |
 
-## 탐색
+## Browsing
 
-- 버킷이나 폴더를 두 번 누르면 들어갑니다. 위쪽 경로를 눌러 상위로 바로 갈 수 있습니다.
-- 목록은 이름·크기·수정일·스토리지 클래스로 정렬하고, 필터 칸으로 현재 폴더 안에서 이름을 찾을 수 있습니다.
-- 파일이 아주 많은 폴더는 1,000개씩 이어서 불러옵니다. 불러오는 도중 [중지]로 멈추고 [이어서 불러오기]로 계속할 수 있습니다.
-- 항목을 고르고 [상세 정보]를 켜면 오른쪽(또는 아래)에 버킷·파일 정보가 나옵니다.
-- **탭**: 여러 위치를 탭으로 열어 둘 수 있습니다. 버킷·폴더 우클릭 → [새 탭에서 열기], 또는 사이드바 연결을 가운데 버튼으로 누릅니다.
+- Double-click a bucket or folder to open it. Click any part of the path at the top to jump up.
+- Sort by name, size, last modified or storage class, and use the filter box to find items by name in the current folder.
+- Folders with many objects load 1,000 at a time. Click **Stop** to pause and **Continue loading** to resume.
+- Select an item and click **Show details** to see bucket or file information on the right (or at the bottom).
+- **Tabs**: keep several locations open in tabs. Right-click a bucket or folder → **Open in new tab**, or middle-click a connection in the sidebar.
 
-### 단축키
+### Keyboard shortcuts
 
-| 키 | 동작 |
+| Key | Action |
 |---|---|
-| Alt+← / Alt+→ (마우스 뒤로/앞으로 버튼) | 뒤로 / 앞으로 |
-| Alt+↑ | 상위 폴더 |
-| F5 | 새로고침 |
-| Ctrl+클릭 / Shift+클릭 / Ctrl+A | 여러 항목 선택 |
-| Delete | 선택 항목 삭제 (버킷 목록에서는 고른 버킷 하나) |
-| F2 | 이름 바꾸기 |
-| Ctrl+T / Ctrl+W | 새 탭 / 탭 닫기 |
-| Ctrl+Tab / Ctrl+Shift+Tab | 다음 탭 / 이전 탭 |
+| Alt+← / Alt+→ (mouse back/forward buttons) | Back / Forward |
+| Alt+↑ | Parent folder |
+| F5 | Refresh |
+| Ctrl+click / Shift+click / Ctrl+A | Select multiple items |
+| Delete | Delete the selection (in the bucket list, the selected bucket) |
+| F2 | Rename |
+| Ctrl+T / Ctrl+W | New tab / Close tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next tab / Previous tab |
 
-## 파일 올리기·내려받기
+## Uploading and downloading
 
-- **업로드**: [업로드] → [파일 업로드…]·[폴더 업로드…], 또는 파일·폴더를 창에 끌어다 놓습니다. 확인 창 없이 바로 시작합니다.
-- **다운로드**: 항목을 고르고 [다운로드]를 누른 뒤 저장할 폴더를 고릅니다. 폴더는 안의 파일까지 모두 받습니다.
-- 진행 상황은 아래쪽 전송 패널에 나옵니다. 속도·남은 시간을 보여 주고, 취소하거나 실패한 항목을 다시 시도할 수 있습니다.
-- 큰 파일은 여러 조각으로 나눠 동시에 보냅니다. 받는 중인 파일은 `.s3x-partial` 임시 파일로 받았다가 끝나면 원래 이름으로 바꿉니다.
-- 전송 중에 창을 닫으면 한 번 더 확인합니다.
+- **Upload**: **Upload** → **Upload files…** or **Upload folders…**, or drag files and folders onto the window. Uploads start right away, without a confirmation dialog.
+- **Download**: select items, click **Download**, and choose a destination folder. Folders are downloaded with everything in them.
+- The transfer panel at the bottom shows progress, speed and time remaining. You can cancel transfers and retry failed ones.
+- Large files are split into parts and sent in parallel. Downloads are written to a temporary `.s3x-partial` file and renamed when complete.
+- Closing the window during a transfer asks for confirmation.
 
-## 파일·폴더 관리
+## Managing files and folders
 
-도구 모음의 [작업] 메뉴나 항목 우클릭 메뉴에서 씁니다.
+Use the **Actions** menu in the toolbar or right-click an item.
 
-- 새 폴더, 이름 바꾸기, 복사·이동(다른 버킷이나 다른 연결로도 가능), 삭제(폴더는 안의 파일까지)
-  - 다른 연결로 복사·이동하면 원본에서 받은 내용을 이 PC를 거쳐 대상에 올립니다(임시 파일은 남지 않음). 속도는 PC 회선에 따라 정해지고, 콘텐츠 헤더·사용자 메타데이터는 옮기지만 스토리지 클래스·암호화·태그·ACL은 대상 버킷의 기본값을 따릅니다.
-- 미리보기: 상세 정보 패널을 열어 두면 파일을 고르기만 해도 패널 위쪽에 내용이 보입니다. Space 키나 우클릭 → [미리보기]로 큰 창에서 봅니다.
-  - 이미지(PNG·JPG·GIF·WebP·SVG 등), PDF, 텍스트(로그·CSV·JSON·코드 등, UTF-8·EUC-KR)를 보여 줍니다. 그 밖의 형식은 [텍스트로 보기]로 열 수 있습니다.
-  - 파일로 저장하지 않고 메모리로만 받습니다. 텍스트는 앞부분 1MiB만 먼저 받고 [더 보기]로 더 받습니다. 이미지·PDF는 설정한 한도(기본 20MiB)를 넘으면 [그래도 보기]를 눌러야 받습니다.
-- 객체 정보: 메타데이터·태그·스토리지 클래스·암호화·객체 잠금·ACL을 보고 칸마다 [편집]으로 바꿉니다.
-- 공유 URL 만들기: 15분~7일 동안 쓸 수 있는 다운로드 주소(Presigned URL)를 만들어 복사합니다.
-- 스토리지 클래스 변경: 파일이나 폴더 전체의 클래스를 바꿉니다. GLACIER·DEEP_ARCHIVE는 나중에 복원해야 읽을 수 있다는 점에 주의하세요.
-- S3 URI 복사
+- New folder, rename, copy and move (also to another bucket or another connection), delete (folders are deleted with their contents)
+  - Copying or moving to another connection streams the data through your PC (no temporary files are left behind), so the speed depends on your network. Content headers and user metadata are copied; storage class, encryption, tags and ACLs follow the destination bucket's defaults.
+- Preview: with the details panel open, selecting a file shows its contents at the top of the panel. Press Space or right-click → **Preview** for a larger view.
+  - Supports images (PNG, JPG, GIF, WebP, SVG, …), PDF, and text (logs, CSV, JSON, source code, …; UTF-8 and EUC-KR). Other files can be opened with **View as text**.
+  - Previews are kept in memory, never saved to disk. Text loads the first 1 MiB, and **Show more** loads the rest. Images and PDFs larger than the configured limit (20 MiB by default) load only when you click **Show anyway**.
+- Object info: view metadata, tags, storage class, encryption, Object Lock and ACLs, and change each with **Edit**.
+- Presigned URLs: create a download link valid for 15 minutes to 7 days and copy it.
+- Change storage class: for a file or a whole folder. Note that GLACIER and DEEP_ARCHIVE objects must be restored before they can be read.
+- Copy S3 URI
 
-### 버전 관리
+### Versioning
 
-버전 관리가 켜진 버킷에서 쓸 수 있습니다.
+Available on buckets with versioning enabled.
 
-- **버전 기록…**: 파일의 이전 버전을 보고, 특정 버전을 내려받거나 그 버전으로 되돌리거나 영구 삭제합니다.
-- **삭제된 항목…**: 현재 위치 아래에서 지워진 파일을 찾아 골라서 되살립니다.
+- **Version history…**: list a file's versions, then download a version, restore it as the current one, or delete it permanently.
+- **Deleted items…**: find files deleted under the current location and restore the ones you choose.
 
-## 버킷 관리
+## Managing buckets
 
-- 버킷 목록에서 [버킷 만들기]로 만들고, 버킷을 골라 [버킷 삭제]·Delete 키·우클릭 → [버킷 삭제…]로 지웁니다. 비어 있지 않은 버킷은 먼저 비우라고 안내합니다.
-- 버킷을 고르고 상세 정보를 열면 설정을 보고 바꿀 수 있습니다.
-  - 버전 관리 켜기·일시 중지, 기본 암호화, 객체 잠금, 퍼블릭 액세스 차단, 태그
-  - 수명 주기·복제·인벤토리·CORS 규칙: 목록 창에서 규칙을 추가·수정·삭제합니다.
-  - 버킷 정책: JSON으로 편집합니다(AWS CLI 출력과 같은 형식, 저장 전에 형식을 검사).
-  - 서버 액세스 로그
-  - 권한(ACL)과 객체 소유권: 사용자 ID·그룹·이메일별 권한을 직접 지정하거나 미리 정의된 ACL을 고릅니다. 객체 소유권을 "ACL 사용 안 함"으로 두면 ACL은 무시되고 권한은 버킷 정책으로만 관리합니다. 이때 소유자 외의 권한이 남아 있으면 저장할 때 권한을 private(소유자만)로 바꾼 뒤 끕니다.
-  - 정적 웹 사이트 호스팅: 인덱스·오류 문서와 리디렉션 규칙을 정하거나, 모든 요청을 다른 호스트로 보냅니다. AWS 연결이면 웹 사이트 주소를 보여 줍니다.
-  - 이벤트 알림: 객체가 생기거나 지워질 때 SNS 주제·SQS 대기열·Lambda 함수로 알립니다. 접두어·접미사로 대상 객체를 좁힐 수 있고, EventBridge로 모든 이벤트를 보낼 수도 있습니다.
-- [미완료 업로드]: 중간에 멈춘 멀티파트 업로드를 찾아 정리합니다. 남겨 두면 저장 공간을 차지합니다.
-- 스토리지가 지원하지 않는 설정은 "설정 안 됨"으로 보이거나, 저장할 때 지원하지 않는다고 알려 줍니다.
+- Create buckets with **Create bucket** in the bucket list. Delete one with **Delete bucket**, the Delete key, or right-click → **Delete bucket…**. A bucket that isn't empty must be emptied first.
+- Select a bucket and open the details panel to view and change its configuration:
+  - Versioning (enable / suspend), default encryption, Object Lock, Block Public Access, tags
+  - Lifecycle, replication, inventory and CORS rules: add, edit and delete rules in a list view
+  - Bucket policy: edit as JSON (same format as the AWS CLI output, validated before saving)
+  - Server access logging
+  - Permissions (ACL) and Object Ownership: grant permissions by user ID, group or email, or pick a canned ACL. With Object Ownership set to "ACLs disabled", ACLs are ignored and access is controlled by the bucket policy alone; if grants other than the owner's remain, they are reset to private (owner only) when you save.
+  - Static website hosting: set index and error documents and redirection rules, or redirect all requests to another host. For AWS connections the website endpoint is shown.
+  - Event notifications: notify an SNS topic, SQS queue or Lambda function when objects are created or deleted, optionally filtered by prefix and suffix, or send all events to EventBridge.
+- **Incomplete uploads**: find and clean up multipart uploads that never finished. They keep taking up storage until removed.
+- Settings the storage doesn't support show as "Not configured", or saving them reports that they aren't supported.
 
-![버킷 목록에서 버킷 정보(버전 관리, 기본 암호화 등)를 본 화면](docs/images/bucket-info.png)
+![Bucket details (versioning, default encryption, …) shown from the bucket list](docs/images/bucket-info.png)
 
-## 설정과 요청 로그
+## Settings and request log
 
-창 오른쪽 위의 [설정]에서 다음을 고릅니다.
+Open **Settings** at the top right of the window to change:
 
-- 언어: 시스템 언어 따름 / 한국어 / English / 日本語 / 简体中文. 시스템 언어가 이 중 하나가 아니면 영어로 보입니다(중국어 번체는 간체로). 바꾸면 바로 적용되고, 열린 탭과 전송 목록은 그대로 남습니다.
-- 동시에 전송할 파일 수, 파일당 동시 파트 수, 파트 크기
-- 같은 이름이 이미 있을 때: 덮어쓰기 / 건너뛰기 / 이름 바꿔 저장(`파일 (1).txt`). 업로드는 이 방식으로 바로 올리고, 다운로드·복사·이동 창에서는 처음 선택된 값이 됩니다.
-- 상세 정보 위치: 오른쪽 / 아래
-- 미리보기: 파일을 고르면 바로 보기 / [미리보기]를 눌러야 보기, 이미지·PDF 자동 미리보기 한도. AWS는 받은 데이터 양만큼 전송 요금이 붙으니 필요하면 누를 때만 받도록 바꾸세요.
+- Language: Follow system language / 한국어 / English / 日本語 / 简体中文. If the system language isn't one of these, English is used (Traditional Chinese systems get Simplified Chinese). Changes apply immediately; open tabs and transfers are kept.
+- Number of files transferred at once, parts per file, and part size
+- When a file with the same name exists: Overwrite / Skip / Save under a new name (`file (1).txt`). Uploads use this choice directly; in the download, copy and move dialogs it is the initial choice.
+- Details panel position: Right / Bottom
+- Preview: show as soon as a file is selected, or only after clicking **Preview**; size limit for automatic image and PDF previews. AWS charges for data transferred, so switch to on-click previews if that matters.
 
-[요청 로그]는 앱이 보낸 S3 요청과 응답(상태·오류 코드·헤더)을 최근 2,000건까지 보여 줍니다. 연결 문제를 확인할 때 씁니다.
-서명·키 같은 민감한 값은 가려서 표시하고, 앱을 닫으면 지워집니다.
+**Request log** shows the S3 requests the app sent and their responses (status, error code, headers), up to the latest 2,000. Use it to troubleshoot connection problems.
+Sensitive values such as signatures and keys are masked, and the log is cleared when the app exits.
 
-## 저장 위치
+## Where data is stored
 
-| 내용 | Windows | Linux |
+| What | Windows | Linux |
 |---|---|---|
-| 연결 정보(폴더·순서 포함) | `%AppData%\S3Explorer\profiles.json` | `~/.config/S3Explorer/profiles.json` |
-| 앱 설정 | `%AppData%\S3Explorer\settings.json` | `~/.config/S3Explorer/settings.json` |
-| Secret Key | 자격 증명 관리자 (항목 이름 `S3 Explorer:…`) | GNOME 키링 |
+| Connections (including folders and order) | `%AppData%\S3Explorer\profiles.json` | `~/.config/S3Explorer/profiles.json` |
+| App settings | `%AppData%\S3Explorer\settings.json` | `~/.config/S3Explorer/settings.json` |
+| Secret keys | Windows Credential Manager (entries named `S3 Explorer:…`) | GNOME Keyring |
 
-다른 PC로 옮길 때는 두 파일을 복사한 뒤 각 연결의 Secret Key를 다시 입력합니다.
+To move to another PC, copy the two files and re-enter the secret key of each connection.
 
-## 라이선스
+## License
 
-아래 두 라이선스 중 맞는 쪽을 골라 따르면 됩니다. 전문은 [LICENSE.md](LICENSE.md)에 있습니다.
+You may use this software under either of the two licenses below, whichever fits your use. The full text is in [LICENSE.md](LICENSE.md).
 
-| 라이선스 | 이런 경우 | 할 수 있는 것 |
+| License | For | You may |
 |---|---|---|
-| [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | 개인 공부·취미, 학교·비영리 단체·공공 기관 등 비상업적 목적 | 쓰기, 고치기, 나눠 주기 |
-| [PolyForm Internal Use 1.0.0](https://polyformproject.org/licenses/internal-use/1.0.0) | 회사 내부 업무 (회사 규모 무관) | 쓰기, 고치기 (다시 배포는 안 됨) |
+| [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | Personal study and hobby projects, schools, nonprofits, public institutions and other noncommercial purposes | Use, modify and share |
+| [PolyForm Internal Use 1.0.0](https://polyformproject.org/licenses/internal-use/1.0.0) | Internal business use at a company of any size | Use and modify (no redistribution) |
 
-- 판매하거나, 상업 제품·서비스에 넣어 배포하거나, 회사 밖으로 배포하려면 별도로 문의해 주세요.
-- 비상업적 목적으로 나눠 줄 때는 라이선스 전문(또는 주소)과 아래 고지 문구를 함께 전달해야 합니다.
+- To sell it, ship it in a commercial product or service, or distribute it outside your company, please contact us.
+- When sharing it for noncommercial purposes, include the license text (or its URL) and the notice below.
 
 ```
 Required Notice: Copyright (c) 2026 pspace (https://github.com/infinistor/S3Explorer)
 ```
 
-앱에 들어 있는 오픈 소스의 라이선스는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.
+Licenses of the open-source components included in the app are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

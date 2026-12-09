@@ -65,7 +65,7 @@ wails3 task installer:rocky10   # 빌드 후 → bin/linux/s3-explorer-<기준 �
 
 ## 라이선스와 오픈 소스 고지
 
-- 이 앱은 PolyForm Noncommercial 1.0.0과 PolyForm Internal Use 1.0.0 중 하나를 골라 따르는 방식입니다(`LICENSE.md`, README의 "라이선스").
+- 이 앱은 PolyForm Noncommercial 1.0.0과 PolyForm Internal Use 1.0.0 중 하나를 골라 따르는 방식입니다(`LICENSE.md`, [README.ko.md](../README.ko.md)의 "라이선스").
 - `THIRD_PARTY_NOTICES.md`는 실행 파일에 들어가는 Go 모듈(Windows·Linux)과 화면의 npm 운영 의존성의 라이선스 전문을 모은 파일입니다.
   의존성을 추가하거나 버전을 올린 뒤에는 `wails3 task notices`로 다시 만들어 함께 커밋합니다.
   - 라이선스 파일을 찾지 못하는 패키지가 있으면 멈춥니다. `build/third-party-notices.mjs`에서 대신 쓸 본문을 지정합니다.
