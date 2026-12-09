@@ -22,7 +22,7 @@ export function Info(): $CancellablePromise<$models.SystemInfo> {
 }
 
 /**
- * SetLanguage는 Go 쪽 메시지(오류·안내)의 언어를 바꾼다. 프런트가 시작할 때와 설정을 바꿀 때 실제 화면 언어("ko"/"en")로 알려 준다.
+ * SetLanguage는 Go 쪽 메시지(오류·안내)의 언어를 바꾼다. 프런트가 시작할 때와 설정을 바꿀 때 실제 화면 언어("ko"/"en"/"ja"/"zh-CN"/"zh-TW")로 알려 준다.
  */
 export function SetLanguage(lang: string): $CancellablePromise<void> {
     return $Call.ByID(3348027310, lang);
