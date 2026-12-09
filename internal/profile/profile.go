@@ -86,6 +86,7 @@ func (p *Profile) Normalize() {
 	if p.Kind == "" {
 		p.Kind = KindCompatible
 	}
+	p.Endpoint = WithScheme(p.Endpoint, p.Kind)
 	if p.AuthMode == "" {
 		p.AuthMode = AuthKeys
 	}
@@ -98,6 +99,22 @@ func (p *Profile) Normalize() {
 	if p.Region == "" && p.AuthMode == AuthKeys {
 		p.Region = DefaultRegion
 	}
+}
+
+// WithScheme은 스킴 없이 입력한 endpoint 앞에 http:// 또는 https://를 붙인다.
+// 포트가 443이거나 AWS S3면 https, 그 밖에는 http를 쓴다. 이미 스킴이 있으면 그대로 둔다.
+func WithScheme(endpoint string, kind Kind) string {
+	if endpoint == "" || strings.Contains(endpoint, "://") {
+		return endpoint
+	}
+	scheme := "http"
+	if kind == KindAWS {
+		scheme = "https"
+	}
+	if u, err := url.Parse("//" + endpoint); err == nil && u.Port() == "443" {
+		scheme = "https"
+	}
+	return scheme + "://" + endpoint
 }
 
 // Validate는 저장 전에 필수 값과 형식을 검사한다. Normalize 이후에 호출한다.

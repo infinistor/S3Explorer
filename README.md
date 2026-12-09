@@ -65,7 +65,7 @@ sudo dnf install epel-release
 | 항목 | 설명 |
 |---|---|
 | 유형 | AWS S3 또는 S3 호환 스토리지 |
-| Endpoint URL | `http://` 또는 `https://`를 포함한 주소. AWS S3는 비워 두면 됩니다 |
+| Endpoint URL | 접속 주소. `http://`·`https://`를 빼면 자동으로 붙입니다(포트 443·AWS는 https, 그 밖에는 http). AWS S3는 비워 두면 됩니다 |
 | Region | 호환 스토리지는 보통 `us-east-1` 등 아무 값이나 넣습니다 |
 | Path-style 주소 사용 | `host/버킷/키` 형식으로 요청합니다. 대부분의 호환 스토리지는 켜야 합니다 |
 | 인증 | Access Key·Secret Key 입력, 또는 AWS 프로필(`~/.aws/credentials`) 선택 |

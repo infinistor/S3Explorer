@@ -144,6 +144,29 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestNormalizeAddsScheme(t *testing.T) {
+	cases := []struct {
+		kind     Kind
+		in, want string
+	}{
+		{KindCompatible, "storage.example.com:8080", "http://storage.example.com:8080"},
+		{KindCompatible, " 10.0.0.5:9000/ ", "http://10.0.0.5:9000"},
+		{KindCompatible, "storage.example.com:443", "https://storage.example.com:443"},
+		{KindAWS, "s3.ap-northeast-2.amazonaws.com", "https://s3.ap-northeast-2.amazonaws.com"},
+		{KindCompatible, "https://host:8080", "https://host:8080"},
+		{KindCompatible, "HTTP://host", "HTTP://host"},
+		{KindAWS, "", ""},
+	}
+	for _, c := range cases {
+		p := validProfile()
+		p.Kind, p.Endpoint = c.kind, c.in
+		p.Normalize()
+		if p.Endpoint != c.want {
+			t.Errorf("%q (%s) → %q, want %q", c.in, c.kind, p.Endpoint, c.want)
+		}
+	}
+}
+
 func TestListAWSProfiles(t *testing.T) {
 	dir := t.TempDir()
 	cred := filepath.Join(dir, "credentials")

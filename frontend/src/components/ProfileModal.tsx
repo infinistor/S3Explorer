@@ -89,10 +89,20 @@ function fromProfile(p: ProfileView): FormValues {
   };
 }
 
+// 스킴 없이 입력한 endpoint 앞에 http:// 또는 https://를 붙인다 (백엔드 profile.WithScheme과 같은 규칙).
+// 포트가 443이거나 AWS S3면 https, 그 밖에는 http.
+function withScheme(endpoint: string, kind: Kind): string {
+  const e = endpoint.trim();
+  if (!e || e.includes('://')) return e;
+  const https = kind === Kind.KindAWS || /^[^/]*:443(\/|$)/.test(e);
+  return (https ? 'https://' : 'http://') + e;
+}
+
 function toInput(v: FormValues, editing: ProfileView | null): ProfileInput {
   const { secretKey, ...rest } = v;
   return {
     ...rest,
+    endpoint: withScheme(v.endpoint, v.kind),
     id: editing?.id ?? '',
     // 편집 중 비워 두면 기존 Secret Key 유지
     secretKey: editing && secretKey === '' ? null : secretKey,
@@ -121,7 +131,7 @@ export function ProfileModal({ opened, editing, initialFolder = '', onClose, onS
       name: (v) => (v.trim() ? null : t('이름을 입력하세요')),
       endpoint: (v, all) => {
         if (!v.trim()) return all.kind === Kind.KindCompatible ? t('Endpoint URL을 입력하세요') : null;
-        return /^https?:\/\/[^/\s]+/i.test(v.trim()) ? null : t('http:// 또는 https:// 로 시작해야 합니다');
+        return /^https?:\/\/[^/\s]+/i.test(withScheme(v, all.kind)) ? null : t('http:// 또는 https:// 로 시작해야 합니다');
       },
       accessKeyId: (v, all) =>
         all.authMode === AuthMode.AuthKeys && !v.trim() ? t('Access Key를 입력하세요') : null,
@@ -150,6 +160,9 @@ export function ProfileModal({ opened, editing, initialFolder = '', onClose, onS
 
   const v = form.getValues();
   const isAWS = v.kind === Kind.KindAWS;
+  const endpointResolved = withScheme(v.endpoint, v.kind);
+  const endpointPreview =
+    endpointResolved !== v.endpoint.trim() && /^https?:\/\/[^/\s]+/i.test(endpointResolved) ? endpointResolved : '';
 
   const runTest = async () => {
     if (form.validate().hasErrors) return;
@@ -226,8 +239,12 @@ export function ProfileModal({ opened, editing, initialFolder = '', onClose, onS
 
           <TextInput
             label="Endpoint URL"
-            placeholder={isAWS ? t('비워 두면 AWS 기본 endpoint 사용') : t('http://storage.example.com:8080 (https:// 가능)')}
+            placeholder={isAWS ? t('비워 두면 AWS 기본 endpoint 사용') : t('storage.example.com:8080 (http:// 생략 가능)')}
             withAsterisk={!isAWS}
+            // 스킴을 생략했으면 실제로 연결할 주소를 미리 보여 준다 (저장할 때 이 값으로 바뀜)
+            description={
+              endpointPreview ? t('{url} 로 연결합니다', { url: endpointPreview }) : undefined
+            }
             {...form.getInputProps('endpoint')}
           />
 

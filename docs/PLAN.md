@@ -94,7 +94,7 @@ s3-explorer/
 |---|---|
 | 이름 | 표시용 |
 | 유형 | AWS S3 / S3 호환 |
-| Endpoint URL | `http://` 또는 `https://` 포함. AWS는 비워 두면 기본값 |
+| Endpoint URL | 스킴을 빼면 자동 보정(포트 443·AWS는 https, 그 밖에는 http). AWS는 비워 두면 기본값 |
 | Region | 호환 스토리지는 보통 `us-east-1` 등 임의 값 |
 | Path-style | 켜면 `http://host/bucket/key` 형식으로 요청 |
 | Access Key / Secret Key | Secret은 OS 키체인에 저장 |
