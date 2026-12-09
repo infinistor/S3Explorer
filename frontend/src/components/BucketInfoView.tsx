@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Badge, Button, Code, Group, Loader, Stack, Table, Text } from '@mantine/core';
+import { Alert, Badge, Button, Code, Group, Loader, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { IconEdit } from '@tabler/icons-react';
@@ -103,6 +103,15 @@ function retentionLabel(info: BucketInfo): string {
       ? t('{n}일', { n: info.objectLockDays })
       : '';
   return `${info.objectLockMode}${period ? ` · ${period}` : ''}`;
+}
+
+/** KSAN 사용량 값. 스토리지가 1분마다 갱신하는 값이라는 안내를 툴팁으로 보여 준다. */
+function UsageValue({ children }: { children: ReactNode }) {
+  return (
+    <Tooltip label={t('스토리지가 1분마다 갱신하는 값이라 최근 변경은 늦게 반영될 수 있습니다.')} multiline w={260} withArrow>
+      <span style={{ cursor: 'help' }}>{children}</span>
+    </Tooltip>
+  );
 }
 
 /** 버킷의 기본 설정 정보 (상세 정보 패널 내용) */
@@ -232,15 +241,12 @@ export function BucketInfoView({ target, refreshKey }: Props) {
                 // KSAN은 HeadBucket 응답 헤더로 사용량을 알려 준다 (1분마다 갱신). 헤더가 없는 스토리지는 표시하지 않는다.
                 ...(sec('usage')?.state === 'ok'
                   ? ([
-                      [t('파일 수'), formatCount(info.fileCount)],
+                      [t('파일 수'), <UsageValue key="count">{formatCount(info.fileCount)}</UsageValue>],
                       [
                         t('사용 용량'),
-                        <div key="used">
+                        <UsageValue key="used">
                           {formatBytes(info.usedSize)} ({t('{n}바이트', { n: formatCount(info.usedSize) })})
-                          <Text size="xs" c="dimmed">
-                            {t('스토리지가 1분마다 갱신하는 값이라 최근 변경은 늦게 반영될 수 있습니다.')}
-                          </Text>
-                        </div>,
+                        </UsageValue>,
                       ],
                     ] as Row[])
                   : []),

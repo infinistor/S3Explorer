@@ -188,19 +188,16 @@ func GetObjectInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 	return info, nil
 }
 
+// ownerName은 소유자·권한 대상을 화면에 보일 이름이다.
+// 표시 이름(DisplayName)이 있으면 그것만, 없으면 ID를 쓴다. ID는 Grant.ID·OwnerID로 따로 전달한다.
 func ownerName(o *types.Owner) string {
 	if o == nil {
 		return ""
 	}
-	name, id := aws.ToString(o.DisplayName), aws.ToString(o.ID)
-	switch {
-	case name != "" && id != "" && name != id:
-		return name + " (" + id + ")"
-	case name != "":
+	if name := aws.ToString(o.DisplayName); name != "" {
 		return name
-	default:
-		return id
 	}
+	return aws.ToString(o.ID)
 }
 
 func granteeName(g *types.Grantee) string {

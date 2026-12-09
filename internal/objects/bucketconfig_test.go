@@ -93,3 +93,23 @@ func TestParseKsanUsage(t *testing.T) {
 		t.Fatal("숫자가 아니면 ok가 아니어야 한다")
 	}
 }
+
+func TestOwnerName(t *testing.T) {
+	for _, c := range []struct{ name, id, want string }{
+		{"sysuser2", "00000000-0000-0000-0000-000000000002", "sysuser2"},
+		{"", "00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000002"},
+		{"same", "same", "same"},
+		{"", "", ""},
+	} {
+		o := &types.Owner{}
+		if c.name != "" {
+			o.DisplayName = &c.name
+		}
+		if c.id != "" {
+			o.ID = &c.id
+		}
+		if got := ownerName(o); got != c.want {
+			t.Errorf("ownerName(%q, %q) = %q, want %q", c.name, c.id, got, c.want)
+		}
+	}
+}
