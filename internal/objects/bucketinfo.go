@@ -7,14 +7,18 @@ import (
 	"errors"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
+	"github.com/aws/smithy-go/middleware"
+	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 // 버킷 설정 항목별 조회 상태
@@ -45,6 +49,7 @@ const (
 	SecOwnership    = "ownership"
 	SecWebsite      = "website"
 	SecNotification = "notification"
+	SecUsage        = "usage"
 )
 
 // SectionStatus는 설정 항목 하나의 조회 결과 상태다.
@@ -146,6 +151,11 @@ type BucketInfo struct {
 	Website       BucketWebsite      `json:"website"`
 	Notifications []NotificationRule `json:"notifications"`
 	EventBridge   bool               `json:"eventBridge"`
+
+	// KSAN이 HeadBucket 응답 헤더로 알려 주는 사용량 (1분마다 갱신되는 값)
+	// 헤더가 없는 스토리지면 Sections[SecUsage]가 none이다.
+	FileCount int64 `json:"fileCount"`
+	UsedSize  int64 `json:"usedSize"` // 바이트
 
 	Sections map[string]SectionStatus `json:"sections"`
 }
@@ -249,6 +259,18 @@ func GetBucketInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 			}
 		}
 		return func() bool { return false }, nil
+	})
+
+	run(SecUsage, func() (func() bool, error) {
+		res, err := c.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(bucket)}, opt)
+		if err != nil {
+			return nil, err
+		}
+		count, size, ok := ksanUsage(res.ResultMetadata)
+		return func() bool {
+			info.FileCount, info.UsedSize = count, size
+			return ok
+		}, nil
 	})
 
 	run(SecRegion, func() (func() bool, error) {
@@ -519,6 +541,31 @@ func GetBucketInfo(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 		info.Sections[SecACL] = SectionStatus{State: SectionOK}
 	}
 	return info
+}
+
+// KSAN이 HeadBucket 응답에 담아 주는 사용량 헤더
+const (
+	hdrKsanFileCount = "X-Ksan-Filecount"
+	hdrKsanUsedSize  = "X-Ksan-Usedsize"
+)
+
+// ksanUsage는 HeadBucket 응답 헤더에서 KSAN의 파일 수와 사용 용량(바이트)을 읽는다.
+// 두 헤더가 모두 있고 숫자일 때만 ok다.
+func ksanUsage(md middleware.Metadata) (count, size int64, ok bool) {
+	raw, _ := awsmiddleware.GetRawResponse(md).(*smithyhttp.Response)
+	if raw == nil {
+		return 0, 0, false
+	}
+	return parseKsanUsage(raw.Header)
+}
+
+func parseKsanUsage(h http.Header) (count, size int64, ok bool) {
+	c, err1 := strconv.ParseInt(strings.TrimSpace(h.Get(hdrKsanFileCount)), 10, 64)
+	s, err2 := strconv.ParseInt(strings.TrimSpace(h.Get(hdrKsanUsedSize)), 10, 64)
+	if err1 != nil || err2 != nil {
+		return 0, 0, false
+	}
+	return c, s, true
 }
 
 // classify는 항목 조회 오류를 상태로 바꾼다.

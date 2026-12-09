@@ -69,6 +69,17 @@ export interface BucketInfo {
     "website": BucketWebsite;
     "notifications": NotificationRule[] | null;
     "eventBridge": boolean;
+
+    /**
+     * KSAN이 HeadBucket 응답 헤더로 알려 주는 사용량 (1분마다 갱신되는 값)
+     * 헤더가 없는 스토리지면 Sections[SecUsage]가 none이다.
+     */
+    "fileCount": number;
+
+    /**
+     * 바이트
+     */
+    "usedSize": number;
     "sections": { [_ in string]?: SectionStatus } | null;
 }
 

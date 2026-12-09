@@ -2,6 +2,7 @@ package objects
 
 import (
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -73,5 +74,22 @@ func TestLifecycleRoundTrip(t *testing.T) {
 	noAction := []types.LifecycleRule{{Status: types.ExpirationStatusEnabled}}
 	if err := normalizeLifecycle(noAction); err == nil || !strings.Contains(err.Error(), "동작") {
 		t.Errorf("동작 없는 규칙: %v", err)
+	}
+}
+
+func TestParseKsanUsage(t *testing.T) {
+	h := http.Header{}
+	if _, _, ok := parseKsanUsage(h); ok {
+		t.Fatal("헤더가 없으면 ok가 아니어야 한다")
+	}
+	h.Set("x-ksan-filecount", "1234")
+	h.Set("x-ksan-usedsize", " 5368709120 ")
+	c, s, ok := parseKsanUsage(h)
+	if !ok || c != 1234 || s != 5368709120 {
+		t.Fatalf("got %d %d %v", c, s, ok)
+	}
+	h.Set("x-ksan-usedsize", "abc")
+	if _, _, ok := parseKsanUsage(h); ok {
+		t.Fatal("숫자가 아니면 ok가 아니어야 한다")
 	}
 }

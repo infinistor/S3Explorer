@@ -6,7 +6,7 @@ import { IconEdit } from '@tabler/icons-react';
 import { ConfigKind, Kind, ObjectService, type BucketInfo } from '../api';
 import { useAppStore } from '../stores/app';
 import { errorMessage, isCancelError } from '../lib/errors';
-import { formatDate } from '../lib/format';
+import { formatBytes, formatCount, formatDate } from '../lib/format';
 import { BucketConfigModal, type BucketConfigTarget } from './dialogs/BucketConfigModal';
 import { LifecycleManager } from './lifecycle/LifecycleManager';
 import { ReplicationManager } from './replication/ReplicationManager';
@@ -229,6 +229,21 @@ export function BucketInfoView({ target, refreshKey }: Props) {
                   sec('region')?.state === 'ok' ? info.region || t('us-east-1 (기본)') : <StatusNote status={sec('region')} />,
                 ],
                 [t('소유자'), sec('owner')?.state === 'ok' ? info.owner : <StatusNote status={sec('owner')} />],
+                // KSAN은 HeadBucket 응답 헤더로 사용량을 알려 준다 (1분마다 갱신). 헤더가 없는 스토리지는 표시하지 않는다.
+                ...(sec('usage')?.state === 'ok'
+                  ? ([
+                      [t('파일 수'), formatCount(info.fileCount)],
+                      [
+                        t('사용 용량'),
+                        <div key="used">
+                          {formatBytes(info.usedSize)} ({t('{n}바이트', { n: formatCount(info.usedSize) })})
+                          <Text size="xs" c="dimmed">
+                            {t('스토리지가 1분마다 갱신하는 값이라 최근 변경은 늦게 반영될 수 있습니다.')}
+                          </Text>
+                        </div>,
+                      ],
+                    ] as Row[])
+                  : []),
               ]}
             />
           </Section>

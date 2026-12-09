@@ -175,5 +175,9 @@
   "업로드가 실패하는 호환 스토리지는 '필요할 때만'을 사용하세요": "If uploads fail on S3-compatible storage, choose 'Only when required'",
   "필요할 때만 (호환성 우선, 기본값)": "Only when required (best compatibility, default)",
   "지원되는 모든 요청 (AWS SDK 기본값)": "All supported requests (AWS SDK default)",
-  "연결 테스트": "Test connection"
+  "연결 테스트": "Test connection",
+  "파일 수": "Files",
+  "사용 용량": "Used",
+  "{n}바이트": "{n} bytes",
+  "스토리지가 1분마다 갱신하는 값이라 최근 변경은 늦게 반영될 수 있습니다.": "The storage refreshes these values every minute, so recent changes may show up late."
 }
