@@ -4,11 +4,21 @@ AWS S3와 S3 호환 스토리지의 버킷·파일을 탐색하고 관리하는 
 Windows 탐색기처럼 폴더를 오가며 파일을 올리고 내려받고, 버킷 설정까지 한 화면에서 다룹니다.
 
 - 지원 OS: Windows 10/11, Rocky Linux 10 이상
+- **[최신 버전 내려받기](https://github.com/infinistor/S3Explorer/releases/latest)** · [이전 버전](https://github.com/infinistor/S3Explorer/releases)
 - 개발 안내는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를 참고하세요.
 
 ![폴더를 탐색하며 이미지 파일을 미리보기한 화면](docs/images/explorer.png)
 
 ## 설치와 실행
+
+[최신 릴리스](https://github.com/infinistor/S3Explorer/releases/latest)의 Assets에서 OS와 방식에 맞는 파일을 받습니다.
+
+| OS | 방식 | 파일 |
+|---|---|---|
+| Windows | 설치판 | `S3Explorer-<버전>-setup.exe` |
+| Windows | 포터블 | `S3Explorer-<버전>.exe` |
+| Rocky Linux 10 | RPM | `s3-explorer-<기준 버전>-<커밋 수>.x86_64.rpm` |
+| Rocky Linux 10 | 실행 파일 | `s3-explorer-<버전>` |
 
 설치판과 실행 파일 하나짜리(포터블) 중 편한 것을 고릅니다. 두 방식 모두 연결 정보와 설정을 같은 곳에 저장하므로, 어느 쪽으로 바꿔도 그대로 이어집니다.
 앱 버전은 창 위쪽에 표시됩니다(예: `v1.0.0-23-24ed2925`).
