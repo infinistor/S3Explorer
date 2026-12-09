@@ -56,7 +56,7 @@ export enum Language {
     $zero = "",
 
     /**
-     * 시스템 언어(한국어가 아니면 영어)
+     * 시스템 언어(한국어·일본어·중국어가 아니면 영어)
      */
     LanguageSystem = "",
 
@@ -69,6 +69,16 @@ export enum Language {
      * 영어
      */
     LanguageEnglish = "en",
+
+    /**
+     * 일본어
+     */
+    LanguageJapanese = "ja",
+
+    /**
+     * 중국어 간체
+     */
+    LanguageChineseSimplified = "zh-CN",
 };
 
 /**

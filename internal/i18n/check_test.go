@@ -15,7 +15,7 @@ import (
 //  1. i18n.T/K/Sprintf/Errorf/New/Lazy로 감싼 문구가 모두 영어 사전에 있는지
 //  2. 감싸지 않은 한국어 문자열이 남아 있지 않은지(줄 끝에 `// i18n:ignore`를 붙이면 제외)
 //  3. 사전에 쓰이지 않는 항목이 없는지
-// 확인한다.
+// 확인한다. 다른 언어(일본어·중국어 간체) 사전은 영어 사전과 항목이 같은지 TestDictionariesComplete가 본다.
 
 var wrapped = regexp.MustCompile(`i18n\.(?:T|K|Sprintf|Errorf|New|Lazy)\(\s*("(?:[^"\\]|\\.)*")`)
 
@@ -124,7 +124,7 @@ func TestMessagesTranslated(t *testing.T) {
 				}
 				keys[m[1]] = true
 				used[k] = true
-				if _, ok := en[k]; !ok && hasHangul(k) {
+				if _, ok := dicts[English][k]; !ok && hasHangul(k) {
 					missing = append(missing, rel+":"+strconv.Itoa(n+1)+"  "+k)
 				}
 			}
@@ -145,7 +145,7 @@ func TestMessagesTranslated(t *testing.T) {
 		t.Errorf("i18n으로 감싸지 않은 한국어 문자열 %d개 (사용자에게 보이지 않는 문자열이면 줄 끝에 // i18n:ignore):\n%s", len(unwrapped), strings.Join(unwrapped, "\n"))
 	}
 	var unused []string
-	for k := range en {
+	for k := range dicts[English] {
 		if !used[k] {
 			unused = append(unused, k)
 		}
@@ -156,17 +156,63 @@ func TestMessagesTranslated(t *testing.T) {
 	}
 }
 
+// 일본어·중국어 간체 사전은 영어 사전과 같은 항목을 빠짐없이 가져야 한다(빠지면 영어로 나온다).
+func TestDictionariesComplete(t *testing.T) {
+	for l := range fallback {
+		if l == Korean || l == English {
+			continue
+		}
+		var missing, extra, empty []string
+		for k := range dicts[English] {
+			if _, ok := dicts[l][k]; !ok {
+				missing = append(missing, k)
+			}
+		}
+		for k, v := range dicts[l] {
+			if _, ok := dicts[English][k]; !ok {
+				extra = append(extra, k)
+			} else if v == "" {
+				empty = append(empty, k)
+			}
+		}
+		for _, c := range []struct {
+			what string
+			keys []string
+		}{{"번역이 빠진 항목", missing}, {"영어 사전에 없는 항목", extra}, {"번역이 빈 항목", empty}} {
+			if len(c.keys) > 0 {
+				sort.Strings(c.keys)
+				t.Errorf("internal/i18n/%s: %s %d개:\n%s", l, c.what, len(c.keys), strings.Join(c.keys, "\n"))
+			}
+		}
+	}
+}
+
 func TestTranslate(t *testing.T) {
-	en["__테스트__ %s 실패: %w"] = "__test__ %s failed: %w"
-	defer delete(en, "__테스트__ %s 실패: %w")
+	const key = "__테스트__ %s 실패: %w"
+	dicts[English][key] = "__test__ %s failed: %w"
+	defer delete(dicts[English], key)
 	defer SetLang(Korean)
 
 	SetLang(English)
-	if got := Errorf("__테스트__ %s 실패: %w", "x", os.ErrNotExist).Error(); !strings.HasPrefix(got, "__test__ x failed:") {
+	if got := Errorf(key, "x", os.ErrNotExist).Error(); !strings.HasPrefix(got, "__test__ x failed:") {
 		t.Errorf("영어 Errorf: %q", got)
 	}
 	if got := T("사전에 없는 문구"); got != "사전에 없는 문구" {
 		t.Errorf("사전에 없으면 한국어 그대로: %q", got)
+	}
+
+	SetLang(Japanese)
+	if got := T(key); got != "__test__ %s failed: %w" {
+		t.Errorf("일본어 사전에 없으면 영어: %q", got)
+	}
+	dicts[Japanese][key] = "__テスト__ %s 失敗: %w"
+	defer delete(dicts[Japanese], key)
+	if got := T(key); got != "__テスト__ %s 失敗: %w" {
+		t.Errorf("일본어: %q", got)
+	}
+	SetLang(ChineseSimplified)
+	if Lang() != ChineseSimplified || T(key) != "__test__ %s failed: %w" {
+		t.Errorf("중국어 간체 → 영어: %s %q", Lang(), T(key))
 	}
 	lazy := Lazy("__테스트__ %s 실패: %w")
 	SetLang("fr")
@@ -189,9 +235,11 @@ func TestFormatVerbs(t *testing.T) {
 		sort.Strings(out)
 		return out
 	}
-	for ko, v := range en {
-		if a, b := strings.Join(kinds(ko), ","), strings.Join(kinds(v), ","); a != b {
-			t.Errorf("서식 지정자가 다름: %q (%s) → %q (%s)", ko, a, v, b)
+	for l, d := range dicts {
+		for ko, v := range d {
+			if a, b := strings.Join(kinds(ko), ","), strings.Join(kinds(v), ","); a != b {
+				t.Errorf("%s: 서식 지정자가 다름: %q (%s) → %q (%s)", l, ko, a, v, b)
+			}
 		}
 	}
 }

@@ -4,7 +4,7 @@ import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 
 import { Conflict, DetailPosition, Language, PreviewMode, type Settings } from '../api';
-import { t, useLang } from '../i18n';
+import { LANG_NAMES, LANGS, t, useLang } from '../i18n';
 import { errorMessage } from '../lib/errors';
 import { useSettings } from '../stores/settings';
 
@@ -92,8 +92,7 @@ export function SettingsModal({ opened, onClose }: Props) {
             allowDeselect={false}
             data={[
               { value: Language.LanguageSystem, label: t('시스템 언어 따름') },
-              { value: Language.LanguageKorean, label: '한국어' }, // i18n-ignore
-              { value: Language.LanguageEnglish, label: 'English' },
+              ...LANGS.map((l) => ({ value: l, label: LANG_NAMES[l] })),
             ]}
             {...form.getInputProps('language')}
           />

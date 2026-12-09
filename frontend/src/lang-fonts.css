@@ -1,0 +1,14 @@
+/*
+ * 언어별 글꼴. 기본 글꼴(theme.ts)은 한국어 글꼴이 앞에 있어 일본어·중국어 한자가 한국식 자형으로 보이므로,
+ * 화면 언어(html lang, i18n이 맞춘다)에 맞는 글꼴을 앞에 둔다.
+ * Mantine이 :root에 두는 변수보다 우선하도록 :root:lang()으로 덮어쓴다.
+ */
+:root:lang(ja) {
+  --mantine-font-family: 'Segoe UI', 'Yu Gothic UI', 'Meiryo UI', Meiryo, 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP',
+    'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+}
+
+:root:lang(zh-CN) {
+  --mantine-font-family: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+}

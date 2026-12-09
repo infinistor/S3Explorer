@@ -1,6 +1,7 @@
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import 'mantine-contextmenu/styles.css';
+import './lang-fonts.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

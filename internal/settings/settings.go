@@ -55,9 +55,11 @@ type Settings struct {
 type Language string
 
 const (
-	LanguageSystem  Language = ""   // 시스템 언어(한국어가 아니면 영어)
-	LanguageKorean  Language = "ko" // 한국어
-	LanguageEnglish Language = "en" // 영어
+	LanguageSystem            Language = ""      // 시스템 언어(한국어·일본어·중국어가 아니면 영어)
+	LanguageKorean            Language = "ko"    // 한국어
+	LanguageEnglish           Language = "en"    // 영어
+	LanguageJapanese          Language = "ja"    // 일본어
+	LanguageChineseSimplified Language = "zh-CN" // 중국어 간체
 )
 
 // 범위 제한
@@ -113,7 +115,7 @@ func (s *Settings) Normalize() {
 	}
 	s.PreviewLimitMiB = clamp(s.PreviewLimitMiB, MinPreviewLimitMiB, MaxPreviewLimitMiB, d.PreviewLimitMiB)
 	switch s.Language {
-	case LanguageSystem, LanguageKorean, LanguageEnglish:
+	case LanguageSystem, LanguageKorean, LanguageEnglish, LanguageJapanese, LanguageChineseSimplified:
 	default:
 		s.Language = LanguageSystem
 	}

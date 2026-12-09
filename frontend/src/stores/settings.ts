@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import { Conflict, DetailPosition, Language, PreviewMode, SettingsService, SystemService, type Settings } from '../api';
-import { systemLang, useLang, type Lang } from '../i18n';
+import { isLang, systemLang, useLang, type Lang } from '../i18n';
 
 interface SettingsState {
   settings: Settings;
@@ -23,7 +23,7 @@ const DEFAULTS: Settings = {
 
 /** 설정의 언어(비어 있으면 시스템 언어)를 화면과 Go 메시지에 적용한다 */
 export function applyLanguage(setting: Language) {
-  const lang: Lang = setting === Language.LanguageKorean ? 'ko' : setting === Language.LanguageEnglish ? 'en' : systemLang();
+  const lang: Lang = isLang(setting) ? setting : systemLang();
   SystemService.SetLanguage(lang).catch(() => {});
   if (useLang.getState().lang !== lang) useLang.getState().setLang(lang);
 }
