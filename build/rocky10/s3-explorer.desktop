@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=S3 Explorer
+Comment=S3 and S3-compatible storage explorer
+Comment[ko]=S3·S3 호환 스토리지 탐색기
+Exec=/usr/bin/s3-explorer
+Icon=s3-explorer
+Terminal=false
+Categories=Network;FileTransfer;
+StartupWMClass=s3-explorer

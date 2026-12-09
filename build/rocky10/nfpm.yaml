@@ -1,0 +1,37 @@
+# Rocky Linux 10용 RPM 패키지 설정 (nfpm, https://nfpm.goreleaser.com)
+# Taskfile.yml의 package:rocky10 작업이 아래 환경 변수를 채워 실행한다.
+#   S3X_VERSION  기준 버전 (예: 1.1.0)
+#   S3X_RELEASE  커밋 수 (예: 34). 같은 기준 버전에서도 새 빌드가 업그레이드로 인식되게 한다.
+name: "s3-explorer"
+arch: "amd64"
+platform: "linux"
+version: "${S3X_VERSION}"
+release: "${S3X_RELEASE}"
+maintainer: "pspace"
+vendor: "pspace"
+description: "S3 and S3-compatible storage explorer"
+homepage: "https://github.com/infinistor/S3Explorer"
+license: "Proprietary"
+
+contents:
+  - src: "./bin/linux/s3-explorer"
+    dst: "/usr/bin/s3-explorer"
+    file_info:
+      mode: 0755
+  - src: "./build/appicon.png"
+    dst: "/usr/share/pixmaps/s3-explorer.png"
+    file_info:
+      mode: 0644
+  - src: "./build/rocky10/s3-explorer.desktop"
+    dst: "/usr/share/applications/s3-explorer.desktop"
+    file_info:
+      mode: 0644
+
+# 화면은 GTK4 + WebKitGTK 6.0으로 그린다. Rocky 10에서는 webkitgtk6.0이 EPEL에 있다.
+depends:
+  - gtk4
+  - webkitgtk6.0
+
+scripts:
+  postinstall: "./build/rocky10/rpm-scripts.sh"
+  postremove: "./build/rocky10/rpm-scripts.sh"

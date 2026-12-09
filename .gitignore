@@ -23,3 +23,6 @@ Thumbs.db
 
 # Claude Code 로컬 설정
 .claude/settings.local.json
+
+# 설치 프로그램을 만들 때 내려받는 WebView2 설치 도우미 (package:windows)
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe

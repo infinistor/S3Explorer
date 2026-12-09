@@ -10,30 +10,46 @@ Windows 탐색기처럼 폴더를 오가며 파일을 올리고 내려받고, �
 
 ## 설치와 실행
 
-설치 과정이 없습니다. 실행 파일 하나를 원하는 곳에 두고 실행합니다.
-업데이트할 때는 새 파일로 바꾸기만 하면 되고, 연결 정보와 설정은 그대로 유지됩니다.
+설치판과 실행 파일 하나짜리(포터블) 중 편한 것을 고릅니다. 두 방식 모두 연결 정보와 설정을 같은 곳에 저장하므로, 어느 쪽으로 바꿔도 그대로 이어집니다.
 앱 버전은 창 위쪽에 표시됩니다(예: `v1.0.0-23-24ed2925`).
 
 ### Windows
 
-- 받은 `S3Explorer-<버전>.exe`를 실행합니다.
-- WebView2 런타임이 필요합니다. Windows 11과 업데이트된 Windows 10에는 기본으로 들어 있습니다.
+- **설치판**: 받은 `S3Explorer-<버전>-setup.exe`를 실행합니다.
+  - 관리자 권한 없이 현재 사용자에게만 설치됩니다(`%LOCALAPPDATA%\Programs\S3 Explorer`).
+  - 시작 메뉴와 바탕 화면에 바로가기가 생기고, [설정] → [앱]에서 제거할 수 있습니다.
+  - WebView2 런타임이 없는 PC에서는 함께 설치합니다.
+  - 업데이트할 때는 새 설치판을 실행하면 덮어씁니다. 앱을 닫고 실행하세요.
+- **포터블**: 받은 `S3Explorer-<버전>.exe`를 원하는 곳에 두고 실행합니다. 업데이트할 때는 새 파일로 바꾸기만 하면 됩니다.
+  - WebView2 런타임이 필요합니다. Windows 11과 업데이트된 Windows 10에는 기본으로 들어 있습니다.
 - 처음 실행할 때 SmartScreen 경고가 뜨면 [추가 정보] → [실행]을 누릅니다.
 
 ### Rocky Linux 10
 
-화면 엔진(WebKitGTK 6.0)이 EPEL 저장소에 있어서, 처음 한 번 EPEL을 켜고 필요한 패키지를 설치합니다.
+화면 엔진(WebKitGTK 6.0)이 EPEL 저장소에 있어서, 처음 한 번 EPEL을 켭니다.
 
 ```sh
 sudo dnf install epel-release
-sudo dnf install gtk4 webkitgtk6.0
-
-chmod +x s3-explorer-<버전>
-./s3-explorer-<버전>
 ```
 
+- **RPM**: 받은 RPM을 설치하면 필요한 패키지도 함께 설치되고, 앱 메뉴에 "S3 Explorer"가 생깁니다. 터미널에서는 `s3-explorer`로 실행합니다.
+
+  ```sh
+  sudo dnf install ./s3-explorer-<기준 버전>-<커밋 수>.x86_64.rpm
+  ```
+
+  업데이트도 같은 명령으로 새 RPM을 설치하고, 제거는 `sudo dnf remove s3-explorer`입니다.
+- **실행 파일**: 필요한 패키지를 설치한 뒤 받은 파일을 실행합니다.
+
+  ```sh
+  sudo dnf install gtk4 webkitgtk6.0
+
+  chmod +x s3-explorer-<버전>
+  ./s3-explorer-<버전>
+  ```
+
 - Secret Key는 GNOME 키링에 저장됩니다. 키링을 쓸 수 없으면 앱을 실행하는 동안만 기억하며, 앱이 이를 알려 줍니다.
-- NVIDIA 그래픽 카드에서 창이 비어 보이면 `WEBKIT_DISABLE_DMABUF_RENDERER=1 ./s3-explorer-<버전>`으로 실행합니다. 보통은 앱이 자동으로 처리합니다.
+- NVIDIA 그래픽 카드에서 창이 비어 보이면 `WEBKIT_DISABLE_DMABUF_RENDERER=1 s3-explorer`로 실행합니다. 보통은 앱이 자동으로 처리합니다.
 
 ## 연결 추가
 

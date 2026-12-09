@@ -52,6 +52,52 @@ tasks:
       - docker build -t s3-explorer-rocky10 build/rocky10
       - docker run --rm -v "{{.ROOT_DIR}}:/src:ro" -v "{{.ROOT_DIR}}/bin/linux:/out" -v s3x-gomod:/root/go/pkg/mod -v s3x-npm:/root/.npm s3-explorer-rocky10
 
+  # 설치판. 기본은 지금 커밋으로 빌드한 뒤 묶는다.
+  # 이미 빌드한 실행 파일을 그대로 묶으려면 package:windows / package:rocky10에
+  # 그 파일의 버전을 PKG_VERSION으로 넘긴다 (예: wails3 task package:windows PKG_VERSION=v1.1.0-34-27581f84).
+  installer:windows:
+    summary: Windows 설치 프로그램을 빌드부터 만든다 (결과물 bin/S3Explorer-<버전>-setup.exe)
+    cmds:
+      - task: windows:build
+      - task: package:windows
+
+  installer:rocky10:
+    summary: Rocky Linux 10용 RPM을 빌드부터 만든다 (결과물 bin/linux/s3-explorer-<기준 버전>-<커밋 수>.x86_64.rpm)
+    cmds:
+      - task: build:rocky10
+      - task: package:rocky10
+
+  package:windows:
+    summary: bin/s3-explorer.exe를 NSIS 설치 프로그램으로 묶는다 (사용자 단위 설치, 관리자 권한 불필요)
+    cmds:
+      - wails3 generate webview2bootstrapper -dir "{{.ROOT_DIR}}/build/windows/nsis"
+      - docker build -t s3-explorer-nsis build/windows/nsis
+      - >-
+        docker run --rm -v "{{.ROOT_DIR}}:/src" -w /src/build/windows/nsis s3-explorer-nsis
+        -DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user
+        -DINFO_PRODUCTVERSION={{.PKG_BASE}}
+        -DARG_WAILS_AMD64_BINARY=/src/{{.BIN_DIR}}/{{.APP_NAME}}.exe
+        project.nsi
+      - mv -f "{{.BIN_DIR}}/{{.APP_NAME}}-amd64-installer.exe" "{{.BIN_DIR}}/S3Explorer-{{.PKG_VERSION}}-setup.exe"
+      - echo "결과물 {{.BIN_DIR}}/S3Explorer-{{.PKG_VERSION}}-setup.exe"
+    vars:
+      PKG_VERSION: '{{.PKG_VERSION | default .APP_VERSION}}'
+      PKG_BASE: '{{index (splitList "-" .PKG_VERSION) 0 | trimPrefix "v"}}'
+
+  package:rocky10:
+    summary: bin/linux/s3-explorer를 Rocky Linux 10용 RPM으로 묶는다
+    cmds:
+      - wails3 tool package -name {{.APP_NAME}} -format rpm -config build/rocky10/nfpm.yaml -out {{.BIN_DIR}}/linux
+      - mv -f "{{.BIN_DIR}}/linux/{{.APP_NAME}}.rpm" "{{.BIN_DIR}}/linux/{{.APP_NAME}}-{{.PKG_BASE}}-{{.PKG_RELEASE}}.x86_64.rpm"
+      - echo "결과물 {{.BIN_DIR}}/linux/{{.APP_NAME}}-{{.PKG_BASE}}-{{.PKG_RELEASE}}.x86_64.rpm"
+    env:
+      S3X_VERSION: '{{.PKG_BASE}}'
+      S3X_RELEASE: '{{.PKG_RELEASE}}'
+    vars:
+      PKG_VERSION: '{{.PKG_VERSION | default .APP_VERSION}}'
+      PKG_BASE: '{{index (splitList "-" .PKG_VERSION) 0 | trimPrefix "v"}}'
+      PKG_RELEASE: '{{index (splitList "-" .PKG_VERSION) 1}}'
+
   install:msix:tools:
     summary: Installs tools required for Windows MSIX packaging
     cmds:

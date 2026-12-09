@@ -9,7 +9,7 @@ Go + [Wails v3](https://v3.wails.io/) + React + [Mantine](https://mantine.dev/)�
 | Go | 1.26.10 이상 (현재 1.27.4로 개발) |
 | Wails CLI | v3.1.0 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`) |
 | Node.js / npm | 22 이상 |
-| Docker | Linux(Rocky 10) 빌드 |
+| Docker | Linux(Rocky 10) 빌드, 설치판(NSIS·RPM) 만들기 |
 
 설치 후 `wails3 doctor`로 환경을 점검합니다.
 
@@ -23,7 +23,7 @@ wails3 generate bindings -clean=true -ts -i   # Go 서비스 변경 후 TS 바�
 
 ## Windows 릴리스 빌드와 배포
 
-배포는 수동으로 합니다. 설치 파일 없이 exe 하나를 나눠 줍니다.
+배포는 수동으로 합니다. exe 하나(포터블)와 설치판을 함께 나눠 줍니다. 설치판은 아래 "설치판 만들기"를 참고합니다.
 
 1. 커밋되지 않은 변경이 없는지 확인합니다. 버전은 현재 커밋을 기준으로 계산되므로, 커밋하지 않은 변경은 버전에 드러나지 않습니다.
 2. `wails3 build`를 실행합니다. 결과물은 `bin/s3-explorer.exe`입니다.
@@ -44,6 +44,24 @@ wails3 task build:rocky10    # 결과물: bin/linux/s3-explorer
 - 원본 폴더를 읽기 전용으로 컨테이너에 연결하고, 컨테이너 안에서 복사해 빌드합니다. Windows에서 설치한 `node_modules`는 쓰지 않고 새로 설치합니다.
 - 버전은 Windows 빌드와 같은 방식(`v<기준 버전>-<커밋 수>-<해시>`)으로 붙습니다.
 
+## 설치판 만들기
+
+```sh
+wails3 task installer:windows   # 빌드 후 → bin/S3Explorer-<버전>-setup.exe
+wails3 task installer:rocky10   # 빌드 후 → bin/linux/s3-explorer-<기준 버전>-<커밋 수>.x86_64.rpm
+```
+
+- 이미 빌드한 실행 파일을 다시 빌드하지 않고 묶을 때는 `package:windows`, `package:rocky10`에 그 파일의 버전을 넘깁니다.
+  예: `wails3 task package:windows PKG_VERSION=v1.1.0-34-27581f84`
+- **Windows**: NSIS 설치 프로그램입니다. makensis를 PC에 설치하지 않고 Docker 컨테이너([build/windows/nsis/Dockerfile](../build/windows/nsis/Dockerfile))에서 실행합니다.
+  - 사용자 단위 설치라 관리자 권한이 필요 없습니다(`%LOCALAPPDATA%\Programs\S3 Explorer`).
+  - 설치 화면은 Windows 표시 언어에 따라 한국어나 영어로 나옵니다. 설치 스크립트는 [build/windows/nsis/project.nsi](../build/windows/nsis/project.nsi)입니다.
+  - WebView2 설치 도우미(`MicrosoftEdgeWebview2Setup.exe`)는 만들 때 내려받으며 저장소에는 넣지 않습니다.
+  - 제거하면 프로그램 폴더, 바로가기와 함께 WebView2 데이터(`%APPDATA%\s3-explorer.exe`, 패널 크기 같은 화면 상태)도 지웁니다. 연결 정보와 설정(`%APPDATA%\S3Explorer`)은 남습니다.
+- **Rocky 10**: nfpm으로 RPM을 만듭니다. 설정은 [build/rocky10/nfpm.yaml](../build/rocky10/nfpm.yaml)입니다.
+  - RPM 버전은 기준 버전, 릴리스 번호는 커밋 수입니다. 그래서 같은 기준 버전이라도 새 빌드를 `dnf install`하면 업그레이드됩니다.
+  - `/usr/bin/s3-explorer`, 앱 메뉴 항목, 아이콘을 설치하고 `gtk4`, `webkitgtk6.0`을 의존성으로 겁니다. `webkitgtk6.0`이 EPEL에 있어서 받는 쪽에 EPEL이 켜져 있어야 합니다.
+
 ## 디렉터리 구조
 
 ```
@@ -60,7 +78,7 @@ internal/buildinfo/     앱 이름·버전
 internal/i18n/          Go 쪽 메시지 번역 (en/*.json 사전을 실행 파일에 포함)
 frontend/               React + TypeScript + Mantine
 frontend/bindings/      Go 서비스에서 자동 생성된 TS 바인딩 (직접 수정 금지)
-build/                  Taskfile, 아이콘, 플랫폼별 빌드 설정 (rocky10/: Linux 빌드 컨테이너)
+build/                  Taskfile, 아이콘, 플랫폼별 빌드 설정 (rocky10/: Linux 빌드 컨테이너·RPM 설정, windows/nsis/: 설치 프로그램)
 docs/                   계획·설계 문서
 ```
 
