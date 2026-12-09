@@ -32,7 +32,7 @@ func (s *SystemService) Info() SystemInfo {
 	}
 }
 
-// SetLanguage는 Go 쪽 메시지(오류·안내)의 언어를 바꾼다. 프런트가 시작할 때와 설정을 바꿀 때 실제 화면 언어("ko"/"en"/"ja"/"zh-CN")로 알려 준다.
+// SetLanguage는 Go 쪽 메시지(오류·안내)의 언어를 바꾼다. 프런트가 시작할 때와 설정을 바꿀 때 실제 화면 언어("ko"/"en"/"ja"/"zh-CN"/"zh-TW")로 알려 준다.
 func (s *SystemService) SetLanguage(lang string) {
 	i18n.SetLang(lang)
 }

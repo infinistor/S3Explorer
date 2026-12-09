@@ -1,6 +1,6 @@
 // 화면 문구 다국어 처리.
 //
-// 한국어 문구 자체를 키로 쓴다. 번역은 ./<언어>/*.json(한국어 → 그 언어)에 둔다(en, ja, zh-CN).
+// 한국어 문구 자체를 키로 쓴다. 번역은 ./<언어>/*.json(한국어 → 그 언어)에 둔다(en, ja, zh-CN, zh-TW).
 // 번역이 없으면 영어로, 영어도 없으면 한국어로 나온다(한국어 화면은 늘 한국어).
 // 언어를 바꾸면 main.tsx가 앱을 다시 그리므로, 컴포넌트는 렌더링할 때 t()를 부르기만 하면 된다.
 //
@@ -13,7 +13,7 @@
 import { create } from 'zustand';
 
 /** 지원 언어. 값은 설정(language)과 Go(SystemService.SetLanguage)에 그대로 쓰인다. */
-export const LANGS = ['ko', 'en', 'ja', 'zh-CN'] as const;
+export const LANGS = ['ko', 'en', 'ja', 'zh-CN', 'zh-TW'] as const;
 export type Lang = (typeof LANGS)[number];
 
 /** 언어 선택에 보일 이름(그 언어로 쓴 이름) */
@@ -22,13 +22,20 @@ export const LANG_NAMES: Record<Lang, string> = {
   en: 'English',
   ja: '日本語',
   'zh-CN': '简体中文',
+  'zh-TW': '繁體中文',
 };
 
 /** 숫자·날짜 형식에 쓸 로캘 */
-const LOCALES: Record<Lang, string> = { ko: 'ko-KR', en: 'en-US', ja: 'ja-JP', 'zh-CN': 'zh-CN' };
+const LOCALES: Record<Lang, string> = { ko: 'ko-KR', en: 'en-US', ja: 'ja-JP', 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW' };
 
 /** 번역을 찾는 순서. 한국어는 키 그대로 */
-const FALLBACK: Record<Lang, string[]> = { ko: [], en: ['en'], ja: ['ja', 'en'], 'zh-CN': ['zh-CN', 'en'] };
+const FALLBACK: Record<Lang, string[]> = {
+  ko: [],
+  en: ['en'],
+  ja: ['ja', 'en'],
+  'zh-CN': ['zh-CN', 'en'],
+  'zh-TW': ['zh-TW', 'en'],
+};
 
 const files = import.meta.glob<Record<string, string>>('./*/*.json', { eager: true, import: 'default' });
 const dicts: Record<string, Record<string, string>> = {};
@@ -41,11 +48,12 @@ export function isLang(v: string): v is Lang {
   return (LANGS as readonly string[]).includes(v);
 }
 
-/** 시스템(OS·브라우저) 언어. 지원하지 않는 언어면 영어. 중국어는 모두 간체로 */
+/** 시스템(OS·브라우저) 언어. 지원하지 않는 언어면 영어. 중국어는 대만·홍콩·마카오·번체(Hant)면 번체, 그 밖에는 간체 */
 export function systemLang(): Lang {
   const l = (navigator.language || '').toLowerCase();
   if (l.startsWith('ko')) return 'ko';
   if (l.startsWith('ja')) return 'ja';
+  if (/^zh-(tw|hk|mo|hant)/.test(l)) return 'zh-TW';
   if (l.startsWith('zh')) return 'zh-CN';
   return 'en';
 }

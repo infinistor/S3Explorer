@@ -1,6 +1,6 @@
 # S3 Explorer
 
-[English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | **简体中文**
+[English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | **简体中文** | [繁體中文](README.zh-TW.md)
 
 > 本文档译自英文版 README。如内容有出入，请以英文版为准。
 
@@ -8,7 +8,7 @@ S3 Explorer 是一款用于浏览和管理 AWS S3 及 S3 兼容存储中存储�
 像使用文件管理器一样在文件夹之间切换，上传、下载文件，配置存储桶，全部在一个窗口中完成。
 
 - 支持的系统：Windows 10/11、Rocky Linux 10 及以上
-- 界面语言：英语、韩语、日语、简体中文
+- 界面语言：英语、韩语、日语、简体中文、繁体中文
 - **[下载最新版本](https://github.com/infinistor/S3Explorer/releases/latest)** · [所有版本](https://github.com/infinistor/S3Explorer/releases)
 - 构建和开发说明请参阅 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)（韩语）。
 
@@ -159,7 +159,7 @@ sudo dnf install epel-release
 
 点击窗口右上角的 **设置**，可以更改以下内容：
 
-- 语言：跟随系统语言 / 한국어 / English / 日本語 / 简体中文。如果系统语言不在其中，则显示英语（繁体中文系统显示简体中文）。更改立即生效，已打开的标签页和传输任务会保留。
+- 语言：跟随系统语言 / 한국어 / English / 日本語 / 简体中文 / 繁體中文。如果系统语言不在其中，则显示英语。更改立即生效，已打开的标签页和传输任务会保留。
 - 同时传输的文件数、每个文件的并行分段数、分段大小
 - 已存在同名文件时：覆盖 / 跳过 / 重命名保存（`file (1).txt`）。上传直接按此方式进行；在下载、复制和移动窗口中，它是默认选中的值。
 - 详细信息位置：右侧 / 底部

@@ -65,11 +65,12 @@ ManifestDPIAware true
 
 !insertmacro MUI_UNPAGE_INSTFILES # Uninstalling page
 
-# 설치 화면 언어. Windows 표시 언어가 한국어·일본어·중국어 간체면 그 언어, 그 밖에는 영어(처음 넣은 언어)로 나온다.
+# 설치 화면 언어. Windows 표시 언어가 한국어·일본어·중국어(간체·번체)면 그 언어, 그 밖에는 영어(처음 넣은 언어)로 나온다.
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Korean"
 !insertmacro MUI_LANGUAGE "Japanese"
 !insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro MUI_LANGUAGE "TradChinese"
 
 ## The following two statements can be used to sign the installer and the uninstaller. The path to the binaries are provided in %1
 #!uninstfinalize 'signtool --file "%1"'

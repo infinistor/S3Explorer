@@ -1,12 +1,12 @@
 # S3 Explorer
 
-[English](README.md) | **한국어** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
+[English](README.md) | **한국어** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
 AWS S3와 S3 호환 스토리지의 버킷·파일을 탐색하고 관리하는 데스크톱 앱입니다.
 Windows 탐색기처럼 폴더를 오가며 파일을 올리고 내려받고, 버킷 설정까지 한 화면에서 다룹니다.
 
 - 지원 OS: Windows 10/11, Rocky Linux 10 이상
-- 화면 언어: 영어, 한국어, 일본어, 중국어 간체
+- 화면 언어: 영어, 한국어, 일본어, 중국어 간체, 중국어 번체
 - **[최신 버전 내려받기](https://github.com/infinistor/S3Explorer/releases/latest)** · [이전 버전](https://github.com/infinistor/S3Explorer/releases)
 - 개발 안내는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를 참고하세요.
 
@@ -157,7 +157,7 @@ sudo dnf install epel-release
 
 창 오른쪽 위의 [설정]에서 다음을 고릅니다.
 
-- 언어: 시스템 언어 따름 / 한국어 / English / 日本語 / 简体中文. 시스템 언어가 이 중 하나가 아니면 영어로 보입니다(중국어 번체는 간체로). 바꾸면 바로 적용되고, 열린 탭과 전송 목록은 그대로 남습니다.
+- 언어: 시스템 언어 따름 / 한국어 / English / 日本語 / 简体中文 / 繁體中文. 시스템 언어가 이 중 하나가 아니면 영어로 보입니다. 바꾸면 바로 적용되고, 열린 탭과 전송 목록은 그대로 남습니다.
 - 동시에 전송할 파일 수, 파일당 동시 파트 수, 파트 크기
 - 같은 이름이 이미 있을 때: 덮어쓰기 / 건너뛰기 / 이름 바꿔 저장(`파일 (1).txt`). 업로드는 이 방식으로 바로 올리고, 다운로드·복사·이동 창에서는 처음 선택된 값이 됩니다.
 - 상세 정보 위치: 오른쪽 / 아래

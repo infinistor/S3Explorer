@@ -15,7 +15,7 @@ import (
 //  1. i18n.T/K/Sprintf/Errorf/New/Lazy로 감싼 문구가 모두 영어 사전에 있는지
 //  2. 감싸지 않은 한국어 문자열이 남아 있지 않은지(줄 끝에 `// i18n:ignore`를 붙이면 제외)
 //  3. 사전에 쓰이지 않는 항목이 없는지
-// 확인한다. 다른 언어(일본어·중국어 간체) 사전은 영어 사전과 항목이 같은지 TestDictionariesComplete가 본다.
+// 확인한다. 다른 언어(일본어·중국어 간체·번체) 사전은 영어 사전과 항목이 같은지 TestDictionariesComplete가 본다.
 
 var wrapped = regexp.MustCompile(`i18n\.(?:T|K|Sprintf|Errorf|New|Lazy)\(\s*("(?:[^"\\]|\\.)*")`)
 
@@ -156,7 +156,7 @@ func TestMessagesTranslated(t *testing.T) {
 	}
 }
 
-// 일본어·중국어 간체 사전은 영어 사전과 같은 항목을 빠짐없이 가져야 한다(빠지면 영어로 나온다).
+// 영어 외 언어(일본어·중국어 간체·번체) 사전은 영어 사전과 같은 항목을 빠짐없이 가져야 한다(빠지면 영어로 나온다).
 func TestDictionariesComplete(t *testing.T) {
 	for l := range fallback {
 		if l == Korean || l == English {

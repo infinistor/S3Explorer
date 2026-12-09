@@ -1,12 +1,12 @@
 # S3 Explorer
 
-**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
+**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
 A desktop app for browsing and managing buckets and files on AWS S3 and S3-compatible storage.
 Move between folders the way you would in a file manager, upload and download files, and configure buckets, all from one window.
 
 - Platforms: Windows 10/11, Rocky Linux 10 or later
-- UI languages: English, Korean, Japanese, Simplified Chinese
+- UI languages: English, Korean, Japanese, Simplified Chinese, Traditional Chinese
 - **[Download the latest release](https://github.com/infinistor/S3Explorer/releases/latest)** · [All releases](https://github.com/infinistor/S3Explorer/releases)
 - For building and development, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (Korean).
 
@@ -157,7 +157,7 @@ Available on buckets with versioning enabled.
 
 Open **Settings** at the top right of the window to change:
 
-- Language: Follow system language / 한국어 / English / 日本語 / 简体中文. If the system language isn't one of these, English is used (Traditional Chinese systems get Simplified Chinese). Changes apply immediately; open tabs and transfers are kept.
+- Language: Follow system language / 한국어 / English / 日本語 / 简体中文 / 繁體中文. If the system language isn't one of these, English is used. Changes apply immediately; open tabs and transfers are kept.
 - Number of files transferred at once, parts per file, and part size
 - When a file with the same name exists: Overwrite / Skip / Save under a new name (`file (1).txt`). Uploads use this choice directly; in the download, copy and move dialogs it is the initial choice.
 - Details panel position: Right / Bottom

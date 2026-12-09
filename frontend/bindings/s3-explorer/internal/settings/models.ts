@@ -79,6 +79,11 @@ export enum Language {
      * 중국어 간체
      */
     LanguageChineseSimplified = "zh-CN",
+
+    /**
+     * 중국어 번체
+     */
+    LanguageChineseTraditional = "zh-TW",
 };
 
 /**

@@ -12,3 +12,8 @@
   --mantine-font-family: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC',
     'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
 }
+
+:root:lang(zh-TW) {
+  --mantine-font-family: 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC',
+    'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+}

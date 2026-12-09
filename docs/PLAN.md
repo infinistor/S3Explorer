@@ -353,6 +353,10 @@ s3-explorer/
   - 날짜·숫자 형식(ja-JP·zh-CN), `<html lang>`, 언어별 글꼴(한자가 한국식 자형으로 보이지 않게), 설치 화면(NSIS Japanese·SimpChinese)도 맞춤
   - 검사: `npm run i18n:check`·`go test ./internal/i18n`이 일본어·중국어 사전의 빠진 항목, 빈 번역, `{이름}`·`%s` 자리 불일치도 확인
   - 번역은 원어민 검수 없이 공개하고, 사용자 피드백이 오면 고침
+- [x] 화면 언어 추가: 중국어 번체 (2026-12-09)
+  - 설정의 언어에 繁體中文 추가. 시스템 언어가 대만·홍콩·마카오 중국어나 번체(zh-Hant)면 번체로 시작(전에는 간체로 보였음)
+  - 사전: 프런트 `frontend/src/i18n/zh-TW/`, Go `internal/i18n/zh-TW/`. 간체를 글자만 바꾸지 않고 대만 용어로 옮김(儲存貯體·物件·資料夾 등)
+  - 날짜·숫자 로캘 zh-TW, 번체 글꼴(Microsoft JhengHei 등), 설치 화면(NSIS TradChinese), README.zh-TW.md
 
 확인 결과 (2026-11-25, 로컬 SeaweedFS):
 

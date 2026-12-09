@@ -56,7 +56,7 @@ wails3 task installer:rocky10   # 빌드 후 → bin/linux/s3-explorer-<기준 �
   예: `wails3 task package:windows PKG_VERSION=v1.1.0-34-27581f84`
 - **Windows**: NSIS 설치 프로그램입니다. makensis를 PC에 설치하지 않고 Docker 컨테이너([build/windows/nsis/Dockerfile](../build/windows/nsis/Dockerfile))에서 실행합니다.
   - 사용자 단위 설치라 관리자 권한이 필요 없습니다(`%LOCALAPPDATA%\Programs\S3 Explorer`).
-  - 설치 화면은 Windows 표시 언어에 따라 한국어·일본어·중국어 간체로, 그 밖에는 영어로 나옵니다. 설치 스크립트는 [build/windows/nsis/project.nsi](../build/windows/nsis/project.nsi)입니다.
+  - 설치 화면은 Windows 표시 언어에 따라 한국어·일본어·중국어(간체·번체)로, 그 밖에는 영어로 나옵니다. 설치 스크립트는 [build/windows/nsis/project.nsi](../build/windows/nsis/project.nsi)입니다.
   - WebView2 설치 도우미(`MicrosoftEdgeWebview2Setup.exe`)는 만들 때 내려받으며 저장소에는 넣지 않습니다.
   - 제거하면 프로그램 폴더, 바로가기와 함께 WebView2 데이터(`%APPDATA%\s3-explorer.exe`, 패널 크기 같은 화면 상태)도 지웁니다. 연결 정보와 설정(`%APPDATA%\S3Explorer`)은 남습니다.
 - **Rocky 10**: nfpm으로 RPM을 만듭니다. 설정은 [build/rocky10/nfpm.yaml](../build/rocky10/nfpm.yaml)입니다.
@@ -84,29 +84,29 @@ internal/objects/       서버 측 복사(5GB 초과 멀티파트), 메타데이
 internal/reqlog/        S3 요청 로그 (SDK 미들웨어, 최근 2,000건 메모리 보관)
 internal/settings/      앱 설정 저장 (settings.json)
 internal/buildinfo/     앱 이름·버전
-internal/i18n/          Go 쪽 메시지 번역 (en·ja·zh-CN/*.json 사전을 실행 파일에 포함)
+internal/i18n/          Go 쪽 메시지 번역 (en·ja·zh-CN·zh-TW/*.json 사전을 실행 파일에 포함)
 frontend/               React + TypeScript + Mantine
 frontend/bindings/      Go 서비스에서 자동 생성된 TS 바인딩 (직접 수정 금지)
 build/                  Taskfile, 아이콘, 플랫폼별 빌드 설정 (rocky10/: Linux 빌드 컨테이너·RPM 설정, windows/nsis/: 설치 프로그램)
 docs/                   계획·설계 문서
 ```
 
-## 화면 언어 (한국어·영어·일본어·중국어 간체)
+## 화면 언어 (한국어·영어·일본어·중국어 간체·번체)
 
-한국어 문구 자체를 키로 쓰고, 번역은 언어마다 한국어 → 그 언어 JSON 사전에 둡니다(`en`, `ja`, `zh-CN` 폴더). 번역이 없으면 영어로, 영어도 없으면 한국어가 그대로 나옵니다.
+한국어 문구 자체를 키로 쓰고, 번역은 언어마다 한국어 → 그 언어 JSON 사전에 둡니다(`en`, `ja`, `zh-CN`, `zh-TW` 폴더). 번역이 없으면 영어로, 영어도 없으면 한국어가 그대로 나옵니다.
 
 | 위치 | 사용법 | 사전 |
 |---|---|---|
 | 프런트 | `t('연결 삭제')`, `t('"{name}" 연결을 삭제합니다', { name })`. 모듈 수준 표는 `tk('…')`로 표시하고 화면에 보일 때 `t()` | `frontend/src/i18n/<언어>/*.json` |
 | Go | `i18n.T`, `i18n.Sprintf`, `i18n.Errorf`(%w 가능), `i18n.New`, 패키지 변수 오류는 `i18n.Lazy`, 표 안 문구는 `i18n.K` + 쓸 때 `i18n.T` | `internal/i18n/<언어>/*.json` |
 
-- 언어는 설정의 `language`(`""` 시스템 / `ko` / `en` / `ja` / `zh-CN`)로 정합니다. 시스템 언어가 한국어·일본어·중국어(번체 포함, 간체로 표시)가 아니면 영어입니다. 프런트가 실제 언어를 정해 `SystemService.SetLanguage`로 Go에 알려 주므로, Go 오류 메시지도 같은 언어로 나옵니다.
+- 언어는 설정의 `language`(`""` 시스템 / `ko` / `en` / `ja` / `zh-CN` / `zh-TW`)로 정합니다. 시스템 언어가 한국어·일본어·중국어가 아니면 영어입니다. 중국어는 대만·홍콩·마카오와 번체(`zh-Hant`)면 번체, 그 밖에는 간체입니다. 프런트가 실제 언어를 정해 `SystemService.SetLanguage`로 Go에 알려 주므로, Go 오류 메시지도 같은 언어로 나옵니다.
 - 언어를 바꾸면 `<App>`을 다시 그립니다(`main.tsx`). 탭·전송 상태는 전역 스토어에 있어 유지됩니다.
 - 숫자·날짜 형식은 `locale()`을 씁니다. `<html lang>`도 화면 언어로 맞추고, 일본어·중국어는 그 언어 글꼴을 앞에 둡니다([lang-fonts.css](../frontend/src/lang-fonts.css)). 한자가 한국식 자형으로 보이지 않게 하려는 것입니다.
 - 같은 한국어가 곳에 따라 번역이 달라야 하면 `tc('acl', '대상')`처럼 문맥을 붙이고, 사전에 `"대상@acl": "Grantee"`를 넣습니다. 문맥 항목이 없으면 그 언어의 `"대상"` 번역을 씁니다. 문맥 항목은 언어마다 필요할 때만 넣으면 됩니다.
 - 문장은 통째로 한 키로 둡니다. 한국어 조각을 이어 붙이면 다른 언어의 어순을 맞출 수 없습니다.
 
-문구를 추가하거나 고친 뒤에는 다음으로 빠진 번역과 감싸지 않은 한국어를 확인합니다. 둘 다 빌드 전에 통과해야 합니다. 영어 사전이 기준이고, 일본어·중국어 간체 사전은 영어 사전의 항목(문맥 항목 제외)을 빠짐없이 가져야 합니다.
+문구를 추가하거나 고친 뒤에는 다음으로 빠진 번역과 감싸지 않은 한국어를 확인합니다. 둘 다 빌드 전에 통과해야 합니다. 영어 사전이 기준이고, 다른 언어(일본어·중국어 간체·번체) 사전은 영어 사전의 항목(문맥 항목 제외)을 빠짐없이 가져야 합니다.
 
 ```sh
 cd frontend && npm run i18n:check        # 프런트 (경로를 주면 그 파일만, --json이면 빠진 키를 사전 뼈대로 출력)

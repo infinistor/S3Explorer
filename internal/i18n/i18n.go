@@ -1,6 +1,6 @@
 // Package i18n은 사용자에게 보여 줄 Go 쪽 메시지(오류·안내)를 현재 화면 언어로 바꾼다.
 //
-// 한국어 문구 자체를 키로 쓴다. 번역은 <언어>/*.json(한국어 → 그 언어)에 둔다(en, ja, zh-CN).
+// 한국어 문구 자체를 키로 쓴다. 번역은 <언어>/*.json(한국어 → 그 언어)에 둔다(en, ja, zh-CN, zh-TW).
 // 번역이 없으면 영어로, 영어도 없으면 한국어를 그대로 돌려준다. 화면 언어는 프런트가 SetLang으로 알려 준다.
 //
 // 사용법:
@@ -22,21 +22,23 @@ import (
 
 // 지원 언어
 const (
-	Korean            = "ko"
-	English           = "en"
-	Japanese          = "ja"
-	ChineseSimplified = "zh-CN"
+	Korean             = "ko"
+	English            = "en"
+	Japanese           = "ja"
+	ChineseSimplified  = "zh-CN"
+	ChineseTraditional = "zh-TW"
 )
 
 // fallback은 언어마다 번역을 찾는 사전 순서다. 한국어는 키 그대로라 사전이 없다.
 var fallback = map[string][]string{
-	Korean:            nil,
-	English:           {English},
-	Japanese:          {Japanese, English},
-	ChineseSimplified: {ChineseSimplified, English},
+	Korean:             nil,
+	English:            {English},
+	Japanese:           {Japanese, English},
+	ChineseSimplified:  {ChineseSimplified, English},
+	ChineseTraditional: {ChineseTraditional, English},
 }
 
-//go:embed en/*.json ja/*.json zh-CN/*.json
+//go:embed en/*.json ja/*.json zh-CN/*.json zh-TW/*.json
 var dictFiles embed.FS
 
 var (
