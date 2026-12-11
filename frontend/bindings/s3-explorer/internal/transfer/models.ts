@@ -170,10 +170,29 @@ export enum Kind {
     KindDelete = "delete",
 
     /**
+     * 폴더(prefix) 아래 모든 버전·삭제 표시 영구 삭제
+     */
+    KindPurgeVersions = "purgeVersions",
+
+    /**
      * 스토리지 클래스 변경 (같은 키에 서버 측 복사)
      */
     KindStorageClass = "storageClass",
 };
+
+/**
+ * PurgeVersionsRequest는 폴더(prefix) 아래(하위 폴더 포함)의 모든 버전과 삭제 표시를 영구 삭제하는 요청이다.
+ * 되돌릴 수 없다. 버킷 전체(빈 prefix)는 받지 않는다.
+ */
+export interface PurgeVersionsRequest {
+    "profileId": string;
+    "bucket": string;
+
+    /**
+     * "/"로 끝나는 폴더
+     */
+    "prefix": string;
+}
 
 /**
  * Snapshot은 전체 전송 상태다. 최근 Batch가 앞에 온다.

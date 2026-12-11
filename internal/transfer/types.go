@@ -21,6 +21,8 @@ const (
 	KindCopy     Kind = "copy"   // 서버 측 복사
 	KindMove     Kind = "move"   // 복사 후 원본 삭제 (이름 바꾸기 포함)
 	KindDelete   Kind = "delete" // 객체·폴더 삭제
+	// 폴더(prefix) 아래 모든 버전·삭제 표시 영구 삭제
+	KindPurgeVersions Kind = "purgeVersions"
 	// 스토리지 클래스 변경 (같은 키에 서버 측 복사)
 	KindStorageClass Kind = "storageClass"
 )
@@ -91,6 +93,14 @@ type DeleteRequest struct {
 	ProfileID string   `json:"profileId"`
 	Bucket    string   `json:"bucket"`
 	Keys      []string `json:"keys"`
+}
+
+// PurgeVersionsRequest는 폴더(prefix) 아래(하위 폴더 포함)의 모든 버전과 삭제 표시를 영구 삭제하는 요청이다.
+// 되돌릴 수 없다. 버킷 전체(빈 prefix)는 받지 않는다.
+type PurgeVersionsRequest struct {
+	ProfileID string `json:"profileId"`
+	Bucket    string `json:"bucket"`
+	Prefix    string `json:"prefix"` // "/"로 끝나는 폴더
 }
 
 // FileProgress는 진행 중인 파일 하나의 상태다.

@@ -221,6 +221,21 @@ func DeleteVersion(ctx context.Context, c *s3.Client, opt func(*s3.Options), buc
 	return err
 }
 
+// VersionRef는 지울 버전 하나(또는 삭제 표시 하나)다.
+type VersionRef struct {
+	Key       string `json:"key"`
+	VersionID string `json:"versionId"`
+}
+
+// GetVersioning은 버킷의 버전 관리 상태를 반환한다. Enabled / Suspended, 한 번도 켠 적 없으면 빈 문자열.
+func GetVersioning(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket string) (string, error) {
+	res, err := c.GetBucketVersioning(ctx, &s3.GetBucketVersioningInput{Bucket: aws.String(bucket)}, opt)
+	if err != nil {
+		return "", err
+	}
+	return string(res.Status), nil
+}
+
 // SetVersioning은 버킷의 버전 관리를 켜거나(Enabled) 일시 중지한다(Suspended).
 // 한 번 켠 버전 관리는 끌 수 없고 일시 중지만 된다.
 func SetVersioning(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket string, enabled bool) error {

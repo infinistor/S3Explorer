@@ -136,6 +136,7 @@ Available on buckets with versioning enabled.
 
 - **Version history…**: list a file's versions, then download a version, restore it as the current one, or delete it permanently.
 - **Deleted items…**: find files deleted under the current location and restore the ones you choose.
+- **Show versions** (toolbar switch): list every object in the current folder with its previous versions and delete markers underneath, loading more as you scroll down. Right-click a version to download it, restore it, or delete it permanently. While versions are shown, deleting a file deletes that version permanently, and folders can't be deleted; instead, right-click a folder and choose **Permanently delete all versions…** (you type the folder name to confirm, and it runs in the transfer panel).
 
 ## Managing buckets
 

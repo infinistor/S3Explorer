@@ -35,6 +35,17 @@ func (s *BrowserService) ListObjects(ctx context.Context, profileID, bucket, pre
 	return page, browser.Describe(err)
 }
 
+// ListObjectVersions는 prefix 바로 아래의 폴더와 객체의 모든 버전·삭제 표시를 한 페이지(최대 1,000개) 반환한다.
+// 다음 페이지는 반환된 NextToken을 token으로 넘겨 이어서 조회한다.
+func (s *BrowserService) ListObjectVersions(ctx context.Context, profileID, bucket, prefix, token string) (browser.Page, error) {
+	br, err := s.b.browserFor(ctx, profileID)
+	if err != nil {
+		return browser.Page{}, err
+	}
+	page, err := br.ListVersions(ctx, bucket, prefix, token, browser.DefaultPageSize)
+	return page, browser.Describe(err)
+}
+
 // HeadObject는 객체 메타데이터를 반환한다.
 func (s *BrowserService) HeadObject(ctx context.Context, profileID, bucket, key string) (browser.ObjectDetail, error) {
 	br, err := s.b.browserFor(ctx, profileID)

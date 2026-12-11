@@ -495,3 +495,11 @@ export interface VersionList {
      */
     "truncated": boolean;
 }
+
+/**
+ * VersionRef는 지울 버전 하나(또는 삭제 표시 하나)다.
+ */
+export interface VersionRef {
+    "key": string;
+    "versionId": string;
+}

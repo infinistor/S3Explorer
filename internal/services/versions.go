@@ -73,6 +73,41 @@ func (s *ObjectService) DeleteVersion(ctx context.Context, profileID, bucket, ke
 	return browser.Describe(objects.DeleteVersion(ctx, br.Client(), opt, bucket, key, versionID))
 }
 
+// DeleteVersions는 여러 버전(또는 삭제 표시)을 영구 삭제한다. 일부가 실패하면 실패한 항목을 오류로 알린다.
+func (s *ObjectService) DeleteVersions(ctx context.Context, profileID, bucket string, items []objects.VersionRef) error {
+	br, opt, err := s.clientFor(ctx, profileID, bucket)
+	if err != nil {
+		return err
+	}
+	var failed []string
+	for _, it := range items {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err := objects.DeleteVersion(ctx, br.Client(), opt, bucket, it.Key, it.VersionID); err != nil {
+			failed = append(failed, fmt.Sprintf("%s (%s): %v", it.Key, it.VersionID, browser.Describe(err)))
+		}
+	}
+	if len(failed) > 0 {
+		shown := failed
+		if len(shown) > 3 {
+			shown = shown[:3]
+		}
+		return i18n.Errorf("%d개 중 %d개를 삭제하지 못했습니다. %s", len(items), len(failed), strings.Join(shown, "; "))
+	}
+	return nil
+}
+
+// GetVersioning은 버킷의 버전 관리 상태(Enabled / Suspended / 켠 적 없으면 빈 문자열)를 반환한다.
+func (s *ObjectService) GetVersioning(ctx context.Context, profileID, bucket string) (string, error) {
+	br, opt, err := s.clientFor(ctx, profileID, bucket)
+	if err != nil {
+		return "", err
+	}
+	status, err := objects.GetVersioning(ctx, br.Client(), opt, bucket)
+	return status, browser.Describe(err)
+}
+
 // SetVersioning은 버킷의 버전 관리를 켜거나 일시 중지한다.
 func (s *ObjectService) SetVersioning(ctx context.Context, profileID, bucket string, enabled bool) error {
 	br, opt, err := s.clientFor(ctx, profileID, bucket)

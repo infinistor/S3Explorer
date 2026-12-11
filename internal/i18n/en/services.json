@@ -1,4 +1,5 @@
 {
   "키체인에서 Secret Key를 읽지 못했습니다: %w": "Could not read the Secret Key from the system keychain: %w",
-  "%d개 중 %d개를 되살리지 못했습니다. %s": "Could not restore %[2]d of %[1]d objects. %[3]s"
+  "%d개 중 %d개를 되살리지 못했습니다. %s": "Could not restore %[2]d of %[1]d objects. %[3]s",
+  "%d개 중 %d개를 삭제하지 못했습니다. %s": "Could not delete %[2]d of %[1]d versions. %[3]s"
 }

@@ -29,5 +29,6 @@ export type {
     ReplicationRule,
     SectionStatus,
     Tag,
-    VersionList
+    VersionList,
+    VersionRef
 } from "./models.js";

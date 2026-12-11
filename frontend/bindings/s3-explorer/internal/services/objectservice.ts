@@ -43,6 +43,13 @@ export function DeleteVersion(profileID: string, bucket: string, key: string, ve
 }
 
 /**
+ * DeleteVersions는 여러 버전(또는 삭제 표시)을 영구 삭제한다. 일부가 실패하면 실패한 항목을 오류로 알린다.
+ */
+export function DeleteVersions(profileID: string, bucket: string, items: objects$0.VersionRef[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1235804512, profileID, bucket, items);
+}
+
+/**
  * GetBucketConfig는 버킷 정책·CORS·수명 주기 설정을 편집용 JSON으로 반환한다. 설정이 없으면 빈 문자열이다.
  */
 export function GetBucketConfig(profileID: string, bucket: string, kind: objects$0.ConfigKind): $CancellablePromise<string> {
@@ -85,6 +92,13 @@ export function GetPreview(profileID: string, bucket: string, key: string, limit
  */
 export function GetTags(profileID: string, bucket: string, key: string): $CancellablePromise<objects$0.Tag[] | null> {
     return $Call.ByID(2340400787, profileID, bucket, key);
+}
+
+/**
+ * GetVersioning은 버킷의 버전 관리 상태(Enabled / Suspended / 켠 적 없으면 빈 문자열)를 반환한다.
+ */
+export function GetVersioning(profileID: string, bucket: string): $CancellablePromise<string> {
+    return $Call.ByID(3420285146, profileID, bucket);
 }
 
 /**

@@ -27,7 +27,7 @@ type item struct {
 	b     *batch
 	key   string // S3 키 (복사·이동이면 대상 키)
 	src   string // 복사·이동의 원본 키
-	ver   string // 다운로드: 내려받을 버전 ID (비어 있으면 현재 버전)
+	ver   string // 다운로드: 내려받을 버전 ID (비어 있으면 현재 버전), 버전 영구 삭제: 지울 버전 ID
 	local string // 로컬 경로
 	size  int64
 	mtime time.Time // 다운로드 시 로컬 파일 수정 시각으로 설정 (0이면 생략)
@@ -162,7 +162,7 @@ func (m *Manager) enqueue(b *batch, items []*item, prepErr error) {
 		}
 		b.Canceled = len(items)
 		m.finishLocked(b)
-	case b.kind == KindDelete:
+	case isDeleteKind(b.kind):
 		// 항목이 0개여도 빈 폴더 정리를 위해 실행한다
 		b.State = StateRunning
 		b.lastTime = time.Now()
@@ -348,7 +348,7 @@ func (m *Manager) RetryFailed(id string) error {
 	b.lastTime = time.Now()
 	b.lastBytes = m.doneBytesLocked(b)
 	b.lastFiles = b.Completed + b.Skipped
-	if b.kind == KindDelete {
+	if isDeleteKind(b.kind) {
 		b.State = StateRunning
 		go m.runDelete(b, retry)
 	} else {
@@ -401,7 +401,11 @@ func (m *Manager) Failures(id string) ([]Failure, error) {
 	out := []Failure{}
 	for _, it := range b.items {
 		if it.state == StateFailed {
-			out = append(out, Failure{Key: it.key, Local: it.local, Error: it.err})
+			key := it.key
+			if b.kind == KindPurgeVersions && it.ver != "" {
+				key += " (" + it.ver + ")"
+			}
+			out = append(out, Failure{Key: key, Local: it.local, Error: it.err})
 			if len(out) >= maxFailureList {
 				break
 			}

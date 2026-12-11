@@ -31,13 +31,16 @@ type Bucket struct {
 
 // Entry는 현재 prefix 아래의 폴더 또는 객체 하나다.
 type Entry struct {
-	Key          string `json:"key"`          // 전체 키 (폴더는 "/"로 끝남)
-	Name         string `json:"name"`         // 현재 prefix를 뺀 표시 이름 (폴더는 "/" 제외)
-	IsFolder     bool   `json:"isFolder"`     //
-	Size         int64  `json:"size"`         // 폴더는 0
-	LastModified string `json:"lastModified"` // RFC3339, 폴더는 빈 문자열
-	ETag         string `json:"etag"`         //
-	StorageClass string `json:"storageClass"` //
+	Key          string `json:"key"`                    // 전체 키 (폴더는 "/"로 끝남)
+	Name         string `json:"name"`                   // 현재 prefix를 뺀 표시 이름 (폴더는 "/" 제외)
+	IsFolder     bool   `json:"isFolder"`               //
+	Size         int64  `json:"size"`                   // 폴더는 0
+	LastModified string `json:"lastModified"`           // RFC3339, 폴더는 빈 문자열
+	ETag         string `json:"etag"`                   //
+	StorageClass string `json:"storageClass"`           //
+	VersionID    string `json:"versionId,omitempty"`    // 버전 목록(ListVersions)에서만. 버전 관리 전에 만든 객체는 "null"
+	IsLatest     bool   `json:"isLatest,omitempty"`     // 버전 목록에서만. 현재 버전
+	DeleteMarker bool   `json:"deleteMarker,omitempty"` // 버전 목록에서만. 삭제 표시
 }
 
 // Page는 목록 조회 한 번의 결과다.
@@ -153,6 +156,88 @@ func (b *Browser) List(ctx context.Context, bucket, prefix, token string, pageSi
 	page := Page{Entries: entries}
 	if aws.ToBool(res.IsTruncated) {
 		page.NextToken = aws.ToString(res.NextContinuationToken)
+	}
+	return page, nil
+}
+
+// ListVersions는 prefix 바로 아래의 폴더와, 객체의 모든 버전·삭제 표시를 한 페이지 조회한다.
+// 한 페이지의 개수는 버전·삭제 표시·폴더를 모두 합쳐 센다. 그래서 한 객체의 버전이 다음 페이지로 이어질 수 있다.
+// token은 이전 페이지의 NextToken이다 ("<버전 ID 마커>\n<키 마커>". 버전 ID에는 줄바꿈이 없다).
+func (b *Browser) ListVersions(ctx context.Context, bucket, prefix, token string, pageSize int32) (Page, error) {
+	if pageSize <= 0 || pageSize > DefaultPageSize {
+		pageSize = DefaultPageSize
+	}
+	in := &s3.ListObjectVersionsInput{
+		Bucket:    aws.String(bucket),
+		Delimiter: aws.String(Delimiter),
+		MaxKeys:   aws.Int32(pageSize),
+	}
+	if prefix != "" {
+		in.Prefix = aws.String(prefix)
+	}
+	if token != "" {
+		vid, key, _ := strings.Cut(token, "\n")
+		in.KeyMarker = aws.String(key)
+		if vid != "" {
+			in.VersionIdMarker = aws.String(vid)
+		}
+	}
+
+	opt, err := b.regionOption(ctx, bucket)
+	if err != nil {
+		return Page{}, err
+	}
+	res, err := b.client.ListObjectVersions(ctx, in, opt)
+	if err != nil {
+		return Page{}, err
+	}
+
+	entries := make([]Entry, 0, len(res.CommonPrefixes)+len(res.Versions)+len(res.DeleteMarkers))
+	for _, cp := range res.CommonPrefixes {
+		key := aws.ToString(cp.Prefix)
+		entries = append(entries, Entry{
+			Key:      key,
+			Name:     strings.TrimSuffix(strings.TrimPrefix(key, prefix), Delimiter),
+			IsFolder: true,
+		})
+	}
+	for _, v := range res.Versions {
+		key := aws.ToString(v.Key)
+		if key == prefix { // 폴더 표시용 객체는 숨긴다
+			continue
+		}
+		entries = append(entries, Entry{
+			Key:          key,
+			Name:         strings.TrimPrefix(key, prefix),
+			Size:         aws.ToInt64(v.Size),
+			LastModified: formatTime(v.LastModified),
+			ETag:         strings.Trim(aws.ToString(v.ETag), `"`),
+			StorageClass: string(v.StorageClass),
+			VersionID:    aws.ToString(v.VersionId),
+			IsLatest:     aws.ToBool(v.IsLatest),
+		})
+	}
+	for _, d := range res.DeleteMarkers {
+		key := aws.ToString(d.Key)
+		if key == prefix {
+			continue
+		}
+		entries = append(entries, Entry{
+			Key:          key,
+			Name:         strings.TrimPrefix(key, prefix),
+			LastModified: formatTime(d.LastModified),
+			VersionID:    aws.ToString(d.VersionId),
+			IsLatest:     aws.ToBool(d.IsLatest),
+			DeleteMarker: true,
+		})
+	}
+
+	page := Page{Entries: entries}
+	if aws.ToBool(res.IsTruncated) {
+		key, vid := aws.ToString(res.NextKeyMarker), aws.ToString(res.NextVersionIdMarker)
+		if key != "" { // 마커 없이 잘렸다고만 하면 같은 페이지를 되풀이하게 되므로 거기서 멈춘다
+			page.NextToken = vid + "\n" + key
+		}
 	}
 	return page, nil
 }

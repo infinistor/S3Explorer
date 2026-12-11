@@ -18,11 +18,12 @@ import {
 } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
-import { IconDots, IconDownload, IconHistory, IconRestore, IconSearch, IconTrash } from '@tabler/icons-react';
+import { IconDots, IconDownload, IconHistory, IconRestore, IconSearch, IconTrash, IconTrashX } from '@tabler/icons-react';
 
-import { ObjectService, type DeletedList, type ObjectVersion, type VersionList } from '../../api';
+import { ObjectService, TransferService, type DeletedList, type ObjectVersion, type VersionList } from '../../api';
 import { errorMessage, isCancelError } from '../../lib/errors';
 import { formatBytes, formatCount, formatDate } from '../../lib/format';
+import { shortVersionId } from '../../lib/versions';
 import { Copyable } from '../InfoParts';
 import type { ObjectRef } from './ObjectDialogs';
 import { t } from '../../i18n';
@@ -35,11 +36,6 @@ export interface PrefixRef {
 
 function baseName(key: string) {
   return key.slice(key.lastIndexOf('/') + 1);
-}
-
-// 긴 버전 ID는 앞뒤만 보여 준다 (전체는 툴팁·복사)
-function shortId(id: string) {
-  return id.length > 16 ? `${id.slice(0, 8)}…${id.slice(-6)}` : id;
 }
 
 // ---- 버전 기록 ----
@@ -212,7 +208,7 @@ export function VersionsModal({ target, onClose, onDownload, onChanged }: Versio
                       <Group gap={2} wrap="nowrap">
                         <Tooltip label={v.versionId} openDelay={300}>
                           <Text size="sm" ff="monospace" truncate>
-                            {shortId(v.versionId)}
+                            {shortVersionId(v.versionId)}
                           </Text>
                         </Tooltip>
                         <Copyable value={v.versionId} label={t('버전 ID 복사')} />
@@ -448,6 +444,85 @@ export function DeletedModal({ target, onClose, onChanged, onShowVersions }: Del
               {checked.size > 0 ? t('{count}개 되살리기', { count: formatCount(checked.size) }) : t('되살리기')}
             </Button>
           </Group>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+// ---- 폴더의 모든 버전 영구 삭제 ----
+
+interface PurgeProps {
+  /** prefix는 "/"로 끝나는 폴더 */
+  target: PrefixRef | null;
+  onClose: () => void;
+  /** 작업을 시작했을 때 (전송 패널을 연다) */
+  onStarted: () => void;
+}
+
+/**
+ * 폴더 아래(하위 폴더 포함)의 모든 버전과 삭제 표시를 영구 삭제한다.
+ * 되돌릴 수 없고 개수가 많을 수 있으므로 폴더 이름을 직접 입력해야 시작하고, 전송 패널의 작업으로 돌린다.
+ */
+export function PurgeVersionsModal({ target, onClose, onStarted }: PurgeProps) {
+  const [typed, setTyped] = useState('');
+  const [starting, setStarting] = useState(false);
+  useEffect(() => setTyped(''), [target]);
+  if (!target) return null;
+
+  const name = baseName(target.prefix.replace(/\/$/, ''));
+  const ok = typed.trim() === name;
+
+  const start = async () => {
+    setStarting(true);
+    try {
+      await TransferService.StartPurgeVersions({ profileId: target.profileId, bucket: target.bucket, prefix: target.prefix });
+      onStarted();
+      onClose();
+    } catch (err) {
+      notifications.show({ color: 'red', title: t('작업 실패'), message: errorMessage(err), autoClose: 8000 });
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  return (
+    <Modal
+      opened
+      onClose={onClose}
+      title={
+        <Group gap={6}>
+          <IconTrashX size={18} />
+          <Text fw={600}>{t('모든 버전 영구 삭제')}</Text>
+        </Group>
+      }
+    >
+      <Stack gap="sm">
+        <Alert color="red">
+          {t('"{path}" 폴더 아래(하위 폴더 포함)의 모든 버전과 삭제 표시를 영구 삭제합니다. 현재 버전도 지워지며 되돌릴 수 없습니다.', {
+            path: target.prefix,
+          })}
+        </Alert>
+        <TextInput
+          label={t('확인을 위해 폴더 이름 "{name}"을(를) 입력하세요', { name })}
+          placeholder={name}
+          value={typed}
+          onChange={(e) => setTyped(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && ok && !starting) void start();
+          }}
+          data-autofocus
+        />
+        <Text size="xs" c="dimmed">
+          {t('전송 패널에서 진행 상황을 보고 취소할 수 있습니다. 이미 지운 버전은 취소해도 돌아오지 않습니다.')}
+        </Text>
+        <Group justify="flex-end" gap="xs">
+          <Button variant="subtle" onClick={onClose}>
+            {t('취소')}
+          </Button>
+          <Button color="red" leftSection={<IconTrashX size={16} />} disabled={!ok} loading={starting} onClick={start}>
+            {t('영구 삭제')}
+          </Button>
         </Group>
       </Stack>
     </Modal>

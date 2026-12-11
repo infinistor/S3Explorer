@@ -48,6 +48,14 @@ export function ListMultipartUploads(profileID: string, bucket: string): $Cancel
 }
 
 /**
+ * ListObjectVersions는 prefix 바로 아래의 폴더와 객체의 모든 버전·삭제 표시를 한 페이지(최대 1,000개) 반환한다.
+ * 다음 페이지는 반환된 NextToken을 token으로 넘겨 이어서 조회한다.
+ */
+export function ListObjectVersions(profileID: string, bucket: string, prefix: string, token: string): $CancellablePromise<browser$0.Page> {
+    return $Call.ByID(3632581387, profileID, bucket, prefix, token);
+}
+
+/**
  * ListObjects는 prefix 바로 아래의 폴더·객체를 한 페이지(최대 1,000개) 반환한다.
  * 다음 페이지는 반환된 NextToken을 token으로 넘겨 이어서 조회한다.
  */

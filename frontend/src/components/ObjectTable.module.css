@@ -11,6 +11,10 @@
   font-size: var(--mantine-font-size-sm);
 }
 
+.table[data-versions] {
+  --cols: minmax(200px, 1fr) 150px 110px 180px 140px;
+}
+
 .header {
   display: grid;
   grid-template-columns: var(--cols);
@@ -56,6 +60,11 @@
   &[data-selected] {
     background: var(--mantine-primary-color-light);
   }
+
+  /* 이전 버전·삭제 표시 줄은 흐리게 */
+  &[data-version] .nameCell {
+    color: var(--mantine-color-dimmed);
+  }
 }
 
 .cell {
@@ -69,6 +78,11 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
+
+  &[data-mono] {
+    font-family: var(--mantine-font-family-monospace);
+    font-size: var(--mantine-font-size-xs);
+  }
 }
 
 .headerCell[data-align='right'] {
@@ -81,6 +95,10 @@
   gap: 8px;
   padding: 0 10px;
   min-width: 0;
+
+  &[data-indent] {
+    padding-left: 28px;
+  }
 }
 
 .ellipsis {

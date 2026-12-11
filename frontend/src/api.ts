@@ -48,6 +48,7 @@ export type {
   SectionStatus,
   Tag,
   VersionList,
+  VersionRef,
 } from '../bindings/s3-explorer/internal/objects';
 export type {
   Batch,

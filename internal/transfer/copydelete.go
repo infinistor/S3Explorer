@@ -382,12 +382,26 @@ func (m *Manager) cleanupFolders(b *batch, keys []string) {
 	}
 }
 
+// isDeleteKind는 runDelete로 처리하는(1,000개씩 묶어 지우는) 작업인지다.
+func isDeleteKind(k Kind) bool { return k == KindDelete || k == KindPurgeVersions }
+
+// deleteID는 DeleteObjects 결과 오류를 item에 다시 잇는 키다. 버전 영구 삭제는 같은 키가 여러 번 나온다.
+func deleteID(key, ver string) string { return key + "\x00" + ver }
+
+// versionArg는 지울 버전 ID다. 비어 있으면(보통 삭제) 버전을 지정하지 않는다.
+func versionArg(it *item) *string {
+	if it.ver == "" {
+		return nil
+	}
+	return aws.String(it.ver)
+}
+
 func deleteBatch(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket string, chunk []*item) (map[*item]error, error) {
 	ids := make([]types.ObjectIdentifier, len(chunk))
 	byKey := make(map[string]*item, len(chunk))
 	for i, it := range chunk {
-		ids[i] = types.ObjectIdentifier{Key: aws.String(it.key)}
-		byKey[it.key] = it
+		ids[i] = types.ObjectIdentifier{Key: aws.String(it.key), VersionId: versionArg(it)}
+		byKey[deleteID(it.key, it.ver)] = it
 	}
 	out, err := c.DeleteObjects(ctx, &s3.DeleteObjectsInput{
 		Bucket: aws.String(bucket), Delete: &types.Delete{Objects: ids, Quiet: aws.Bool(true)},
@@ -397,7 +411,7 @@ func deleteBatch(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucke
 	}
 	res := map[*item]error{}
 	for _, e := range out.Errors {
-		if it := byKey[aws.ToString(e.Key)]; it != nil {
+		if it := byKey[deleteID(aws.ToString(e.Key), aws.ToString(e.VersionId))]; it != nil {
 			res[it] = &smithy.GenericAPIError{Code: aws.ToString(e.Code), Message: aws.ToString(e.Message)}
 		}
 	}
@@ -414,7 +428,7 @@ func deleteEach(ctx context.Context, c *s3.Client, opt func(*s3.Options), bucket
 		go func() {
 			defer wg.Done()
 			for it := range next {
-				_, err := c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(it.key)}, opt)
+				_, err := c.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(it.key), VersionId: versionArg(it)}, opt)
 				mu.Lock()
 				res[it] = err
 				mu.Unlock()

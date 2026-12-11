@@ -33,5 +33,7 @@
   "업로드 대상 버킷이 없습니다": "No destination bucket specified for upload",
   "업로드할 파일이 없습니다": "No files to upload",
   "일부 경로를 읽지 못했습니다: %s": "Some paths could not be read: %s",
-  "외 %d건": "and %d more"
+  "외 %d건": "and %d more",
+  "버전을 지울 폴더를 지정하세요": "Choose a folder to delete versions from",
+  "버전 목록을 읽지 못했습니다: %s": "Could not read the version list: %s"
 }

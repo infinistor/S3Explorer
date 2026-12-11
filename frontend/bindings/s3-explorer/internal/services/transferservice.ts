@@ -78,6 +78,13 @@ export function StartDownload(req: transfer$0.DownloadRequest): $CancellableProm
 }
 
 /**
+ * StartPurgeVersions는 폴더 아래(하위 폴더 포함)의 모든 버전과 삭제 표시 영구 삭제를 시작하고 Batch ID를 반환한다.
+ */
+export function StartPurgeVersions(req: transfer$0.PurgeVersionsRequest): $CancellablePromise<string> {
+    return $Call.ByID(2289362992, req);
+}
+
+/**
  * StartStorageClass는 객체·폴더의 스토리지 클래스 변경을 시작하고 작업 ID를 반환한다.
  */
 export function StartStorageClass(req: transfer$0.StorageClassRequest): $CancellablePromise<string> {

@@ -13,6 +13,7 @@ export type {
     DownloadRequest,
     Failure,
     FileProgress,
+    PurgeVersionsRequest,
     Snapshot,
     StorageClassRequest,
     UploadRequest

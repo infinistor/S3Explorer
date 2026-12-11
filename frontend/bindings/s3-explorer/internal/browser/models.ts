@@ -39,6 +39,21 @@ export interface Entry {
     "lastModified": string;
     "etag": string;
     "storageClass": string;
+
+    /**
+     * 버전 목록(ListVersions)에서만. 버전 관리 전에 만든 객체는 "null"
+     */
+    "versionId"?: string;
+
+    /**
+     * 버전 목록에서만. 현재 버전
+     */
+    "isLatest"?: boolean;
+
+    /**
+     * 버전 목록에서만. 삭제 표시
+     */
+    "deleteMarker"?: boolean;
 }
 
 /**

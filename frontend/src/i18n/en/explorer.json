@@ -160,5 +160,21 @@
   "다운로드…": "Download…",
   "삭제… (Del)": "Delete… (Del)",
   "미리보기 (Space)": "Preview (Space)",
-  "S3 URI 복사": "Copy S3 URI"
+  "S3 URI 복사": "Copy S3 URI",
+  "버전 관리를 켠 적이 없는 버킷입니다. 버킷 정보에서 버전 관리를 켤 수 있습니다.": "Versioning has never been enabled on this bucket. You can turn it on in Bucket info.",
+  "객체마다 이전 버전과 삭제 표시를 함께 보여 줍니다": "Show previous versions and delete markers under each object",
+  "버전 표시": "Show versions",
+  "폴더 {folders}개 · 객체 {objects}개 · 이전 버전 {versions}개 · {size}": "{folders} folders · {objects} objects · {versions} previous versions · {size}",
+  "이전 버전": "Previous version",
+  "{count}개 버전을 영구 삭제합니다. 되돌릴 수 없습니다.": "Permanently delete {count} versions. This cannot be undone.",
+  "(삭제 표시)": "(delete marker)",
+  "버전 {count}개를 영구 삭제했습니다": "Permanently deleted {count} versions",
+  "버전 ID를 복사했습니다": "Copied the version ID",
+  "선택한 버전 영구 삭제 ({count}개)…": "Permanently delete selected versions ({count})…",
+  "버전 표시는 필요한 만큼만 불러옵니다. 아래로 스크롤하거나 [더 불러오기]를 누르면 이어서 받습니다.": "Show versions loads only as much as you need. Scroll down or click [Load more] to continue.",
+  "불러온 항목에서만 정렬·검색됩니다": "Sorting and search cover only the loaded rows",
+  "{count}행 불러옴 · 더 있음": "{count} rows loaded · more available",
+  "더 불러오기": "Load more",
+  "버전 표시 중에는 폴더를 삭제할 수 없습니다. 버전 표시를 끄고 삭제하세요.": "Folders can't be deleted while versions are shown. Turn off Show versions to delete them.",
+  "모든 버전 영구 삭제…": "Permanently delete all versions…"
 }

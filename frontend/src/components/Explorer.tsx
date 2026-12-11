@@ -11,6 +11,7 @@ import {
   Loader,
   Menu,
   Stack,
+  Switch,
   Text,
   TextInput,
   Tooltip,
@@ -51,10 +52,11 @@ import {
 import { Dialogs, Events } from '@wailsio/runtime';
 import { useContextMenu } from 'mantine-contextmenu';
 
-import { DetailPosition, FilesDropped, type Entry } from '../api';
+import { DetailPosition, FilesDropped, ObjectService, type Entry } from '../api';
 import { useListing } from '../hooks/useListing';
 import { errorMessage } from '../lib/errors';
 import { formatBytes, formatCount } from '../lib/format';
+import { deletesVersions, entryId, isOlderVersion, isVersionRow } from '../lib/versions';
 import { useAppStore, type Location } from '../stores/app';
 import { useSettings } from '../stores/settings';
 import { MultipartModal } from './MultipartModal';
@@ -89,7 +91,26 @@ function ExplorerView({ location }: { location: Location }) {
   const forward = useAppStore((s) => s.forward);
   const { navigate, goBack, goForward, goUp, reload } = useAppStore.getState();
 
-  const listing = useListing(location, reloadKey);
+  // 버전 표시는 켠 버킷에서만 유지한다 (다른 버킷으로 가면 꺼진다)
+  const bucketId = location.bucket ? `${location.profileId}\u0000${location.bucket}` : '';
+  const [versionsFor, setVersionsFor] = useState('');
+  const showVersions = !!bucketId && versionsFor === bucketId;
+  // 버킷의 버전 관리 상태. null이면 모름(조회 중이거나 권한이 없음) → 스위치를 막지 않는다
+  const [versioning, setVersioning] = useState<string | null>(null);
+  useEffect(() => {
+    setVersioning(null);
+    if (!location.bucket) return;
+    let alive = true;
+    const call = ObjectService.GetVersioning(location.profileId, location.bucket);
+    call.then((v) => alive && setVersioning(v)).catch(() => undefined);
+    return () => {
+      alive = false;
+      void call.cancel();
+    };
+  }, [location.profileId, location.bucket, reloadKey]);
+  const neverVersioned = versioning === '';
+
+  const listing = useListing(location, reloadKey, showVersions);
 
   const [filter, setFilter] = useState('');
   const [debouncedFilter] = useDebouncedValue(filter, 150);
@@ -110,6 +131,7 @@ function ExplorerView({ location }: { location: Location }) {
     setSelected(new Set());
   }, [location]);
   useEffect(() => setDetailOverride(null), [selected, location]);
+  useEffect(() => setSelected(new Set()), [showVersions]);
 
   const setDetailOpen = (v: boolean) => {
     setDetailOpenState(v);
@@ -148,15 +170,18 @@ function ExplorerView({ location }: { location: Location }) {
   const stats = useMemo(() => {
     let folders = 0;
     let objects = 0;
-    let bytes = 0;
+    let versions = 0; // 버전 표시 중의 이전 버전 수 (삭제 표시 제외)
+    let bytes = 0; // 버전 표시 중에는 이전 버전까지 합친 크기
     for (const e of listing.entries) {
       if (e.isFolder) folders++;
+      else if (e.deleteMarker) continue;
       else {
-        objects++;
+        if (isOlderVersion(e)) versions++;
+        else objects++;
         bytes += e.size;
       }
     }
-    return { folders, objects, bytes };
+    return { folders, objects, versions, bytes };
   }, [listing.entries]);
 
   useHotkeys([
@@ -190,7 +215,9 @@ function ExplorerView({ location }: { location: Location }) {
   const isBucketList = !location.bucket;
 
   const open = (e: Entry) => {
-    if (isBucketList) {
+    if (isVersionRow(e)) {
+      actions.openVersions(e.key);
+    } else if (isBucketList) {
       navigate({ ...location, bucket: e.name, prefix: '' });
     } else if (e.isFolder) {
       navigate({ ...location, prefix: e.key });
@@ -239,19 +266,33 @@ function ExplorerView({ location }: { location: Location }) {
     setPending({ kind: 'download', profileId: location.profileId, bucket: location.bucket, basePrefix, keys, versionId });
   };
 
-  const selectedEntries = selected.size > 0 ? listing.entries.filter((e) => selected.has(e.key)) : [];
+  // 버전 표시는 행 ID를 만드는 비용이 있으므로 목록이 바뀔 때 한 번만 ID 표를 만들고, 선택은 표에서 찾는다
+  const idIndex = useMemo(
+    () => (showVersions ? new Map(listing.entries.map((e) => [entryId(e), e] as const)) : null),
+    [listing.entries, showVersions],
+  );
+  const selectedEntries = useMemo(() => {
+    if (selected.size === 0) return [];
+    if (idIndex) return [...selected].map((id) => idIndex.get(id)).filter((e): e is Entry => !!e);
+    return listing.entries.filter((e) => selected.has(e.key));
+  }, [selected, listing.entries, idIndex]);
   const selectedBytes = selectedEntries.reduce((n, e) => n + (e.isFolder ? 0 : e.size), 0);
   const singleSelected = selectedEntries.length === 1 ? selectedEntries[0] : null;
+  // 이전 버전·삭제 표시 줄이 선택에 있으면 일반 작업(복사·이동 등)은 막고 버전 작업만 허용한다
+  const hasVersionRows = selectedEntries.some(isVersionRow);
+  const singleVersion = singleSelected && isVersionRow(singleSelected) ? singleSelected : null;
 
   const actions = useExplorerActions({
     location,
     entries: listing.entries,
     selected,
+    selectedEntries,
     open,
     showProperties: showDetailFor,
     showBucketInfo,
     startDownload,
     pickUpload,
+    versionMode: showVersions,
   });
   const { showContextMenu } = useContextMenu();
 
@@ -259,18 +300,20 @@ function ExplorerView({ location }: { location: Location }) {
   const selKey = singleSelected?.key;
   const selName = singleSelected?.name;
   const selIsFolder = singleSelected?.isFolder;
+  const selIsVersion = !!singleVersion;
   const selectionTarget = useMemo<DetailTarget | null>(() => {
     if (isBucketList) return selName ? { kind: 'bucket', profileId: location.profileId, bucket: selName } : null;
-    if (selKey && !selIsFolder) return { kind: 'object', profileId: location.profileId, bucket: location.bucket, key: selKey };
+    if (selKey && !selIsFolder && !selIsVersion)
+      return { kind: 'object', profileId: location.profileId, bucket: location.bucket, key: selKey };
     return { kind: 'bucket', profileId: location.profileId, bucket: location.bucket };
-  }, [isBucketList, location.profileId, location.bucket, selKey, selName, selIsFolder]);
+  }, [isBucketList, location.profileId, location.bucket, selKey, selName, selIsFolder, selIsVersion]);
   // 방향키로 선택을 옮길 때마다 조회하지 않도록 잠시 기다린다.
   const [debouncedTarget] = useDebouncedValue(selectionTarget, 200);
   const detailTarget = detailOverride ?? debouncedTarget;
 
   useHotkeys([
     // 버킷 목록에서는 하나를 골랐을 때만 버킷 삭제(빈 버킷만 지워지고 확인 창을 거친다)
-    ['Delete', () => (isBucketList ? singleSelected && actions.deleteBucket(singleSelected.name) : actions.confirmDelete(selectedEntries))],
+    ['Delete', () => (isBucketList ? singleSelected && actions.deleteBucket(singleSelected.name) : actions.deleteSelection(selectedEntries))],
     ['F2', () => !isBucketList && singleSelected && actions.rename(singleSelected)],
   ]);
 
@@ -398,8 +441,12 @@ function ExplorerView({ location }: { location: Location }) {
               size="xs"
               variant="default"
               leftSection={<IconDownload size={14} />}
-              disabled={selected.size === 0}
-              onClick={() => startDownload(selectedEntries.map((e) => e.key))}
+              disabled={selected.size === 0 || (hasVersionRows && (!singleVersion || !!singleVersion.deleteMarker))}
+              onClick={() =>
+                singleVersion
+                  ? startDownload([singleVersion.key], singleVersion.versionId)
+                  : startDownload(selectedEntries.map((e) => e.key))
+              }
             >
               {selected.size > 0 ? t('다운로드 ({count})', { count: formatCount(selected.size) }) : t('다운로드')}
             </Button>
@@ -408,7 +455,12 @@ function ExplorerView({ location }: { location: Location }) {
             </Button>
             <Menu position="bottom-start">
               <Menu.Target>
-                <Button size="xs" variant="default" rightSection={<IconChevronDown size={14} />} disabled={selected.size === 0}>
+                <Button
+                  size="xs"
+                  variant="default"
+                  rightSection={<IconChevronDown size={14} />}
+                  disabled={selected.size === 0 || hasVersionRows}
+                >
                   {t('작업')}
                 </Button>
               </Menu.Target>
@@ -467,17 +519,43 @@ function ExplorerView({ location }: { location: Location }) {
                 </Menu.Item>
               </Menu.Dropdown>
             </Menu>
-            <Button
-              size="xs"
-              variant="default"
-              leftSection={<IconTrash size={14} />}
-              disabled={selected.size === 0}
-              onClick={() => actions.confirmDelete(selectedEntries)}
+            <Tooltip
+              label={t('버전 표시 중에는 폴더를 삭제할 수 없습니다. 버전 표시를 끄고 삭제하세요.')}
+              disabled={!actions.folderDeleteBlocked(selectedEntries)}
             >
-              {t('삭제')}
-            </Button>
+              {/* 막힌 버튼에도 툴팁이 뜨도록 감싼다 */}
+              <div>
+                <Button
+                  size="xs"
+                  variant="default"
+                  leftSection={<IconTrash size={14} />}
+                  disabled={selected.size === 0 || actions.folderDeleteBlocked(selectedEntries)}
+                  onClick={() => actions.deleteSelection(selectedEntries)}
+                >
+                  {deletesVersions(selectedEntries) ? t('영구 삭제') : t('삭제')}
+                </Button>
+              </div>
+            </Tooltip>
           </Group>
           <Group gap="xs">
+            <Tooltip
+              label={
+                neverVersioned
+                  ? t('버전 관리를 켠 적이 없는 버킷입니다. 버킷 정보에서 버전 관리를 켤 수 있습니다.')
+                  : t('객체마다 이전 버전과 삭제 표시를 함께 보여 줍니다')
+              }
+              openDelay={300}
+            >
+              <div>
+                <Switch
+                  size="xs"
+                  label={t('버전 표시')}
+                  checked={showVersions}
+                  disabled={neverVersioned && !showVersions}
+                  onChange={(ev) => setVersionsFor(ev.currentTarget.checked ? bucketId : '')}
+                />
+              </div>
+            </Tooltip>
             <Button
               size="xs"
               variant="subtle"
@@ -571,6 +649,13 @@ function ExplorerView({ location }: { location: Location }) {
             onContextMenu={(e, ev) => showContextMenu(actions.menuFor(e))(ev)}
             isBucketList={isBucketList}
             emptyText={emptyText}
+            versionMode={showVersions}
+            // 버전 표시는 끝 근처까지 스크롤하면 다음 페이지를 받는다. 필터 중에는 화면이 비어 끝없이 받게 되므로 버튼으로만.
+            onEndReached={
+              listing.onDemand && !listing.complete && !listing.stopped && !listing.error && !debouncedFilter
+                ? listing.resume
+                : undefined
+            }
           />
         </Box>
         {detailOpen && (
@@ -582,7 +667,7 @@ function ExplorerView({ location }: { location: Location }) {
             onClose={() => setDetailOpen(false)}
             onTogglePosition={toggleDetailPosition}
             onAction={(action, key) => {
-              const e = listing.entries.find((x) => x.key === key);
+              const e = listing.entries.find((x) => x.key === key && !isVersionRow(x));
               if (!e) return;
               if (action === 'versions') actions.openVersions(key);
               else if (action === 'class') actions.changeStorageClass([e]);
@@ -599,11 +684,18 @@ function ExplorerView({ location }: { location: Location }) {
         <Text size="xs" c="dimmed">
           {isBucketList
             ? t('버킷 {count}개', { count: formatCount(stats.folders) })
-            : t('폴더 {folders}개 · 객체 {objects}개 · {size}', {
-                folders: formatCount(stats.folders),
-                objects: formatCount(stats.objects),
-                size: formatBytes(stats.bytes),
-              })}
+            : showVersions
+              ? t('폴더 {folders}개 · 객체 {objects}개 · 이전 버전 {versions}개 · {size}', {
+                  folders: formatCount(stats.folders),
+                  objects: formatCount(stats.objects),
+                  versions: formatCount(stats.versions),
+                  size: formatBytes(stats.bytes),
+                })
+              : t('폴더 {folders}개 · 객체 {objects}개 · {size}', {
+                  folders: formatCount(stats.folders),
+                  objects: formatCount(stats.objects),
+                  size: formatBytes(stats.bytes),
+                })}
           {debouncedFilter && t(' (필터 결과 {count}개)', { count: formatCount(filtered.length) })}
           {selected.size === 1 && selectedEntries[0] && t(' · 선택: {name}', { name: selectedEntries[0].name })}
           {selected.size > 1 &&
@@ -621,6 +713,23 @@ function ExplorerView({ location }: { location: Location }) {
                   {t('중지')}
                 </Button>
               )}
+            </>
+          )}
+          {listing.onDemand && !listing.complete && (debouncedFilter || sort.key !== 'name' || sort.desc) && (
+            <Tooltip label={t('버전 표시는 필요한 만큼만 불러옵니다. 아래로 스크롤하거나 [더 불러오기]를 누르면 이어서 받습니다.')}>
+              <Text size="xs" c="orange">
+                {t('불러온 항목에서만 정렬·검색됩니다')}
+              </Text>
+            </Tooltip>
+          )}
+          {listing.onDemand && !listing.complete && !listing.loading && !listing.stopped && !listing.error && (
+            <>
+              <Text size="xs" c="dimmed">
+                {t('{count}행 불러옴 · 더 있음', { count: formatCount(listing.entries.length) })}
+              </Text>
+              <Button size="compact-xs" variant="subtle" leftSection={<IconPlayerPlay size={12} />} onClick={listing.resume}>
+                {t('더 불러오기')}
+              </Button>
             </>
           )}
           {listing.stopped && !listing.complete && (

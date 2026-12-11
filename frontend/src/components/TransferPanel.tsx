@@ -26,6 +26,7 @@ import {
   IconStack2,
   IconTransfer,
   IconTrash,
+  IconTrashX,
   IconUpload,
   IconX,
 } from '@tabler/icons-react';
@@ -43,6 +44,7 @@ const KIND: Record<string, { icon: typeof IconUpload; verb: string }> = {
   [TransferKind.KindCopy]: { icon: IconCopy, verb: tk('복사') },
   [TransferKind.KindMove]: { icon: IconTransfer, verb: tk('이동') },
   [TransferKind.KindDelete]: { icon: IconTrash, verb: tk('삭제') },
+  [TransferKind.KindPurgeVersions]: { icon: IconTrashX, verb: tk('모든 버전 영구 삭제') },
   [TransferKind.KindStorageClass]: { icon: IconStack2, verb: tk('클래스 변경') },
 };
 
@@ -90,7 +92,7 @@ function BatchRow({ b, onShowFailures }: { b: Batch; onShowFailures: (b: Batch) 
   const st = STATE_LABEL[b.state] ?? { label: b.state, color: 'gray' };
   const eta = formatEta(estimateSeconds(b));
   const { icon: Icon, verb } = KIND[b.kind] ?? KIND[TransferKind.KindUpload];
-  const isDelete = b.kind === TransferKind.KindDelete;
+  const isDelete = b.kind === TransferKind.KindDelete || b.kind === TransferKind.KindPurgeVersions;
   // 다른 연결로 복사·이동이면 대상 앞에 연결 이름을 붙인다
   const dstProfile = useAppStore((s) => (b.dstProfileId ? s.profiles.find((p) => p.id === b.dstProfileId)?.name ?? t('다른 연결') : ''));
   const target = dstProfile ? `${dstProfile}: ${b.target}` : b.target;
